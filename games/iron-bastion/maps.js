@@ -1,4 +1,4 @@
-// Battle City (Tank 1990) - 10 Handcrafted Stages
+// Iron Bastion - 10 Handcrafted Stages
 // 13x13 tile grid -> expanded to 26x26 sub-tile grid (each tile = 2x2 sub-tiles)
 //
 // Legend for 13x13 tile strings:
@@ -12,12 +12,12 @@
 //   't' = Top half Brick (row 0 of tile)
 //   'l' = Left half Brick (col 0 of tile)
 //   'r' = Right half Brick (col 1 of tile)
-//   'E' = Base Eagle (col 6, row 12 -> sub-tiles 12..13, 24..25)
+//   'E' = Power Core (col 6, row 12 -> sub-tiles 12..13, 24..25)
 //
 // Spawn points kept clear:
 //   Enemy spawns: (0,0), (6,0), (12,0)
 //   Player spawn: (4,12)
-//   Base Eagle:   (6,12) with 8-subtile brick fortress around it
+//   Power Core:   (6,12) with 8-subtile brick fortress around it
 
 export const TILE_EMPTY = 0;
 export const TILE_BRICK = 1;
@@ -25,36 +25,37 @@ export const TILE_STEEL = 2;
 export const TILE_WATER = 3;
 export const TILE_FOREST = 4;
 export const TILE_ICE = 5;
-export const TILE_EAGLE = 6;
-export const TILE_EAGLE_DEAD = 7;
+export const TILE_CORE = 6;
+export const TILE_CORE_DEAD = 7;
 
 export const TILE_GRID_SIZE = 13;
 export const SUB_GRID_SIZE = 26;
+export const ENEMIES_PER_STAGE = 16;
 
-// Base fortress sub-tile coordinates (8 sub-tiles forming inverted U around Eagle at 12..13, 24..25)
+// Base fortress sub-tile coordinates (8 sub-tiles forming inverted U around Core at 12..13, 24..25)
 export const BASE_FORTRESS_CELLS = [
   [11, 23], [12, 23], [13, 23], [14, 23],
   [11, 24],                     [14, 24],
   [11, 25],                     [14, 25],
 ];
 
-export const BASE_EAGLE_CELLS = [
+export const BASE_CORE_CELLS = [
   [12, 24], [13, 24],
   [12, 25], [13, 25],
 ];
 
 function buildWave(counts) {
-  // Expand { basic, fast, power, armor } into an interleaved 20-enemy queue
+  // Expand { scout, raider, gunner, heavy } into an interleaved enemy queue
   const queue = [];
   const entries = [
-    ['basic', counts.basic || 0],
-    ['fast', counts.fast || 0],
-    ['power', counts.power || 0],
-    ['armor', counts.armor || 0],
+    ['scout', counts.scout || 0],
+    ['raider', counts.raider || 0],
+    ['gunner', counts.gunner || 0],
+    ['heavy', counts.heavy || 0],
   ];
   const total = entries.reduce((sum, [, n]) => sum + n, 0);
   const remaining = Object.fromEntries(entries);
-  const order = ['basic', 'fast', 'power', 'armor'];
+  const order = ['scout', 'raider', 'gunner', 'heavy'];
   let idx = 0;
   while (queue.length < total) {
     const type = order[idx % order.length];
@@ -70,23 +71,23 @@ function buildWave(counts) {
 export const STAGES = [
   {
     id: 1,
-    name: 'Classic Siege',
+    name: 'Outer Wall',
     grid: [
       '.............',
-      '.B.B.B.B.B.B.',
-      '.B.B.B.B.B.B.',
-      '.B.B.BSB.B.B.',
-      '.B.B.B.B.B.B.',
-      '.B.B.....B.B.',
+      '..B..B.B..B..',
+      '..B..B.B..B..',
+      '..BBBB.BBBB..',
+      '.............',
+      '.SS..BBB..SS.',
       '.....B.B.....',
-      'B.BB.....BB.B',
-      'S.BB.B.B.BB.S',
-      '.....BBB.....',
-      '.B.B.B.B.B.B.',
-      '.B.B.....B.B.',
+      'BBB.......BBB',
+      '..B..S.S..B..',
+      '..B.......B..',
+      '..B.BB.BB.B..',
+      '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 18, fast: 2, power: 0, armor: 0 }),
+    wave: buildWave({ scout: 14, raider: 2, gunner: 0, heavy: 0 }),
   },
   {
     id: 2,
@@ -106,7 +107,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 14, fast: 4, power: 0, armor: 2 }),
+    wave: buildWave({ scout: 11, raider: 3, gunner: 0, heavy: 2 }),
   },
   {
     id: 3,
@@ -126,7 +127,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 14, fast: 4, power: 2, armor: 0 }),
+    wave: buildWave({ scout: 11, raider: 3, gunner: 2, heavy: 0 }),
   },
   {
     id: 4,
@@ -146,7 +147,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 8, fast: 5, power: 5, armor: 2 }),
+    wave: buildWave({ scout: 6, raider: 4, gunner: 4, heavy: 2 }),
   },
   {
     id: 5,
@@ -166,7 +167,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 8, fast: 5, power: 4, armor: 3 }),
+    wave: buildWave({ scout: 6, raider: 4, gunner: 3, heavy: 3 }),
   },
   {
     id: 6,
@@ -186,7 +187,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 6, fast: 6, power: 5, armor: 3 }),
+    wave: buildWave({ scout: 5, raider: 5, gunner: 4, heavy: 2 }),
   },
   {
     id: 7,
@@ -206,7 +207,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 5, fast: 6, power: 5, armor: 4 }),
+    wave: buildWave({ scout: 4, raider: 5, gunner: 4, heavy: 3 }),
   },
   {
     id: 8,
@@ -226,7 +227,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 4, fast: 7, power: 5, armor: 4 }),
+    wave: buildWave({ scout: 3, raider: 6, gunner: 4, heavy: 3 }),
   },
   {
     id: 9,
@@ -246,7 +247,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 3, fast: 6, power: 6, armor: 5 }),
+    wave: buildWave({ scout: 3, raider: 5, gunner: 4, heavy: 4 }),
   },
   {
     id: 10,
@@ -266,13 +267,13 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ basic: 2, fast: 6, power: 6, armor: 6 }),
+    wave: buildWave({ scout: 2, raider: 5, gunner: 4, heavy: 5 }),
   },
 ];
 
 /**
  * Builds a 26x26 sub-tile grid (flat Uint8Array of length 676) for a given 1-based stage number.
- * Automatically clears spawn zones and places the Base Eagle + 8-subtile brick fortress.
+ * Automatically clears spawn zones and places the Power Core + 8-subtile brick fortress.
  */
 export function buildStageGrid(stageNumber) {
   const idx = ((stageNumber - 1) % STAGES.length + STAGES.length) % STAGES.length;
@@ -332,11 +333,11 @@ export function buildStageGrid(stageNumber) {
   setTile(12, 0, TILE_EMPTY);
   setTile(4, 12, TILE_EMPTY);
 
-  // Place Base Eagle at tile (6,12) -> sub-tiles 12..13, 24..25
-  for (const [sx, sy] of BASE_EAGLE_CELLS) {
-    setSub(sx, sy, TILE_EAGLE);
+  // Place Power Core at tile (6,12) -> sub-tiles 12..13, 24..25
+  for (const [sx, sy] of BASE_CORE_CELLS) {
+    setSub(sx, sy, TILE_CORE);
   }
-  // Place Brick Fortress around Base Eagle
+  // Place Brick Fortress around Power Core
   for (const [sx, sy] of BASE_FORTRESS_CELLS) {
     setSub(sx, sy, TILE_BRICK);
   }

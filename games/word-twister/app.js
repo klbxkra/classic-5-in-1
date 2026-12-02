@@ -1,6 +1,6 @@
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
-import { initGameShell } from '../../shared/shell.js';
+import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import {
   getModeConfig,
   createGame,
@@ -21,17 +21,17 @@ import {
 const HELP_HTML = `
   <p>Unscramble the letter rack to discover as many <strong>3- to 7-letter words</strong> as you can!</p>
   <ul>
-    <li><strong>Text Twist 1 (Classic Timed &amp; Untimed):</strong> 6-letter racks. Find at least one 6-letter <strong>pangram</strong> to qualify for the next round.</li>
-    <li><strong>Text Twist 2 (Lightning):</strong> 3:00 continuous clock — every pangram awards <strong>+30s</strong> and immediately jumps to the next rack!</li>
-    <li><strong>Text Twist 2 (7-Letter Master):</strong> 7-letter racks with massive +1,500 pangram bonuses.</li>
+    <li><strong>Classic (Timed &amp; Untimed):</strong> 6-letter racks. Find at least one 6-letter <strong>pangram</strong> to qualify for the next round.</li>
+    <li><strong>Rush Mode:</strong> 3:00 continuous clock — every pangram awards <strong>+30s</strong> and immediately jumps to the next rack!</li>
+    <li><strong>7-Letter Master:</strong> 7-letter racks with massive +1,500 pangram bonuses.</li>
     <li><strong>Scoring:</strong> 3-letter = 100 • 4-letter = 200 • 5-letter = 350 • 6-letter = 600 (+1,000 pangram) • 7-letter = 1,000 (+1,500 pangram) • Clear All = +500.</li>
     <li><strong>Desktop Controls:</strong> Type <strong>A–Z</strong>, <strong>Backspace</strong>, <strong>Enter</strong> to submit, <strong>Space</strong> to Twist, <strong>Esc</strong> to Clear.</li>
   </ul>
 `;
 
 initGameShell({
-  id: 'text-twist',
-  title: 'Text Twist 1 & 2',
+  id: 'word-twister',
+  title: 'Word Twister',
   subtitle: 'Anagram Arcade',
   accent: '#f59e0b',
   helpHtml: HELP_HTML,
@@ -69,7 +69,7 @@ const lastWordBtn = document.getElementById('lastWordBtn');
 const clearBtn = document.getElementById('clearBtn');
 const roundEndBtn = document.getElementById('roundEndBtn');
 
-let savedStats = storage.getGameStats('text-twist') || {
+let savedStats = storage.getGameStats('word-twister') || {
   highScore: 0,
   gamesPlayed: 0,
   gamesWon: 0,
@@ -109,7 +109,7 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
     gamesWon,
   };
 
-  storage.updateGameStats('text-twist', {
+  storage.updateGameStats('word-twister', {
     highScore,
     gamesPlayed,
     gamesWon,
@@ -134,6 +134,8 @@ function startTimer() {
       stopTimer();
       return;
     }
+    // The clock holds while the How-to-Play dialog is open
+    if (isHelpOpen()) return;
     const prevStatus = state.status;
     state = tickTimer(state, 1);
 
@@ -175,7 +177,7 @@ function startMode(modeId) {
 
 function renderHud() {
   const cfg = getModeConfig(state.mode);
-  modePillEl.textContent = `TT${cfg.series} • ${cfg.name}`;
+  modePillEl.textContent = cfg.name;
   qualPillEl.classList.toggle('is-hidden', !state.qualified);
   roundValEl.textContent = String(state.round);
   scoreValEl.textContent = state.score.toLocaleString();
@@ -455,7 +457,7 @@ roundEndBtn.addEventListener('click', handleRoundEndBtn);
 
 // Desktop Physical Keyboard Support
 window.addEventListener('keydown', (e) => {
-  if (!state || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!state || e.ctrlKey || e.metaKey || e.altKey || isHelpOpen()) return;
 
   if (state.status !== 'playing') {
     if (e.key === 'Enter') {

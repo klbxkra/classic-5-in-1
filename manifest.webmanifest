@@ -1,7 +1,7 @@
 {
   "name": "CLASSIC 5-IN-1 — Retro Arcade Compilation",
   "short_name": "Classic 5-in-1",
-  "description": "PS1-style 5-in-1 offline retro arcade compilation: Text Twist 1 & 2, Hangaroo, Hangman, Minesweeper, and Battle City.",
+  "description": "PS1-style 5-in-1 offline retro arcade compilation: Word Twister, Penguin Plunge, Hangman, Minesweeper, and Iron Bastion.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

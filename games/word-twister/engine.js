@@ -24,7 +24,7 @@ export const MODES = {
   'lightning': {
     id: 'lightning',
     series: 2,
-    name: 'Lightning Mode',
+    name: 'Rush Mode',
     rackSize: 6,
     durationSec: 180,
     continuousClock: true,
@@ -132,7 +132,7 @@ function buildRoundFields({ rack, rng = Math.random }) {
 }
 
 /**
- * Create a new Text Twist 1 or 2 game state.
+ * Create a new Word Twister game state.
  */
 export function createGame({ mode = 'classic-timed', rng = Math.random, fixedRack = null } = {}) {
   const cfg = getModeConfig(mode);
@@ -263,7 +263,7 @@ export function twistRack(state, rng = Math.random) {
 }
 
 /**
- * LAST WORD: Re-populate the guess tray with the last submitted word.
+ * RECALL: Re-populate the guess tray with the last submitted word.
  */
 export function recallLastWord(state) {
   if (state.status !== 'playing' || !state.lastSubmittedWord) return state;
@@ -295,7 +295,7 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
     };
   }
 
-  // Record lastSubmittedWord for LAST WORD button
+  // Record lastSubmittedWord for the RECALL button
   const baseNext = {
     ...state,
     guessTileIds: [],

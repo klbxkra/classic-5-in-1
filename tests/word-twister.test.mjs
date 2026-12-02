@@ -7,7 +7,7 @@ import {
   RACKS_7,
   canFormFromRack,
   getValidSubwords,
-} from '../games/text-twist/dictionary.js';
+} from '../games/word-twister/dictionary.js';
 import {
   WORD_POINTS,
   PANGRAM_BONUS,
@@ -25,7 +25,7 @@ import {
   endRound,
   nextRound,
   getWordColumns,
-} from '../games/text-twist/engine.js';
+} from '../games/word-twister/engine.js';
 
 function typeWord(state, word) {
   let s = state;
@@ -187,7 +187,7 @@ test('Classic Timed qualification on timer expiry vs Game Over when not qualifie
   assert.equal(r2.rackWord, 'PLANET');
 });
 
-test('Text Twist 2 Lightning Mode grants +30s and auto-advances on pangram', () => {
+test('Rush Mode grants +30s and auto-advances on pangram', () => {
   let state = createGame({ mode: 'lightning', fixedRack: 'GARDEN' });
   assert.equal(state.timeLeft, 180);
 
@@ -207,7 +207,7 @@ test('Text Twist 2 Lightning Mode grants +30s and auto-advances on pangram', () 
   assert.equal(state.streak, 1);
 });
 
-test('Text Twist 2 7-Letter Master awards 7-letter pangram bonus and clear-all bonus', () => {
+test('7-Letter Master awards 7-letter pangram bonus and clear-all bonus', () => {
   let state = createGame({ mode: 'master-7', fixedRack: 'PAINTER' });
   assert.equal(state.rackSize, 7);
   assert.equal(state.timeLeft, 150);

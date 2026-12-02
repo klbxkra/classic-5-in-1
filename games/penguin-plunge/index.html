@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>Penguin Plunge — Classic 5-in-1</title>
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="plunge-page">
+  <main class="pp-app" id="ppApp">
+    <!-- Mode & Score HUD -->
+    <section class="pp-hud" aria-label="Game status and mode">
+      <div class="mode-tabs" role="tablist" aria-label="Game mode">
+        <button
+          type="button"
+          class="mode-tab is-active"
+          id="modeClassicBtn"
+          role="tab"
+          aria-selected="true"
+          data-mode="classic"
+        >
+          10-Round Arcade
+        </button>
+        <button
+          type="button"
+          class="mode-tab"
+          id="modeEndlessBtn"
+          role="tab"
+          aria-selected="false"
+          data-mode="endless"
+        >
+          Endless Streak
+        </button>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">Round</span>
+          <span class="stat-value" id="roundValue">1 / 10</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="scoreValue">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Streak</span>
+          <span class="stat-value" id="streakValue">0</span>
+        </div>
+        <div class="stat-pill stat-pill-best">
+          <span class="stat-label">Best</span>
+          <span class="stat-value" id="bestValue">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prominent Category Marquee Banner -->
+    <section class="category-bar" aria-label="Phrase category">
+      <div class="category-banner" id="categoryBanner">
+        <span class="category-icon" id="categoryIcon" aria-hidden="true">🎬</span>
+        <div class="category-text">
+          <span class="category-kicker">CATEGORY</span>
+          <span class="category-name" id="categoryName">MOVIES</span>
+        </div>
+      </div>
+
+      <label class="category-filter-wrap" aria-label="Filter category">
+        <select id="categorySelect" class="category-select" title="Filter category">
+          <option value="All">All Categories</option>
+        </select>
+      </label>
+    </section>
+
+    <!-- Mascot Stage + Speech Bubble + 4-Miss Boxes -->
+    <section class="pp-stage-card" aria-label="Penguin stage and misses">
+      <div class="pp-stage-visual">
+        <svg
+          id="mascotSvg"
+          class="pp-svg mood-confident"
+          data-strikes="0"
+          viewBox="0 0 180 160"
+          role="img"
+          aria-label="Penguin standing on a floating ice floe"
+        >
+          <defs>
+            <radialGradient id="stageGlow" cx="50%" cy="45%" r="50%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.26" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="penguinBody" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#334155" />
+              <stop offset="100%" stop-color="#1e293b" />
+            </linearGradient>
+            <linearGradient id="penguinBelly" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#e2e8f0" />
+            </linearGradient>
+            <linearGradient id="iceTop" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f0f9ff" />
+              <stop offset="100%" stop-color="#bae6fd" />
+            </linearGradient>
+            <linearGradient id="seaWater" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#075985" stop-opacity="0.95" />
+            </linearGradient>
+          </defs>
+
+          <!-- Glow -->
+          <ellipse cx="90" cy="74" rx="76" ry="62" fill="url(#stageGlow)" />
+
+          <!-- Victory Sparkles (visible in mood-win) -->
+          <g class="fx-sparkles" aria-hidden="true">
+            <polygon points="34,34 37,41 44,44 37,47 34,54 31,47 24,44 31,41" fill="#facc15" />
+            <polygon points="148,28 150,34 156,36 150,38 148,44 146,38 140,36 146,34" fill="#7dd3fc" />
+            <circle cx="48" cy="22" r="3" fill="#a5f3fc" />
+            <circle cx="136" cy="56" r="3.5" fill="#fb7185" />
+          </g>
+
+          <!-- Sea (back) -->
+          <rect x="6" y="128" width="168" height="30" rx="8" fill="url(#seaWater)" />
+
+          <!-- Ice floe: two halves that split apart on the 4th miss -->
+          <g class="ice-floe">
+            <g class="floe-left">
+              <path d="M 28 128 L 36 120 L 90 118 L 86 126 L 92 134 L 34 136 Z" fill="url(#iceTop)" stroke="#7dd3fc" stroke-width="2" stroke-linejoin="round" />
+              <path d="M 34 136 L 92 134 L 90 140 L 38 141 Z" fill="#7dd3fc" />
+            </g>
+            <g class="floe-right">
+              <path d="M 90 118 L 144 120 L 152 128 L 146 136 L 92 134 L 86 126 Z" fill="url(#iceTop)" stroke="#7dd3fc" stroke-width="2" stroke-linejoin="round" />
+              <path d="M 92 134 L 146 136 L 142 141 L 90 140 Z" fill="#7dd3fc" />
+            </g>
+            <!-- Cracks: one more appears with every wrong letter -->
+            <g class="ice-cracks" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path class="ice-crack crack-1" d="M 90 118 L 87 123" />
+              <path class="ice-crack crack-2" d="M 87 123 L 90 127 L 86 130 M 60 124 L 66 128" />
+              <path class="ice-crack crack-3" d="M 86 130 L 91 134 M 116 122 L 112 127 L 118 130" />
+              <path class="ice-crack crack-4" d="M 90 118 L 86 126 L 92 134" stroke="#0c4a6e" stroke-width="2.4" />
+            </g>
+          </g>
+
+          <!-- Penguin -->
+          <g class="pp-body-group">
+            <!-- Feet -->
+            <ellipse cx="80" cy="122" rx="9" ry="4" fill="#f97316" stroke="#9a3412" stroke-width="1.6" />
+            <ellipse cx="100" cy="122" rx="9" ry="4" fill="#f97316" stroke="#9a3412" stroke-width="1.6" />
+
+            <!-- Body -->
+            <ellipse cx="90" cy="96" rx="25" ry="28" fill="url(#penguinBody)" stroke="#0f172a" stroke-width="2.4" />
+            <ellipse cx="90" cy="101" rx="16" ry="21" fill="url(#penguinBelly)" />
+
+            <!-- Flippers: resting -->
+            <g class="pp-arms-normal">
+              <path d="M 67 86 Q 58 100 64 112 Q 70 104 70 90 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+              <path d="M 113 86 Q 122 100 116 112 Q 110 104 110 90 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            </g>
+
+            <!-- Flippers: raised (panic / win) -->
+            <g class="pp-arms-up">
+              <path d="M 68 86 Q 52 74 54 60 Q 62 70 72 80 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+              <path d="M 112 86 Q 128 74 126 60 Q 118 70 108 80 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            </g>
+
+            <!-- Scarf -->
+            <path d="M 70 74 Q 90 82 110 74 L 110 80 Q 90 88 70 80 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" />
+            <path d="M 102 80 L 108 94 L 101 95 L 97 82 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round" />
+
+            <!-- Head -->
+            <g class="pp-head">
+              <circle cx="90" cy="56" r="21" fill="url(#penguinBody)" stroke="#0f172a" stroke-width="2.4" />
+              <!-- White face mask -->
+              <path d="M 74 58 Q 76 44 85 46 Q 90 50 95 46 Q 104 44 106 58 Q 104 72 90 73 Q 76 72 74 58 Z" fill="url(#penguinBelly)" />
+              <!-- Knit hat bobble -->
+              <circle cx="90" cy="34" r="4" fill="#ef4444" stroke="#991b1b" stroke-width="1.2" />
+
+              <!-- FACE: Confident (0 misses) -->
+              <g class="face face-confident">
+                <circle cx="83" cy="56" r="3.2" fill="#0f172a" />
+                <circle cx="84" cy="55" r="1.1" fill="#ffffff" />
+                <circle cx="97" cy="56" r="3.2" fill="#0f172a" />
+                <circle cx="98" cy="55" r="1.1" fill="#ffffff" />
+                <polygon points="85,62 95,62 90,69" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round" />
+              </g>
+
+              <!-- FACE: Nervous (1-2 misses) -->
+              <g class="face face-nervous">
+                <circle cx="83" cy="56" r="4.2" fill="#ffffff" stroke="#0f172a" stroke-width="1.4" />
+                <circle cx="84" cy="57" r="2" fill="#0f172a" />
+                <circle cx="97" cy="56" r="4.2" fill="#ffffff" stroke="#0f172a" stroke-width="1.4" />
+                <circle cx="96" cy="57" r="2" fill="#0f172a" />
+                <path d="M 78 49 Q 82 47 86 50" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round" />
+                <path d="M 94 50 Q 98 47 102 49" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round" />
+                <polygon points="86,63 94,63 90,68" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round" />
+              </g>
+
+              <!-- FACE: Panicked (3 misses) -->
+              <g class="face face-panic">
+                <circle cx="83" cy="55" r="5.2" fill="#ffffff" stroke="#0f172a" stroke-width="1.5" />
+                <circle cx="83" cy="55" r="1.7" fill="#0f172a" />
+                <circle cx="97" cy="55" r="5.2" fill="#ffffff" stroke="#0f172a" stroke-width="1.5" />
+                <circle cx="97" cy="55" r="1.7" fill="#0f172a" />
+                <polygon points="85,61 95,61 90,64" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round" />
+                <polygon points="86,66 94,66 90,71" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round" />
+              </g>
+
+              <!-- FACE: Soaked (4 misses - lost) -->
+              <g class="face face-dizzy">
+                <path d="M 80 53 L 86 59 M 86 53 L 80 59" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M 94 53 L 100 59 M 100 53 L 94 59" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" />
+                <polygon points="85,63 95,63 90,69" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round" />
+              </g>
+
+              <!-- FACE: Cheering win -->
+              <g class="face face-win">
+                <path d="M 79 57 Q 83 51 87 57" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" />
+                <path d="M 93 57 Q 97 51 101 57" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" />
+                <polygon points="85,61 95,61 90,64" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round" />
+                <polygon points="86,66 94,66 90,71" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round" />
+                <circle cx="78" cy="63" r="3" fill="#fb7185" opacity="0.6" />
+                <circle cx="102" cy="63" r="3" fill="#fb7185" opacity="0.6" />
+              </g>
+
+              <!-- Sweat Drops -->
+              <g class="fx-sweat">
+                <path class="sweat-drop sweat-1" d="M 114 45 Q 118 51 114 54 Q 110 51 114 45 Z" fill="#7dd3fc" />
+                <path class="sweat-drop sweat-2" d="M 66 48 Q 69 53 66 56 Q 63 53 66 48 Z" fill="#7dd3fc" />
+              </g>
+            </g>
+          </g>
+
+          <!-- Splash (visible after the plunge) -->
+          <g class="fx-splash" aria-hidden="true" fill="#bae6fd">
+            <path d="M 62 126 Q 58 112 66 104 Q 66 116 70 126 Z" />
+            <path d="M 118 126 Q 122 112 114 104 Q 114 116 110 126 Z" />
+            <circle cx="56" cy="100" r="3" />
+            <circle cx="124" cy="98" r="3.5" />
+            <circle cx="90" cy="96" r="2.5" />
+          </g>
+
+          <!-- Sea (front ripple, covers the penguin once it falls in) -->
+          <path class="sea-front" d="M 6 140 Q 20 135 34 140 T 62 140 T 90 140 T 118 140 T 146 140 T 174 140 L 174 152 Q 174 158 166 158 L 14 158 Q 6 158 6 152 Z" fill="url(#seaWater)" />
+        </svg>
+      </div>
+
+      <div class="pp-stage-info">
+        <!-- Cheeky Speech Bubble -->
+        <div class="speech-bubble" id="speechBubble" aria-live="polite">
+          <p class="speech-text" id="speechText">Brrr! Four wrong letters and this ice gives way!</p>
+        </div>
+
+        <!-- 4-Miss Boxes -->
+        <div class="strikes-panel" aria-label="Misses so far">
+          <div class="strikes-header">
+            <span class="strikes-label">MISSES</span>
+            <span class="strikes-count" id="strikesCount">0 / 4</span>
+          </div>
+          <div class="strike-boxes" id="strikeBoxes" role="status" aria-live="polite">
+            <div class="strike-box" data-strike="1" aria-label="Strike 1"><span class="strike-x">X</span></div>
+            <div class="strike-box" data-strike="2" aria-label="Strike 2"><span class="strike-x">X</span></div>
+            <div class="strike-box" data-strike="3" aria-label="Strike 3"><span class="strike-x">X</span></div>
+            <div class="strike-box" data-strike="4" aria-label="Strike 4"><span class="strike-x">X</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game-Show Phrase Board -->
+    <section class="phrase-board-wrap" aria-label="Phrase puzzle board">
+      <div class="phrase-board" id="phraseBoard"></div>
+    </section>
+
+    <!-- Round Result Banner (shown on round_won / arcade_won / lost) -->
+    <section class="result-banner is-hidden" id="resultBanner" aria-live="polite">
+      <div class="result-copy">
+        <span class="result-badge" id="resultBadge">ROUND CLEAR!</span>
+        <p class="result-detail" id="resultDetail">+550 pts (Flawless Bonus!)</p>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="btn-pp-primary" id="resultActionBtn">Next Round →</button>
+      </div>
+    </section>
+
+    <!-- Responsive QWERTY On-Screen Keyboard -->
+    <section class="keyboard" id="keyboard" aria-label="Letter keyboard">
+      <div class="kb-row">
+        <button type="button" class="kb-key" data-key="Q">Q</button>
+        <button type="button" class="kb-key" data-key="W">W</button>
+        <button type="button" class="kb-key" data-key="E">E</button>
+        <button type="button" class="kb-key" data-key="R">R</button>
+        <button type="button" class="kb-key" data-key="T">T</button>
+        <button type="button" class="kb-key" data-key="Y">Y</button>
+        <button type="button" class="kb-key" data-key="U">U</button>
+        <button type="button" class="kb-key" data-key="I">I</button>
+        <button type="button" class="kb-key" data-key="O">O</button>
+        <button type="button" class="kb-key" data-key="P">P</button>
+      </div>
+      <div class="kb-row kb-row-mid">
+        <button type="button" class="kb-key" data-key="A">A</button>
+        <button type="button" class="kb-key" data-key="S">S</button>
+        <button type="button" class="kb-key" data-key="D">D</button>
+        <button type="button" class="kb-key" data-key="F">F</button>
+        <button type="button" class="kb-key" data-key="G">G</button>
+        <button type="button" class="kb-key" data-key="H">H</button>
+        <button type="button" class="kb-key" data-key="J">J</button>
+        <button type="button" class="kb-key" data-key="K">K</button>
+        <button type="button" class="kb-key" data-key="L">L</button>
+      </div>
+      <div class="kb-row kb-row-bot">
+        <button type="button" class="kb-key" data-key="Z">Z</button>
+        <button type="button" class="kb-key" data-key="X">X</button>
+        <button type="button" class="kb-key" data-key="C">C</button>
+        <button type="button" class="kb-key" data-key="V">V</button>
+        <button type="button" class="kb-key" data-key="B">B</button>
+        <button type="button" class="kb-key" data-key="N">N</button>
+        <button type="button" class="kb-key" data-key="M">M</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

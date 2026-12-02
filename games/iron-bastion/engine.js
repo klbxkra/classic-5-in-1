@@ -1,4 +1,4 @@
-// Battle City (Tank 1990) - Pure Deterministic Simulation Engine
+// Iron Bastion - Pure Deterministic Simulation Engine
 // Zero DOM / Canvas references. Driven by step(dt, input) -> { events, state }.
 
 import {
@@ -8,11 +8,11 @@ import {
   TILE_WATER,
   TILE_FOREST,
   TILE_ICE,
-  TILE_EAGLE,
-  TILE_EAGLE_DEAD,
+  TILE_CORE,
+  TILE_CORE_DEAD,
   SUB_GRID_SIZE,
   BASE_FORTRESS_CELLS,
-  BASE_EAGLE_CELLS,
+  BASE_CORE_CELLS,
   STAGES,
   buildStageGrid,
   getStageMeta,
@@ -25,11 +25,11 @@ export {
   TILE_WATER,
   TILE_FOREST,
   TILE_ICE,
-  TILE_EAGLE,
-  TILE_EAGLE_DEAD,
+  TILE_CORE,
+  TILE_CORE_DEAD,
   SUB_GRID_SIZE,
   BASE_FORTRESS_CELLS,
-  BASE_EAGLE_CELLS,
+  BASE_CORE_CELLS,
   STAGES,
 };
 
@@ -49,14 +49,15 @@ export const DIR_VEC = {
 };
 
 export const ENEMY_SPECS = {
-  basic: { hp: 1, speed: 36, bulletSpeed: 120, points: 100, fireMin: 1.1, fireMax: 2.2 },
-  fast:  { hp: 1, speed: 62, bulletSpeed: 135, points: 200, fireMin: 0.9, fireMax: 1.9 },
-  power: { hp: 1, speed: 40, bulletSpeed: 192, points: 300, fireMin: 0.8, fireMax: 1.6 },
-  armor: { hp: 4, speed: 36, bulletSpeed: 130, points: 400, fireMin: 1.0, fireMax: 2.0 },
+  scout: { hp: 1, speed: 36, bulletSpeed: 120, points: 100, fireMin: 1.1, fireMax: 2.2 },
+  raider:  { hp: 1, speed: 62, bulletSpeed: 135, points: 200, fireMin: 0.9, fireMax: 1.9 },
+  gunner: { hp: 1, speed: 40, bulletSpeed: 192, points: 300, fireMin: 0.8, fireMax: 1.6 },
+  heavy: { hp: 4, speed: 36, bulletSpeed: 130, points: 400, fireMin: 1.0, fireMax: 2.0 },
 };
 
-export const POWERUP_TYPES = ['star', 'helmet', 'shovel', 'clock', 'grenade', 'tank'];
-export const BONUS_ENEMY_INDICES = new Set([3, 10, 17]); // 4th, 11th, 18th enemies
+export const POWERUP_TYPES = ['upgrade', 'shield', 'fortify', 'freeze', 'emp', 'life'];
+export const BONUS_ENEMY_INDICES = new Set([4, 9, 14]); // every 5th enemy carries a power-up
+export const EXTRA_LIFE_EVERY = 15000;
 
 export const ENEMY_SPAWN_POINTS = [
   { x: 0, y: 0 },
@@ -81,7 +82,7 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-export class BattleCityEngine {
+export class BastionEngine {
   constructor(options = {}) {
     this.rng = typeof options.rng === 'function' ? options.rng : Math.random;
     this.nextId = 1;
@@ -95,7 +96,7 @@ export class BattleCityEngine {
     this.stage = this.selectedStage;
     this.score = 0;
     this.lives = 3;
-    this.nextExtraLifeScore = 20000;
+    this.nextExtraLifeScore = EXTRA_LIFE_EVERY;
     this.playerTier = 1;
     this.stagesCleared = 0;
     this.baseDestroyed = false;
@@ -112,20 +113,20 @@ export class BattleCityEngine {
     this.spawnPointIndex = 0;
     this.spawnCooldown = 0;
     this.freezeTimer = 0;
-    this.shovelTimer = 0;
+    this.fortifyTimer = 0;
     this.introTimer = 0;
     this.stageClearDelay = 0;
     this.gameOverDelay = 0;
     this.gameOverBannerY = WORLD_SIZE;
     this.time = 0;
-    this.stageKills = { basic: 0, fast: 0, power: 0, armor: 0 };
+    this.stageKills = { scout: 0, raider: 0, gunner: 0, heavy: 0 };
     this.totalKills = 0;
   }
 
   startGame(stageNumber = this.selectedStage, options = {}) {
     this.score = 0;
     this.lives = 3;
-    this.nextExtraLifeScore = 20000;
+    this.nextExtraLifeScore = EXTRA_LIFE_EVERY;
     this.playerTier = 1;
     this.stagesCleared = 0;
     this.totalKills = 0;
@@ -145,11 +146,11 @@ export class BattleCityEngine {
     this.spawnEffects = [];
     this.floatingScores = [];
     this.freezeTimer = 0;
-    this.shovelTimer = 0;
+    this.fortifyTimer = 0;
     this.stageClearDelay = 0;
     this.gameOverDelay = 0;
     this.gameOverBannerY = WORLD_SIZE;
-    this.stageKills = { basic: 0, fast: 0, power: 0, armor: 0 };
+    this.stageKills = { scout: 0, raider: 0, gunner: 0, heavy: 0 };
 
     const meta = getStageMeta(stageNumber);
     this.enemyQueue = [...meta.wave];
@@ -223,8 +224,8 @@ export class BattleCityEngine {
       tile === TILE_BRICK ||
       tile === TILE_STEEL ||
       tile === TILE_WATER ||
-      tile === TILE_EAGLE ||
-      tile === TILE_EAGLE_DEAD
+      tile === TILE_CORE ||
+      tile === TILE_CORE_DEAD
     );
   }
 
@@ -262,26 +263,34 @@ export class BattleCityEngine {
     return false;
   }
 
-  tankOverlapsOtherTank(x, y, excludeId) {
+  tankOverlapsOtherTank(x, y, excludeId, from = null) {
     const pad = 0.5;
-    if (this.player && this.player.alive && this.player.id !== excludeId) {
-      if (aabbOverlap(x + pad, y + pad, TANK_SIZE - pad * 2, TANK_SIZE - pad * 2,
-                      this.player.x + pad, this.player.y + pad, TANK_SIZE - pad * 2, TANK_SIZE - pad * 2)) {
-        return true;
+    const size = TANK_SIZE - pad * 2;
+    const blocks = (other) => {
+      if (!aabbOverlap(x + pad, y + pad, size, size, other.x + pad, other.y + pad, size, size)) {
+        return false;
       }
+      // Tanks that already overlap (e.g. a respawn on top of an enemy) may still
+      // move apart; otherwise both would be stuck forever.
+      if (from && aabbOverlap(from.x + pad, from.y + pad, size, size, other.x + pad, other.y + pad, size, size)) {
+        const before = Math.hypot(from.x - other.x, from.y - other.y);
+        const after = Math.hypot(x - other.x, y - other.y);
+        return after <= before;
+      }
+      return true;
+    };
+    if (this.player && this.player.alive && this.player.id !== excludeId && blocks(this.player)) {
+      return true;
     }
     for (const enemy of this.enemies) {
       if (enemy.id === excludeId) continue;
-      if (aabbOverlap(x + pad, y + pad, TANK_SIZE - pad * 2, TANK_SIZE - pad * 2,
-                      enemy.x + pad, enemy.y + pad, TANK_SIZE - pad * 2, TANK_SIZE - pad * 2)) {
-        return true;
-      }
+      if (blocks(enemy)) return true;
     }
     return false;
   }
 
-  canTankOccupy(x, y, excludeId) {
-    return !this.tankOverlapsTerrain(x, y) && !this.tankOverlapsOtherTank(x, y, excludeId);
+  canTankOccupy(x, y, excludeId, from = null) {
+    return !this.tankOverlapsTerrain(x, y) && !this.tankOverlapsOtherTank(x, y, excludeId, from);
   }
 
   addScore(points, x = null, y = null) {
@@ -291,7 +300,7 @@ export class BattleCityEngine {
     }
     while (this.score >= this.nextExtraLifeScore) {
       this.lives += 1;
-      this.nextExtraLifeScore += 20000;
+      this.nextExtraLifeScore += EXTRA_LIFE_EVERY;
     }
     if (x !== null && y !== null) {
       this.floatingScores.push({
@@ -321,7 +330,7 @@ export class BattleCityEngine {
       px = forcedPos.x;
       py = forcedPos.y;
     } else {
-      // Pick a clear position on the 13x13 tile grid avoiding water, eagle, and player
+      // Pick a clear position on the 13x13 tile grid avoiding water, core, and player
       let chosen = null;
       for (let attempt = 0; attempt < 40; attempt++) {
         const tx = 1 + Math.floor(this.rng() * 11);
@@ -329,7 +338,7 @@ export class BattleCityEngine {
         const sx = tx * 2;
         const sy = ty * 2;
         const t0 = this.getSubTile(sx, sy);
-        if (t0 === TILE_WATER || t0 === TILE_EAGLE || t0 === TILE_EAGLE_DEAD) continue;
+        if (t0 === TILE_WATER || t0 === TILE_CORE || t0 === TILE_CORE_DEAD) continue;
         const cx = tx * TILE_SIZE;
         const cy = ty * TILE_SIZE;
         if (this.player && this.player.alive && Math.hypot(cx - this.player.x, cy - this.player.y) < 24) {
@@ -345,7 +354,7 @@ export class BattleCityEngine {
       py = chosen.y;
     }
 
-    // Classic Battle City: spawning a new power-up replaces any previous uncollected one
+    // Only one power-up on the field at a time: a new drop replaces any uncollected one
     this.powerUps = [{
       id: this.nextId++,
       type,
@@ -363,31 +372,31 @@ export class BattleCityEngine {
     this.addScore(500, px, py);
 
     switch (type) {
-      case 'star': {
+      case 'upgrade': {
         this.playerTier = Math.min(4, this.playerTier + 1);
         if (this.player) {
           this.player.tier = this.playerTier;
         }
         break;
       }
-      case 'helmet': {
+      case 'shield': {
         if (this.player) {
           this.player.shieldTimer = 10.0;
         }
         break;
       }
-      case 'shovel': {
-        this.shovelTimer = 15.0;
+      case 'fortify': {
+        this.fortifyTimer = 15.0;
         for (const [sx, sy] of BASE_FORTRESS_CELLS) {
           this.setSubTile(sx, sy, TILE_STEEL);
         }
         break;
       }
-      case 'clock': {
+      case 'freeze': {
         this.freezeTimer = 10.0;
         break;
       }
-      case 'grenade': {
+      case 'emp': {
         const toDestroy = [...this.enemies];
         this.enemies = [];
         for (const enemy of toDestroy) {
@@ -402,7 +411,7 @@ export class BattleCityEngine {
         }
         break;
       }
-      case 'tank': {
+      case 'life': {
         this.lives += 1;
         break;
       }
@@ -510,15 +519,15 @@ export class BattleCityEngine {
     if (this.freezeTimer > 0) {
       this.freezeTimer = Math.max(0, this.freezeTimer - dt);
     }
-    if (this.shovelTimer > 0) {
-      this.shovelTimer = Math.max(0, this.shovelTimer - dt);
-      if (this.shovelTimer === 0) {
+    if (this.fortifyTimer > 0) {
+      this.fortifyTimer = Math.max(0, this.fortifyTimer - dt);
+      if (this.fortifyTimer === 0) {
         for (const [sx, sy] of BASE_FORTRESS_CELLS) {
           this.setSubTile(sx, sy, TILE_BRICK);
         }
-      } else if (this.shovelTimer <= 3.0) {
-        // Classic NES warning flash between steel and brick in final 3 seconds
-        const flashSteel = Math.floor(this.shovelTimer * 6) % 2 === 0;
+      } else if (this.fortifyTimer <= 3.0) {
+        // Warning flash between steel and brick in the final 3 seconds
+        const flashSteel = Math.floor(this.fortifyTimer * 6) % 2 === 0;
         const tile = flashSteel ? TILE_STEEL : TILE_BRICK;
         for (const [sx, sy] of BASE_FORTRESS_CELLS) {
           this.setSubTile(sx, sy, tile);
@@ -568,12 +577,12 @@ export class BattleCityEngine {
     if (prevHorizontal !== nextHorizontal) {
       if (nextHorizontal) {
         const snappedY = Math.round(tank.y / SUB_SIZE) * SUB_SIZE;
-        if (Math.abs(tank.y - snappedY) <= 4 && this.canTankOccupy(tank.x, snappedY, tank.id)) {
+        if (Math.abs(tank.y - snappedY) <= 4 && this.canTankOccupy(tank.x, snappedY, tank.id, tank)) {
           tank.y = snappedY;
         }
       } else {
         const snappedX = Math.round(tank.x / SUB_SIZE) * SUB_SIZE;
-        if (Math.abs(tank.x - snappedX) <= 4 && this.canTankOccupy(snappedX, tank.y, tank.id)) {
+        if (Math.abs(tank.x - snappedX) <= 4 && this.canTankOccupy(snappedX, tank.y, tank.id, tank)) {
           tank.x = snappedX;
         }
       }
@@ -584,7 +593,7 @@ export class BattleCityEngine {
     const nx = tank.x + vec.x * dist;
     const ny = tank.y + vec.y * dist;
 
-    if (this.canTankOccupy(nx, ny, tank.id)) {
+    if (this.canTankOccupy(nx, ny, tank.id, tank)) {
       tank.x = nx;
       tank.y = ny;
       tank.treadFrame = (tank.treadFrame + dist * 0.6) % 2;
@@ -597,7 +606,7 @@ export class BattleCityEngine {
     for (let i = steps - 1; i >= 1; i--) {
       const px = tank.x + vec.x * (dist * (i / steps));
       const py = tank.y + vec.y * (dist * (i / steps));
-      if (this.canTankOccupy(px, py, tank.id)) {
+      if (this.canTankOccupy(px, py, tank.id, tank)) {
         tank.x = px;
         tank.y = py;
         tank.treadFrame = (tank.treadFrame + (dist * i / steps) * 0.6) % 2;
@@ -713,14 +722,14 @@ export class BattleCityEngine {
     // Prefer directions that are not immediately blocked
     const valid = DIRECTIONS.filter((d) => {
       const v = DIR_VEC[d];
-      return this.canTankOccupy(enemy.x + v.x * 2, enemy.y + v.y * 2, enemy.id);
+      return this.canTankOccupy(enemy.x + v.x * 2, enemy.y + v.y * 2, enemy.id, enemy);
     });
 
     if (valid.length === 0) {
       return DIRECTIONS[Math.floor(this.rng() * DIRECTIONS.length)];
     }
 
-    // Slight downward / toward-base bias so enemies actively push toward the Eagle
+    // Slight downward / toward-base bias so enemies actively push toward the Core
     const roll = this.rng();
     if (roll < 0.35 && valid.includes('down')) {
       return 'down';
@@ -770,8 +779,8 @@ export class BattleCityEngine {
   destroyBase(events) {
     if (this.baseDestroyed) return;
     this.baseDestroyed = true;
-    for (const [sx, sy] of BASE_EAGLE_CELLS) {
-      this.setSubTile(sx, sy, TILE_EAGLE_DEAD);
+    for (const [sx, sy] of BASE_CORE_CELLS) {
+      this.setSubTile(sx, sy, TILE_CORE_DEAD);
     }
     this.addExplosion(6 * TILE_SIZE + TILE_SIZE / 2, 12 * TILE_SIZE + TILE_SIZE / 2, 'base');
     events.push('tankBoom');
@@ -803,14 +812,14 @@ export class BattleCityEngine {
 
     let hitBrick = false;
     let hitSteel = false;
-    let hitEagle = false;
+    let hitCore = false;
     const hitCoords = [];
 
     for (let sy = minSy; sy <= maxSy; sy++) {
       for (let sx = minSx; sx <= maxSx; sx++) {
         const tile = this.getSubTile(sx, sy);
-        if (tile === TILE_EAGLE) {
-          hitEagle = true;
+        if (tile === TILE_CORE) {
+          hitCore = true;
         } else if (tile === TILE_BRICK) {
           hitBrick = true;
           hitCoords.push([sx, sy]);
@@ -821,7 +830,7 @@ export class BattleCityEngine {
       }
     }
 
-    if (hitEagle) {
+    if (hitCore) {
       bullet.alive = false;
       this.destroyBase(events);
       return true;
@@ -1009,7 +1018,7 @@ export class BattleCityEngine {
       stagesCleared: this.stagesCleared,
       baseDestroyed: this.baseDestroyed,
       freezeTimer: this.freezeTimer,
-      shovelTimer: this.shovelTimer,
+      fortifyTimer: this.fortifyTimer,
       stageKills: { ...this.stageKills },
       totalKills: this.totalKills,
     };

@@ -10,21 +10,22 @@ import {
   TILE_WATER,
   TILE_FOREST,
   TILE_ICE,
-  TILE_EAGLE,
-  TILE_EAGLE_DEAD,
+  TILE_CORE,
+  TILE_CORE_DEAD,
   BASE_FORTRESS_CELLS,
-  BASE_EAGLE_CELLS,
+  BASE_CORE_CELLS,
   buildStageGrid,
-} from '../games/battle-city/maps.js';
+  ENEMIES_PER_STAGE,
+} from '../games/iron-bastion/maps.js';
 
 import {
-  BattleCityEngine,
+  BastionEngine,
   SUB_SIZE,
   TILE_SIZE,
   MAX_ACTIVE_ENEMIES,
   ENEMY_SPECS,
   ENEMY_SPAWN_POINTS,
-} from '../games/battle-city/engine.js';
+} from '../games/iron-bastion/engine.js';
 
 function createDeterministicRng(seed = 42) {
   let s = seed >>> 0;
@@ -44,19 +45,19 @@ function stepSeconds(engine, seconds, input = {}, dt = 1 / 60) {
   return allEvents;
 }
 
-test('10 handcrafted stages have valid 26x26 grids, 20 enemies, clear spawns, and Base Eagle fortress', () => {
+test('10 handcrafted stages have valid 26x26 grids, 16 enemies, clear spawns, and Power Core fortress', () => {
   assert.equal(STAGES.length, 10);
   for (let s = 1; s <= 10; s++) {
     const stage = STAGES[s - 1];
-    assert.equal(stage.wave.length, 20, `Stage ${s} should have 20 enemies`);
+    assert.equal(stage.wave.length, ENEMIES_PER_STAGE, `Stage ${s} should have ${ENEMIES_PER_STAGE} enemies`);
     const grid = buildStageGrid(s);
     assert.equal(grid.length, SUB_GRID_SIZE * SUB_GRID_SIZE);
 
-    // Base Eagle cells
-    for (const [sx, sy] of BASE_EAGLE_CELLS) {
-      assert.equal(grid[sy * SUB_GRID_SIZE + sx], TILE_EAGLE, `Stage ${s} eagle cell (${sx},${sy})`);
+    // Power Core cells
+    for (const [sx, sy] of BASE_CORE_CELLS) {
+      assert.equal(grid[sy * SUB_GRID_SIZE + sx], TILE_CORE, `Stage ${s} core cell (${sx},${sy})`);
     }
-    // Brick Fortress around Eagle
+    // Brick Fortress around Core
     for (const [sx, sy] of BASE_FORTRESS_CELLS) {
       assert.equal(grid[sy * SUB_GRID_SIZE + sx], TILE_BRICK, `Stage ${s} fortress cell (${sx},${sy})`);
     }
@@ -76,7 +77,7 @@ test('10 handcrafted stages have valid 26x26 grids, 20 enemies, clear spawns, an
 });
 
 test('Sub-tile brick destruction chips away a full 2x2 brick tile in halves', () => {
-  const engine = new BattleCityEngine({ rng: createDeterministicRng(1) });
+  const engine = new BastionEngine({ rng: createDeterministicRng(1) });
   engine.startGame(1, { skipIntro: true });
   engine.grid.fill(TILE_EMPTY);
   engine.enemyQueue = [];
@@ -110,7 +111,7 @@ test('Sub-tile brick destruction chips away a full 2x2 brick tile in halves', ()
 });
 
 test('Steel blocks Tier 1-3 bullets but is destroyed by Tier 4 (3-Star) bullets', () => {
-  const engine = new BattleCityEngine({ rng: createDeterministicRng(2) });
+  const engine = new BastionEngine({ rng: createDeterministicRng(2) });
   engine.startGame(1, { skipIntro: true });
   engine.grid.fill(TILE_EMPTY);
   engine.enemyQueue = [];
@@ -132,9 +133,9 @@ test('Steel blocks Tier 1-3 bullets but is destroyed by Tier 4 (3-Star) bullets'
   assert.equal(engine.getSubTile(9, 13), TILE_STEEL);
 
   // Upgrade player to Tier 4 (3 Stars)
-  engine.applyPowerUp('star', []);
-  engine.applyPowerUp('star', []);
-  engine.applyPowerUp('star', []);
+  engine.applyPowerUp('upgrade', []);
+  engine.applyPowerUp('upgrade', []);
+  engine.applyPowerUp('upgrade', []);
   assert.equal(engine.player.tier, 4);
 
   // Tier 4 shot destroys the steel sub-tiles!
@@ -145,7 +146,7 @@ test('Steel blocks Tier 1-3 bullets but is destroyed by Tier 4 (3-Star) bullets'
 });
 
 test('Water blocks tanks while bullets fly over; Ice gives slippery momentum', () => {
-  const engine = new BattleCityEngine({ rng: createDeterministicRng(3) });
+  const engine = new BastionEngine({ rng: createDeterministicRng(3) });
   engine.startGame(1, { skipIntro: true });
   engine.grid.fill(TILE_EMPTY);
   engine.enemyQueue = [];
@@ -188,12 +189,12 @@ test('Water blocks tanks while bullets fly over; Ice gives slippery momentum', (
   assert.ok(engine.player.x > xAfterRelease, 'Player tank slides forward on Ice after releasing input');
 });
 
-test('Base Eagle hit by enemy bullet OR player bullet triggers Game Over', () => {
-  // Case 1: Enemy bullet hits Base Eagle
-  const e1 = new BattleCityEngine({ rng: createDeterministicRng(4) });
+test('Power Core hit by enemy bullet OR player bullet triggers Game Over', () => {
+  // Case 1: Enemy bullet hits Power Core
+  const e1 = new BastionEngine({ rng: createDeterministicRng(4) });
   e1.startGame(1, { skipIntro: true });
   e1.enemyQueue = [];
-  // Clear top brick fortress above Eagle
+  // Clear top brick fortress above Core
   for (const [sx, sy] of BASE_FORTRESS_CELLS) {
     e1.setSubTile(sx, sy, TILE_EMPTY);
   }
@@ -211,12 +212,12 @@ test('Base Eagle hit by enemy bullet OR player bullet triggers Game Over', () =>
 
   const ev1 = stepSeconds(e1, 2.0);
   assert.equal(e1.baseDestroyed, true);
-  assert.equal(e1.getSubTile(12, 24), TILE_EAGLE_DEAD);
+  assert.equal(e1.getSubTile(12, 24), TILE_CORE_DEAD);
   assert.ok(ev1.includes('gameOver'));
   assert.equal(e1.phase, 'game_over');
 
-  // Case 2: Player bullet hits Base Eagle
-  const e2 = new BattleCityEngine({ rng: createDeterministicRng(5) });
+  // Case 2: Player bullet hits Power Core
+  const e2 = new BastionEngine({ rng: createDeterministicRng(5) });
   e2.startGame(1, { skipIntro: true });
   e2.enemyQueue = [];
   for (const [sx, sy] of BASE_FORTRESS_CELLS) {
@@ -232,24 +233,24 @@ test('Base Eagle hit by enemy bullet OR player bullet triggers Game Over', () =>
 });
 
 test('Enemy spawning respects MAX_ACTIVE_ENEMIES (4), spawn points, Armor 4 HP, and Bonus power-up drop', () => {
-  const engine = new BattleCityEngine({ rng: createDeterministicRng(6) });
+  const engine = new BastionEngine({ rng: createDeterministicRng(6) });
   engine.startGame(1, { skipIntro: true });
   engine.grid.fill(TILE_EMPTY);
 
   // Step 12 seconds so spawning fills up to MAX_ACTIVE_ENEMIES
   stepSeconds(engine, 12.0, {});
   assert.equal(engine.enemies.length + engine.spawnEffects.length, MAX_ACTIVE_ENEMIES);
-  assert.equal(engine.enemyQueue.length, 20 - MAX_ACTIVE_ENEMIES);
+  assert.equal(engine.enemyQueue.length, ENEMIES_PER_STAGE - MAX_ACTIVE_ENEMIES);
 
   // Verify Armor tank takes 4 hits and awards 400 pts, and bonus flag spawns a power-up
   engine.enemies = [{
     id: 500,
-    type: 'armor',
+    type: 'heavy',
     x: 4 * TILE_SIZE,
     y: 4 * TILE_SIZE,
     dir: 'down',
-    hp: ENEMY_SPECS.armor.hp,
-    maxHp: ENEMY_SPECS.armor.hp,
+    hp: ENEMY_SPECS.heavy.hp,
+    maxHp: ENEMY_SPECS.heavy.hp,
     isBonus: true,
     treadFrame: 0,
     aiTurnTimer: 99,
@@ -272,35 +273,35 @@ test('Enemy spawning respects MAX_ACTIVE_ENEMIES (4), spawn points, Armor 4 HP, 
   // Hits 2, 3, 4 destroy Armor tank
   stepSeconds(engine, 2.5, { fire: true });
   assert.equal(engine.enemies.length, 0);
-  assert.equal(engine.score - scoreBefore, ENEMY_SPECS.armor.points);
+  assert.equal(engine.score - scoreBefore, ENEMY_SPECS.heavy.points);
 });
 
 test('All 6 classic power-ups work accurately (Star, Helmet, Shovel, Clock, Grenade, Tank)', () => {
-  const engine = new BattleCityEngine({ rng: createDeterministicRng(7) });
+  const engine = new BastionEngine({ rng: createDeterministicRng(7) });
   engine.startGame(1, { skipIntro: true });
   engine.enemyQueue = [];
 
   // 1. Star: upgrades tier up to 4 and enables 2 simultaneous bullets at Tier 3+
   assert.equal(engine.player.tier, 1);
-  engine.applyPowerUp('star', []);
+  engine.applyPowerUp('upgrade', []);
   assert.equal(engine.player.tier, 2);
-  engine.applyPowerUp('star', []);
+  engine.applyPowerUp('upgrade', []);
   assert.equal(engine.player.tier, 3);
-  engine.applyPowerUp('star', []);
+  engine.applyPowerUp('upgrade', []);
   assert.equal(engine.player.tier, 4);
-  engine.applyPowerUp('star', []);
+  engine.applyPowerUp('upgrade', []);
   assert.equal(engine.player.tier, 4, 'Tier caps at 4');
 
   // 2. Helmet: grants 10s invulnerability shield
   engine.player.shieldTimer = 0;
-  engine.applyPowerUp('helmet', []);
+  engine.applyPowerUp('shield', []);
   assert.equal(engine.player.shieldTimer, 10.0);
 
   // 3. Shovel: fortifies all 8 Base Fortress cells with Steel for 15s, then reverts to Brick
   // Keep 1 frozen enemy active so stage_clear doesn't interrupt the 15s timer
   engine.enemies = [{
     id: 699,
-    type: 'basic',
+    type: 'scout',
     x: 0,
     y: 0,
     dir: 'down',
@@ -312,13 +313,13 @@ test('All 6 classic power-ups work accurately (Star, Helmet, Shovel, Clock, Gren
     fireTimer: 99,
   }];
   engine.freezeTimer = 20;
-  engine.applyPowerUp('shovel', []);
-  assert.equal(engine.shovelTimer, 15.0);
+  engine.applyPowerUp('fortify', []);
+  assert.equal(engine.fortifyTimer, 15.0);
   for (const [sx, sy] of BASE_FORTRESS_CELLS) {
     assert.equal(engine.getSubTile(sx, sy), TILE_STEEL);
   }
   stepSeconds(engine, 15.5, {});
-  assert.equal(engine.shovelTimer, 0);
+  assert.equal(engine.fortifyTimer, 0);
   for (const [sx, sy] of BASE_FORTRESS_CELLS) {
     assert.equal(engine.getSubTile(sx, sy), TILE_BRICK, 'Fortress reverts to Brick after 15s');
   }
@@ -326,7 +327,7 @@ test('All 6 classic power-ups work accurately (Star, Helmet, Shovel, Clock, Gren
   // 4. Clock: freezes all enemies for 10s
   engine.enemies = [{
     id: 700,
-    type: 'fast',
+    type: 'raider',
     x: 2 * TILE_SIZE,
     y: 2 * TILE_SIZE,
     dir: 'right',
@@ -337,7 +338,7 @@ test('All 6 classic power-ups work accurately (Star, Helmet, Shovel, Clock, Gren
     aiTurnTimer: 5,
     fireTimer: 0.01,
   }];
-  engine.applyPowerUp('clock', []);
+  engine.applyPowerUp('freeze', []);
   assert.equal(engine.freezeTimer, 10.0);
   const frozenX = engine.enemies[0].x;
   stepSeconds(engine, 1.0, {});
@@ -347,7 +348,7 @@ test('All 6 classic power-ups work accurately (Star, Helmet, Shovel, Clock, Gren
   // 5. Grenade: destroys all active enemies on screen and awards points
   engine.enemies.push({
     id: 701,
-    type: 'power',
+    type: 'gunner',
     x: 8 * TILE_SIZE,
     y: 2 * TILE_SIZE,
     dir: 'down',
@@ -359,23 +360,23 @@ test('All 6 classic power-ups work accurately (Star, Helmet, Shovel, Clock, Gren
     fireTimer: 5,
   });
   const scoreBeforeGrenade = engine.score;
-  const grenadeEvents = [];
-  engine.applyPowerUp('grenade', grenadeEvents);
+  const empEvents = [];
+  engine.applyPowerUp('emp', empEvents);
   assert.equal(engine.enemies.length, 0, 'Grenade wipes all active enemies');
-  assert.ok(grenadeEvents.includes('tankBoom'));
+  assert.ok(empEvents.includes('tankBoom'));
   assert.equal(
     engine.score - scoreBeforeGrenade,
-    500 + ENEMY_SPECS.fast.points + ENEMY_SPECS.power.points
+    500 + ENEMY_SPECS.raider.points + ENEMY_SPECS.gunner.points
   );
 
   // 6. Tank: +1 extra life
   const livesBefore = engine.lives;
-  engine.applyPowerUp('tank', []);
+  engine.applyPowerUp('life', []);
   assert.equal(engine.lives, livesBefore + 1);
 });
 
 test('Stage Intro transitions to playing, and clearing all enemies triggers stage_clear', () => {
-  const engine = new BattleCityEngine({ rng: createDeterministicRng(8) });
+  const engine = new BastionEngine({ rng: createDeterministicRng(8) });
   const startEvents = engine.startGame(1);
   assert.equal(engine.phase, 'stage_intro');
   assert.ok(startEvents.includes('stageStart'));
@@ -390,4 +391,23 @@ test('Stage Intro transitions to playing, and clearing all enemies triggers stag
   stepSeconds(engine, 1.8, {});
   assert.equal(engine.phase, 'stage_clear');
   assert.equal(engine.stagesCleared, 1);
+});
+
+test('Tanks that spawn on top of each other can still drive apart', () => {
+  const engine = new BastionEngine({ rng: createDeterministicRng(9) });
+  engine.startGame(1, { skipIntro: true });
+  engine.enemyQueue = [];
+  engine.spawnEffects = [];
+  // Enemy parked exactly on the player spawn
+  engine.enemies = [{
+    id: 9999, type: 'scout', x: engine.player.x, y: engine.player.y, dir: 'down',
+    hp: 1, maxHp: 1, isBonus: false, treadFrame: 0, aiTurnTimer: 99, fireTimer: 99,
+  }];
+  engine.freezeTimer = 20;
+  const startX = engine.player.x;
+  stepSeconds(engine, 0.5, { dir: 'left' });
+  assert.ok(engine.player.x < startX - 15, 'player escapes the overlapping enemy');
+  // Driving back into the enemy is blocked again once separated
+  stepSeconds(engine, 0.5, { dir: 'right' });
+  assert.ok(engine.player.x <= engine.enemies[0].x - 15, 'cannot drive back through the enemy');
 });

@@ -2,7 +2,7 @@
  * CLASSIC 5-IN-1 — Offline Service Worker (GitHub Pages relative-path safe)
  */
 
-const CACHE_NAME = 'classic-5in1-v2';
+const CACHE_NAME = 'classic-5in1-v3';
 
 const CORE_ASSETS = [
   './',
@@ -15,18 +15,18 @@ const CORE_ASSETS = [
 ];
 
 const GAME_ASSETS = [
-  // Game 01: Text Twist 1 & 2
-  './games/text-twist/index.html',
-  './games/text-twist/style.css',
-  './games/text-twist/dictionary.js',
-  './games/text-twist/engine.js',
-  './games/text-twist/app.js',
-  // Game 02: Hangaroo
-  './games/hangaroo/index.html',
-  './games/hangaroo/style.css',
-  './games/hangaroo/phrases.js',
-  './games/hangaroo/engine.js',
-  './games/hangaroo/app.js',
+  // Game 01: Word Twister
+  './games/word-twister/index.html',
+  './games/word-twister/style.css',
+  './games/word-twister/dictionary.js',
+  './games/word-twister/engine.js',
+  './games/word-twister/app.js',
+  // Game 02: Penguin Plunge
+  './games/penguin-plunge/index.html',
+  './games/penguin-plunge/style.css',
+  './games/penguin-plunge/phrases.js',
+  './games/penguin-plunge/engine.js',
+  './games/penguin-plunge/app.js',
   // Game 03: Hangman
   './games/hangman/index.html',
   './games/hangman/style.css',
@@ -38,13 +38,13 @@ const GAME_ASSETS = [
   './games/minesweeper/style.css',
   './games/minesweeper/engine.js',
   './games/minesweeper/app.js',
-  // Game 05: Battle City
-  './games/battle-city/index.html',
-  './games/battle-city/style.css',
-  './games/battle-city/maps.js',
-  './games/battle-city/engine.js',
-  './games/battle-city/renderer.js',
-  './games/battle-city/app.js',
+  // Game 05: Iron Bastion
+  './games/iron-bastion/index.html',
+  './games/iron-bastion/style.css',
+  './games/iron-bastion/maps.js',
+  './games/iron-bastion/engine.js',
+  './games/iron-bastion/renderer.js',
+  './games/iron-bastion/app.js',
 ];
 
 async function cacheIfClean(cache, url) {

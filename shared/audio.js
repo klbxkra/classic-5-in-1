@@ -197,24 +197,24 @@ const SOUNDS = {
     playTone(ac, { type: 'triangle', freq: 920, endFreq: 680, start: 0, duration: 0.03, gain: 0.08, filterFreq: 2000 });
   },
 
-  /* ---------------- Hangaroo ---------------- */
-  rooCorrect(ac) {
+  /* ---------------- Penguin Plunge ---------------- */
+  phraseHit(ac) {
     playTone(ac, { type: 'sine', freq: 330, endFreq: 660, start: 0, duration: 0.13, gain: 0.15 });
     playMarimba(ac, 783.99, 0.07, 0.2, 0.15);
   },
 
-  rooWrong(ac) {
+  phraseMiss(ac) {
     playTone(ac, { type: 'sawtooth', freq: 320, endFreq: 170, start: 0, duration: 0.22, gain: 0.1, filterFreq: 950 });
     playTone(ac, { type: 'triangle', freq: 240, endFreq: 130, start: 0.06, duration: 0.2, gain: 0.11 });
   },
 
-  rooWin(ac) {
+  phraseWin(ac) {
     const notes = [523.25, 659.25, 783.99, 659.25, 1046.5];
     const times = [0, 0.08, 0.16, 0.24, 0.34];
     notes.forEach((n, i) => playMarimba(ac, n, times[i], 0.3, 0.17));
   },
 
-  rooLose(ac) {
+  phraseLose(ac) {
     const notes = [349.23, 329.63, 311.13, 261.63];
     notes.forEach((n, i) => {
       playTone(ac, {
@@ -272,7 +272,7 @@ const SOUNDS = {
     notes.forEach((n, i) => playMarimba(ac, n, i * 0.085, 0.34, 0.16));
   },
 
-  /* ---------------- Battle City (Authentic 8-bit NES square/noise) ---------------- */
+  /* ---------------- Iron Bastion (8-bit square/noise) ---------------- */
   tankShoot(ac) {
     playTone(ac, { type: 'square', freq: 720, endFreq: 170, start: 0, duration: 0.085, gain: 0.11, attack: 0.002 });
     playNoise(ac, { start: 0, duration: 0.035, gain: 0.07, filterType: 'highpass', freq: 1600 });
@@ -301,14 +301,14 @@ const SOUNDS = {
   },
 
   stageStart(ac) {
-    // Punchy classic 8-bit Battle City style fanfare
+    // Short rising deployment fanfare
     const melody = [
-      [392.0, 0.00, 0.11],
-      [392.0, 0.13, 0.11],
-      [392.0, 0.26, 0.11],
-      [523.25, 0.39, 0.16],
-      [440.0, 0.57, 0.12],
-      [523.25, 0.71, 0.28],
+      [293.66, 0.00, 0.10],
+      [349.23, 0.11, 0.10],
+      [440.0, 0.22, 0.10],
+      [587.33, 0.33, 0.18],
+      [523.25, 0.53, 0.10],
+      [587.33, 0.65, 0.30],
     ];
     melody.forEach(([f, s, d]) => {
       playTone(ac, { type: 'square', freq: f, start: s, duration: d, gain: 0.11, attack: 0.003 });

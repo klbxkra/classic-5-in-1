@@ -1,5 +1,5 @@
-// Battle City (Tank 1990) - Crisp 60 FPS Procedural Pixel-Art Canvas Renderer
-// Renders the 208x208 logical NES battlefield at 2x integer scale (416x416).
+// Iron Bastion - Crisp 60 FPS Procedural Pixel-Art Canvas Renderer
+// Renders the 208x208 logical battlefield at 2x integer scale (416x416).
 
 import {
   TILE_BRICK,
@@ -7,8 +7,8 @@ import {
   TILE_WATER,
   TILE_FOREST,
   TILE_ICE,
-  TILE_EAGLE,
-  TILE_EAGLE_DEAD,
+  TILE_CORE,
+  TILE_CORE_DEAD,
   SUB_GRID_SIZE,
   SUB_SIZE,
   TILE_SIZE,
@@ -21,7 +21,7 @@ import { getStageMeta } from './maps.js';
 export const RENDER_SCALE = 2;
 export const CANVAS_SIZE = WORLD_SIZE * RENDER_SCALE; // 416x416
 
-export class BattleCityRenderer {
+export class BastionRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.canvas.width = CANVAS_SIZE;
@@ -36,15 +36,15 @@ export class BattleCityRenderer {
     ctx.save();
     ctx.scale(RENDER_SCALE, RENDER_SCALE);
 
-    // 1. Pitch-black NES battlefield backdrop
+    // 1. Dark battlefield backdrop
     ctx.fillStyle = '#08080c';
     ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
 
     // 2. Ground terrain (Ice, Water, Brick, Steel)
     this.drawGroundTerrain(ctx, engine);
 
-    // 3. Base Eagle
-    this.drawBaseEagle(ctx, engine.baseDestroyed, engine.time);
+    // 3. Power Core
+    this.drawPowerCore(ctx, engine.baseDestroyed, engine.time);
 
     // 4. Spawn Twinkles
     for (const sp of engine.spawnEffects) {
@@ -66,7 +66,7 @@ export class BattleCityRenderer {
       this.drawBullet(ctx, bullet);
     }
 
-    // 8. Forest canopy OVER tanks and bullets (authentic Battle City cover!)
+    // 8. Forest canopy drawn OVER tanks and bullets so it hides them
     this.drawForestLayer(ctx, engine);
 
     // 9. Power-Ups (drawn over forest so players can always spot them)
@@ -87,7 +87,7 @@ export class BattleCityRenderer {
       this.drawGameOverBanner(ctx, engine.gameOverBannerY);
     }
 
-    // 13. Classic NES gray Stage Intro curtain
+    // 13. Sector intro overlay
     if (engine.phase === 'stage_intro') {
       this.drawStageIntroCurtain(ctx, engine);
     }
@@ -102,7 +102,7 @@ export class BattleCityRenderer {
     for (let sy = 0; sy < SUB_GRID_SIZE; sy++) {
       for (let sx = 0; sx < SUB_GRID_SIZE; sx++) {
         const tile = engine.grid[sy * SUB_GRID_SIZE + sx];
-        if (tile === 0 || tile === TILE_FOREST || tile === TILE_EAGLE || tile === TILE_EAGLE_DEAD) {
+        if (tile === 0 || tile === TILE_FOREST || tile === TILE_CORE || tile === TILE_CORE_DEAD) {
           continue;
         }
         const x = sx * SUB_SIZE;
@@ -131,7 +131,7 @@ export class BattleCityRenderer {
     ctx.fillRect(x, y, 8, 1);
     ctx.fillRect(x, y + 4, 8, 1);
 
-    // Dark mortar lines (staggered like classic NES bricks)
+    // Dark mortar lines (staggered)
     ctx.fillStyle = '#4c2618';
     ctx.fillRect(x, y + 3, 8, 1);
     ctx.fillRect(x, y + 7, 8, 1);
@@ -152,7 +152,7 @@ export class BattleCityRenderer {
     // Mid plate
     ctx.fillStyle = '#9aa5b1';
     ctx.fillRect(x + 1, y + 1, 6, 6);
-    // Bright inner square (iconic NES steel tile look)
+    // Bright inner plate
     ctx.fillStyle = '#eef2f6';
     ctx.fillRect(x + 2, y + 2, 4, 4);
     ctx.fillStyle = '#c5ced8';
@@ -215,71 +215,52 @@ export class BattleCityRenderer {
     }
   }
 
-  drawBaseEagle(ctx, destroyed, time) {
+  drawPowerCore(ctx, destroyed, time) {
     const x = 6 * TILE_SIZE;
     const y = 12 * TILE_SIZE;
 
+    // Reactor housing
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(x, y, 16, 16);
+    ctx.fillStyle = '#374151';
+    ctx.fillRect(x + 1, y + 12, 14, 3);
+    ctx.fillStyle = '#4b5563';
+    ctx.fillRect(x + 2, y + 13, 12, 1);
+
     if (destroyed) {
-      // Destroyed Base rubble + white surrender flag / cracked stone
-      ctx.fillStyle = '#27272a';
-      ctx.fillRect(x + 1, y + 1, 14, 14);
-      ctx.fillStyle = '#52525b';
-      ctx.fillRect(x + 2, y + 9, 12, 5);
-      ctx.fillRect(x + 4, y + 6, 8, 4);
-      // Cracks & embers
-      ctx.fillStyle = '#ef4444';
-      const ember = Math.floor(time * 6) % 2 === 0;
-      ctx.fillRect(x + 5, y + 8, 2, 2);
-      if (ember) {
-        ctx.fillStyle = '#f97316';
-        ctx.fillRect(x + 9, y + 10, 2, 2);
-      }
-      // Broken diagonal X
-      ctx.fillStyle = '#a1a1aa';
-      for (let i = 0; i < 8; i++) {
-        ctx.fillRect(x + 4 + i, y + 4 + i, 1, 1);
-        ctx.fillRect(x + 11 - i, y + 4 + i, 1, 1);
-      }
+      // Shattered crystal shards and embers
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(x + 3, y + 6, 10, 6);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x + 3, y + 9, 3, 3);
+      ctx.fillRect(x + 10, y + 8, 3, 4);
+      ctx.fillRect(x + 7, y + 10, 2, 2);
+      ctx.fillStyle = Math.floor(time * 6) % 2 === 0 ? '#f97316' : '#b91c1c';
+      ctx.fillRect(x + 6, y + 8, 2, 2);
+      ctx.fillStyle = '#6b7280';
+      ctx.fillRect(x + 5, y + 3, 2, 2);
+      ctx.fillRect(x + 9, y + 2, 2, 2);
       return;
     }
 
-    // Classic NES Phoenix / Eagle Emblem (16x16)
-    ctx.fillStyle = '#18181b';
-    ctx.fillRect(x, y, 16, 16);
+    // Pulsing energy crystal (diamond)
+    const pulse = Math.floor(time * 3) % 2 === 0;
+    ctx.fillStyle = pulse ? '#0e7490' : '#155e75';
+    ctx.fillRect(x + 2, y + 2, 12, 10);
+    const rows = [[7, 2], [6, 4], [5, 6], [4, 8], [3, 10], [4, 8], [5, 6], [6, 4], [7, 2]];
+    ctx.fillStyle = '#22d3ee';
+    rows.forEach(([ox, w], i) => {
+      ctx.fillRect(x + ox, y + 2 + i, w, 1);
+    });
+    ctx.fillStyle = '#a5f3fc';
+    ctx.fillRect(x + 6, y + 4, 2, 4);
+    ctx.fillStyle = '#ecfeff';
+    ctx.fillRect(x + 6, y + 4, 1, 2);
 
-    // Wings (metallic silver-gold)
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(x + 1, y + 3, 4, 8);
-    ctx.fillRect(x + 11, y + 3, 4, 8);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(x + 2, y + 5, 3, 7);
-    ctx.fillRect(x + 11, y + 5, 3, 7);
-    // Feather notches
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(x + 1, y + 5, 2, 1);
-    ctx.fillRect(x + 1, y + 8, 2, 1);
-    ctx.fillRect(x + 13, y + 5, 2, 1);
-    ctx.fillRect(x + 13, y + 8, 2, 1);
-
-    // Center shield body
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(x + 5, y + 4, 6, 9);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(x + 6, y + 5, 4, 6);
-
-    // Eagle head & crown
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(x + 6, y + 1, 4, 4);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(x + 9, y + 2, 2, 1); // beak
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(x + 7, y + 2, 1, 1); // eye
-
-    // Tail feathers
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(x + 5, y + 13, 6, 2);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(x + 6, y + 14, 4, 1);
+    // Side capacitors
+    ctx.fillStyle = pulse ? '#facc15' : '#ca8a04';
+    ctx.fillRect(x + 1, y + 5, 1, 3);
+    ctx.fillRect(x + 14, y + 5, 1, 3);
   }
 
   drawTankSprite(ctx, x, y, dir, palette, treadFrame, variant = 'standard') {
@@ -321,12 +302,12 @@ export class BattleCityRenderer {
     ctx.fillRect(4, 13, 8, 1);
 
     // Turret (varies by class/tier)
-    if (variant === 'armor' || variant === 'tier4') {
+    if (variant === 'heavy' || variant === 'tier4') {
       ctx.fillStyle = palette.light;
       ctx.fillRect(5, 5, 6, 7);
       ctx.fillStyle = palette.accent;
       ctx.fillRect(6, 6, 4, 5);
-    } else if (variant === 'fast') {
+    } else if (variant === 'raider') {
       ctx.fillStyle = palette.light;
       ctx.fillRect(6, 5, 4, 6);
       ctx.fillStyle = palette.accent;
@@ -339,7 +320,7 @@ export class BattleCityRenderer {
     }
 
     // Cannon Barrel
-    const barrelLen = variant === 'power' || variant === 'tier2' || variant === 'tier3' || variant === 'tier4' ? 7 : 6;
+    const barrelLen = variant === 'gunner' || variant === 'tier2' || variant === 'tier3' || variant === 'tier4' ? 7 : 6;
     ctx.fillStyle = palette.light;
     ctx.fillRect(7, 6 - barrelLen, 2, barrelLen);
     ctx.fillStyle = palette.dark;
@@ -360,91 +341,69 @@ export class BattleCityRenderer {
 
   drawPlayerTank(ctx, player, time) {
     const palette = {
-      light: '#fde047',
-      mid: '#eab308',
-      dark: '#a16207',
-      tread: '#fef08a',
-      accent: player.tier >= 4 ? '#f97316' : '#ca8a04',
+      light: '#5eead4',
+      mid: '#14b8a6',
+      dark: '#115e59',
+      tread: '#ccfbf1',
+      accent: player.tier >= 4 ? '#f0abfc' : '#0f766e',
     };
     const variant = `tier${player.tier}`;
     this.drawTankSprite(ctx, player.x, player.y, player.dir, palette, player.treadFrame, variant);
 
-    // Invulnerability Shield Ring
+    // Shield: a pulsing hexagonal force field
     if (player.shieldTimer > 0) {
-      const pulse = Math.floor(time * 14) % 2 === 0;
-      ctx.strokeStyle = pulse ? '#ffffff' : '#38bdf8';
+      const pulse = Math.floor(time * 10) % 2 === 0;
+      const cx = Math.round(player.x) + 8;
+      const cy = Math.round(player.y) + 8;
+      ctx.strokeStyle = pulse ? 'rgba(165, 243, 252, 0.95)' : 'rgba(34, 211, 238, 0.7)';
       ctx.lineWidth = 1;
-      const sx = Math.round(player.x) + 0.5;
-      const sy = Math.round(player.y) + 0.5;
-      ctx.strokeRect(sx, sy, TANK_SIZE - 1, TANK_SIZE - 1);
-      if (pulse) {
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(Math.round(player.x) - 1, Math.round(player.y) + 7, 1, 2);
-        ctx.fillRect(Math.round(player.x) + TANK_SIZE, Math.round(player.y) + 7, 1, 2);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 6 + (i * Math.PI) / 3;
+        const px = cx + Math.cos(a) * 10.5;
+        const py = cy + Math.sin(a) * 10.5;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
+      ctx.closePath();
+      ctx.stroke();
     }
   }
 
   drawEnemyTank(ctx, enemy, time, isFrozen) {
-    const redFlash = enemy.isBonus && Math.floor(time * 8) % 2 === 0;
     let palette;
-
-    if (redFlash) {
-      palette = {
-        light: '#fca5a5',
-        mid: '#ef4444',
-        dark: '#991b1b',
-        tread: '#fecaca',
-        accent: '#dc2626',
+    if (enemy.type === 'heavy') {
+      // Heavy tanks fade from deep violet to pink as their plating is stripped
+      const shades = {
+        4: { light: '#c4b5fd', mid: '#7c3aed', dark: '#3b0764', tread: '#ddd6fe', accent: '#5b21b6' },
+        3: { light: '#d8b4fe', mid: '#9333ea', dark: '#581c87', tread: '#e9d5ff', accent: '#7e22ce' },
+        2: { light: '#f0abfc', mid: '#c026d3', dark: '#701a75', tread: '#fae8ff', accent: '#a21caf' },
+        1: { light: '#fbcfe8', mid: '#db2777', dark: '#831843', tread: '#fce7f3', accent: '#be185d' },
       };
-    } else if (enemy.type === 'armor') {
-      // Classic NES Armor tank palette shifts with remaining HP (4 -> 3 -> 2 -> 1)
-      const shimmer = Math.floor(time * 10) % 2 === 0;
-      if (enemy.hp >= 4) {
-        palette = shimmer
-          ? { light: '#86efac', mid: '#22c55e', dark: '#166534', tread: '#bbf7d0', accent: '#eab308' }
-          : { light: '#fde047', mid: '#ca8a04', dark: '#713f12', tread: '#fef08a', accent: '#22c55e' };
-      } else if (enemy.hp === 3) {
-        palette = { light: '#fde047', mid: '#eab308', dark: '#854d0e', tread: '#fef08a', accent: '#a16207' };
-      } else if (enemy.hp === 2) {
-        palette = { light: '#bbf7d0', mid: '#4ade80', dark: '#15803d', tread: '#dcfce7', accent: '#16a34a' };
-      } else {
-        palette = { light: '#f8fafc', mid: '#cbd5e1', dark: '#475569', tread: '#ffffff', accent: '#94a3b8' };
-      }
-    } else if (enemy.type === 'fast') {
-      palette = {
-        light: '#e0f2fe',
-        mid: '#7dd3fc',
-        dark: '#0369a1',
-        tread: '#f0f9ff',
-        accent: '#0284c7',
-      };
-    } else if (enemy.type === 'power') {
-      palette = {
-        light: '#fed7aa',
-        mid: '#fb923c',
-        dark: '#9a3412',
-        tread: '#ffedd5',
-        accent: '#ea580c',
-      };
+      palette = shades[Math.max(1, Math.min(4, enemy.hp))];
+    } else if (enemy.type === 'raider') {
+      palette = { light: '#fecaca', mid: '#f87171', dark: '#991b1b', tread: '#fee2e2', accent: '#dc2626' };
+    } else if (enemy.type === 'gunner') {
+      palette = { light: '#fdba74', mid: '#ea580c', dark: '#7c2d12', tread: '#ffedd5', accent: '#c2410c' };
     } else {
-      // Basic silver enemy
-      palette = {
-        light: '#f1f5f9',
-        mid: '#94a3b8',
-        dark: '#334155',
-        tread: '#e2e8f0',
-        accent: '#64748b',
-      };
+      palette = { light: '#d6d3d1', mid: '#a8a29e', dark: '#44403c', tread: '#e7e5e4', accent: '#78716c' };
     }
 
     this.drawTankSprite(ctx, enemy.x, enemy.y, enemy.dir, palette, enemy.treadFrame, enemy.type);
 
-    // Subtle frost indicator when Clock power-up is active
-    if (isFrozen) {
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+    // Power-up carriers wear a blinking gold beacon
+    if (enemy.isBonus && Math.floor(time * 6) % 2 === 0) {
+      ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(enemy.x) + 0.5, Math.round(enemy.y) + 0.5, TANK_SIZE - 1, TANK_SIZE - 1);
+      ctx.strokeRect(Math.round(enemy.x) - 0.5, Math.round(enemy.y) - 0.5, TANK_SIZE + 1, TANK_SIZE + 1);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(Math.round(enemy.x) + 7, Math.round(enemy.y) + 7, 2, 2);
+    }
+
+    // Frost tint while the Freeze power-up is active
+    if (isFrozen) {
+      ctx.fillStyle = 'rgba(165, 243, 252, 0.28)';
+      ctx.fillRect(Math.round(enemy.x), Math.round(enemy.y), TANK_SIZE, TANK_SIZE);
     }
   }
 
@@ -472,82 +431,85 @@ export class BattleCityRenderer {
   }
 
   drawPowerUp(ctx, pu, time) {
-    // Classic NES flashing power-up (faster blink when about to despawn)
-    const blinkRate = pu.timer < 3.0 ? 12 : 5;
-    if (Math.floor(time * blinkRate) % 2 === 1) return;
-
+    // Gentle hover bob, plus a blink when it is about to expire
+    if (pu.timer < 3.0 && Math.floor(time * 10) % 2 === 1) return;
     const x = Math.round(pu.x);
-    const y = Math.round(pu.y);
+    const y = Math.round(pu.y) + (Math.floor(time * 3) % 2 === 0 ? 0 : -1);
 
-    // Retro dark beveled tile frame
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(x, y, 16, 16);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(x + 1, y + 1, 14, 1);
-    ctx.fillRect(x + 1, y + 1, 1, 14);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(x + 14, y + 1, 1, 14);
-    ctx.fillRect(x + 1, y + 14, 14, 1);
-    ctx.fillStyle = '#1e293b';
+    // Rounded gold capsule frame
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(x + 2, y, 12, 16);
+    ctx.fillRect(x, y + 2, 16, 12);
+    ctx.fillRect(x + 1, y + 1, 14, 14);
+    ctx.fillStyle = '#1e1b4b';
     ctx.fillRect(x + 2, y + 2, 12, 12);
 
-    // Distinct pixel-art icon for each of the 6 classic power-ups
+    const px = (dx, dy, w = 1, h = 1) => ctx.fillRect(x + dx, y + dy, w, h);
     switch (pu.type) {
-      case 'star':
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(x + 7, y + 3, 2, 10);
-        ctx.fillRect(x + 3, y + 7, 10, 2);
-        ctx.fillRect(x + 5, y + 5, 6, 6);
-        ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(x + 7, y + 6, 2, 3);
+      case 'upgrade': // double chevron
+        ctx.fillStyle = '#fde047';
+        for (const oy of [3, 7]) {
+          px(7, oy, 2, 1);
+          px(6, oy + 1, 4, 1);
+          px(5, oy + 2, 2, 1);
+          px(9, oy + 2, 2, 1);
+          px(4, oy + 3, 2, 1);
+          px(10, oy + 3, 2, 1);
+        }
         break;
-      case 'helmet':
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 4, y + 5, 8, 6);
-        ctx.fillRect(x + 5, y + 4, 6, 2);
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(x + 5, y + 5, 3, 2);
-        ctx.fillStyle = '#0284c7';
-        ctx.fillRect(x + 3, y + 10, 10, 2);
+      case 'shield': // crest
+        ctx.fillStyle = '#22d3ee';
+        px(4, 3, 8, 6);
+        px(5, 9, 6, 2);
+        px(6, 11, 4, 1);
+        px(7, 12, 2, 1);
+        ctx.fillStyle = '#cffafe';
+        px(5, 4, 3, 4);
         break;
-      case 'shovel':
+      case 'fortify': // stone wall with battlements
         ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(x + 5, y + 8, 6, 5);
-        ctx.fillRect(x + 6, y + 12, 4, 1);
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(x + 7, y + 3, 2, 6);
-        ctx.fillRect(x + 5, y + 3, 6, 1);
+        px(3, 4, 10, 8);
+        px(3, 3, 2, 1);
+        px(7, 3, 2, 1);
+        px(11, 3, 2, 1);
+        ctx.fillStyle = '#475569';
+        px(3, 6, 10, 1);
+        px(3, 9, 10, 1);
+        px(5, 7, 1, 2);
+        px(10, 7, 1, 2);
+        px(8, 10, 1, 2);
         break;
-      case 'clock':
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(x + 4, y + 4, 8, 8);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(x + 6, y + 2, 4, 2);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + 5, y + 5, 6, 6);
+      case 'freeze': // snowflake
+        ctx.fillStyle = '#e0f2fe';
+        px(7, 3, 2, 10);
+        px(3, 7, 10, 2);
+        px(4, 4, 2, 2);
+        px(10, 4, 2, 2);
+        px(4, 10, 2, 2);
+        px(10, 10, 2, 2);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 7, y + 6, 1, 3);
-        ctx.fillRect(x + 7, y + 8, 3, 1);
+        px(7, 7, 2, 2);
         break;
-      case 'grenade':
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(x + 5, y + 6, 6, 7);
-        ctx.fillRect(x + 4, y + 7, 8, 5);
+      case 'emp': // lightning bolt
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(x + 7, y + 3, 2, 3);
-        ctx.fillRect(x + 9, y + 3, 2, 2);
-        ctx.fillStyle = '#fecaca';
-        ctx.fillRect(x + 6, y + 7, 2, 2);
+        px(8, 2, 3, 2);
+        px(7, 4, 3, 2);
+        px(6, 6, 5, 2);
+        px(7, 8, 3, 2);
+        px(6, 10, 3, 2);
+        px(5, 12, 2, 2);
         break;
-      case 'tank':
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(x + 4, y + 6, 8, 7);
-        ctx.fillRect(x + 7, y + 3, 2, 4);
-        ctx.fillStyle = '#a16207';
-        ctx.fillRect(x + 3, y + 6, 2, 7);
-        ctx.fillRect(x + 11, y + 6, 2, 7);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(x + 6, y + 7, 4, 4);
+      case 'life': // heart
+        ctx.fillStyle = '#f43f5e';
+        px(4, 4, 3, 2);
+        px(9, 4, 3, 2);
+        px(3, 5, 10, 3);
+        px(4, 8, 8, 2);
+        px(5, 10, 6, 1);
+        px(6, 11, 4, 1);
+        px(7, 12, 2, 1);
+        ctx.fillStyle = '#fecdd3';
+        px(4, 5, 2, 1);
         break;
       default:
         break;
@@ -609,34 +571,31 @@ export class BattleCityRenderer {
   }
 
   drawStageIntroCurtain(ctx, engine) {
+    // Radar-style intro: dark fade with a sweeping scan band and sector title
     const total = 1.6;
     const elapsed = total - engine.introTimer;
-    let curtainProgress;
-    if (elapsed < 0.35) {
-      curtainProgress = elapsed / 0.35; // closing
-    } else if (elapsed < 1.25) {
-      curtainProgress = 1; // hold closed showing stage title
-    } else {
-      curtainProgress = Math.max(0, 1 - (elapsed - 1.25) / 0.35); // opening
-    }
+    const fadeIn = Math.min(1, elapsed / 0.25);
+    const fadeOut = Math.min(1, Math.max(0, (total - elapsed) / 0.3));
+    const alpha = Math.min(fadeIn, fadeOut);
 
-    const halfH = Math.ceil((WORLD_SIZE / 2) * curtainProgress);
-    ctx.fillStyle = '#737373';
-    ctx.fillRect(0, 0, WORLD_SIZE, halfH);
-    ctx.fillRect(0, WORLD_SIZE - halfH, WORLD_SIZE, halfH);
+    ctx.fillStyle = `rgba(3, 7, 18, ${0.88 * alpha})`;
+    ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
 
-    if (curtainProgress >= 0.95) {
-      const stageStr = `STAGE ${String(engine.stage).padStart(2, '0')}`;
+    const scanY = Math.round((elapsed / total) * WORLD_SIZE);
+    ctx.fillStyle = `rgba(45, 212, 191, ${0.35 * alpha})`;
+    ctx.fillRect(0, scanY, WORLD_SIZE, 2);
+
+    if (alpha > 0.6) {
       const meta = getStageMeta(engine.stage);
-      ctx.fillStyle = '#09090b';
-      ctx.font = 'bold 12px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(stageStr, WORLD_SIZE / 2, WORLD_SIZE / 2 - 6);
-
+      ctx.fillStyle = '#5eead4';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(`SECTOR ${String(engine.stage).padStart(2, '0')}`, WORLD_SIZE / 2, WORLD_SIZE / 2 - 6);
       ctx.font = 'bold 7px monospace';
-      ctx.fillStyle = '#18181b';
+      ctx.fillStyle = '#ccfbf1';
       ctx.fillText(meta.name.toUpperCase(), WORLD_SIZE / 2, WORLD_SIZE / 2 + 10);
     }
   }
+
 }

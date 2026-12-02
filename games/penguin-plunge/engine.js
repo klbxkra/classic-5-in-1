@@ -149,7 +149,7 @@ export function pickPhraseForRound(
 }
 
 /**
- * Create a fresh Hangaroo game state.
+ * Create a fresh Penguin Plunge game state.
  */
 export function createGame({
   mode = 'classic',

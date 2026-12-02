@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0b1f22" />
-  <title>Text Twist 1 &amp; 2 — Classic 5-in-1</title>
+  <title>Word Twister — Classic 5-in-1</title>
   <link rel="stylesheet" href="../../shared/theme.css" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body class="tt-page">
   <main class="tt-app" id="ttApp">
     <!-- ==================== Unified Launcher Screen ==================== -->
-    <section class="tt-launcher" id="launcherView" aria-label="Select Text Twist edition and mode">
+    <section class="tt-launcher" id="launcherView" aria-label="Select Word Twister mode">
       <div class="launcher-hero">
         <div class="hero-tiles" aria-hidden="true">
           <span class="hero-tile">T</span>
@@ -21,16 +21,16 @@
           <span class="hero-tile">S</span>
           <span class="hero-tile">T</span>
         </div>
-        <h2 class="launcher-title">Choose Your Edition</h2>
+        <h2 class="launcher-title">Choose Your Mode</h2>
         <p class="launcher-stats" id="launcherStats">Best Score: 0 • Best Streak: 0</p>
       </div>
 
       <div class="edition-grid">
-        <!-- TEXT TWIST 1 -->
+        <!-- CLASSIC SET -->
         <article class="edition-card edition-1">
           <header class="edition-head">
-            <span class="edition-badge">EDITION 1</span>
-            <h3 class="edition-name">TEXT TWIST 1</h3>
+            <span class="edition-badge">SET A</span>
+            <h3 class="edition-name">CLASSIC</h3>
             <p class="edition-desc">Classic 6-letter anagram racks. Find a 6-letter pangram to qualify for the next round.</p>
           </header>
           <div class="edition-modes">
@@ -51,17 +51,17 @@
           </div>
         </article>
 
-        <!-- TEXT TWIST 2 -->
+        <!-- CHALLENGE SET -->
         <article class="edition-card edition-2">
           <header class="edition-head">
-            <span class="edition-badge badge-2">EDITION 2</span>
-            <h3 class="edition-name">TEXT TWIST 2</h3>
-            <p class="edition-desc">High-energy sequels with Lightning bonus clocks and 7-letter Master racks.</p>
+            <span class="edition-badge badge-2">SET B</span>
+            <h3 class="edition-name">CHALLENGE</h3>
+            <p class="edition-desc">High-energy modes with a bonus-time Rush clock and 7-letter Master racks.</p>
           </header>
           <div class="edition-modes">
             <button type="button" class="mode-card-btn" data-start-mode="lightning">
               <span class="mode-card-top">
-                <strong>⚡ Lightning Mode</strong>
+                <strong>⚡ Rush Mode</strong>
                 <span class="mode-tag tag-2">3:00 + 30s</span>
               </span>
               <span class="mode-card-sub">Continuous clock — pangram adds +30s &amp; instant advance</span>
@@ -79,12 +79,12 @@
     </section>
 
     <!-- ==================== Active Game View ==================== -->
-    <section class="tt-game is-hidden" id="gameView" aria-label="Text Twist game board">
+    <section class="tt-game is-hidden" id="gameView" aria-label="Word Twister game board">
       <!-- Top HUD -->
       <header class="tt-hud">
         <div class="hud-left">
           <button type="button" class="btn-modes" id="backToModesBtn" title="Change Mode">Modes</button>
-          <span class="mode-pill" id="modePill">TT1 • Classic</span>
+          <span class="mode-pill" id="modePill">Classic Timed</span>
           <span class="qual-pill is-hidden" id="qualPill">✓ Qualified</span>
         </div>
         <div class="hud-metrics">
@@ -132,7 +132,7 @@
         <div class="control-bar">
           <button type="button" class="ctrl-btn ctrl-twist" id="twistBtn" title="Shuffle letters (Space)">TWIST</button>
           <button type="button" class="ctrl-btn ctrl-enter" id="enterBtn" title="Submit word (Enter)">ENTER</button>
-          <button type="button" class="ctrl-btn" id="lastWordBtn" title="Recall last word">LAST</button>
+          <button type="button" class="ctrl-btn" id="lastWordBtn" title="Recall last word">RECALL</button>
           <button type="button" class="ctrl-btn" id="clearBtn" title="Clear tray (Esc)">CLEAR</button>
           <button type="button" class="ctrl-btn ctrl-end" id="roundEndBtn" title="Finish or give up round">GIVE UP</button>
         </div>

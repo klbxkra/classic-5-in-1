@@ -1,8 +1,8 @@
-/* Battle City (Tank 1990) - Arcade Layout & Responsive Mobile/Landscape Controls */
+/* Iron Bastion - Arcade Layout & Responsive Mobile/Landscape Controls */
 
 :root {
-  --bc-gold: #eab308;
-  --bc-gold-bright: #fde047;
+  --bc-gold: #14b8a6;
+  --bc-gold-bright: #5eead4;
   --bc-red: #ef4444;
   --bc-steel: #64748b;
   --bc-bezel: #182032;
@@ -96,7 +96,7 @@ html, body {
   letter-spacing: -0.05em;
 }
 
-/* Playfield Row (Canvas + Classic Right Side HUD) */
+/* Playfield Row (Canvas + Right Side HUD) */
 .bc-playfield-row {
   width: 100%;
   display: flex;
@@ -157,12 +157,12 @@ html, body {
   color: #bae6fd;
 }
 
-.bc-status-chip.shovel {
+.bc-status-chip.fortify {
   border-color: rgba(203, 213, 225, 0.7);
   color: #e2e8f0;
 }
 
-/* Classic NES Side HUD (visible on wider screens) */
+/* Side HUD (visible on wider screens) */
 .bc-side-hud {
   display: none;
   width: 104px;
@@ -216,7 +216,7 @@ html, body {
   left: 5px;
   width: 4px;
   height: 5px;
-  background: #fde047;
+  background: #5eead4;
 }
 
 .bc-enemy-icon.spent {
@@ -240,12 +240,12 @@ html, body {
   font-family: var(--font-mono, monospace);
   font-size: 1.25rem;
   font-weight: 800;
-  color: #fde047;
+  color: #5eead4;
 }
 
 .bc-side-stars {
   font-size: 0.9rem;
-  color: #facc15;
+  color: #2dd4bf;
 }
 
 .bc-side-flag {
@@ -312,7 +312,7 @@ html, body {
   font-size: clamp(1.75rem, 6vw, 2.35rem);
   font-weight: 900;
   letter-spacing: 0.08em;
-  color: #fde047;
+  color: #5eead4;
   text-shadow:
     0 3px 0 #b45309,
     0 6px 16px rgba(234, 179, 8, 0.35);
@@ -365,7 +365,7 @@ html, body {
   padding: 0.7rem 1.5rem;
   border-radius: 10px;
   border: none;
-  background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+  background: linear-gradient(180deg, #2dd4bf 0%, #0f766e 100%);
   color: #09090b;
   font-family: var(--font-mono, monospace);
   font-size: 0.92rem;
@@ -400,7 +400,7 @@ html, body {
 }
 
 .bc-title-meta strong {
-  color: #fde047;
+  color: #5eead4;
 }
 
 .bc-key-hint {
@@ -453,7 +453,7 @@ html, body {
   margin: 0;
   font-family: var(--font-mono, monospace);
   font-size: 1.25rem;
-  color: #fde047;
+  color: #5eead4;
 }
 
 .bc-tally-table {
@@ -484,10 +484,10 @@ html, body {
   text-align: center;
 }
 
-.bc-chip-basic { background: #475569; color: #f8fafc; }
-.bc-chip-fast  { background: #0369a1; color: #e0f2fe; }
-.bc-chip-power { background: #9a3412; color: #ffedd5; }
-.bc-chip-armor { background: #166534; color: #bbf7d0; }
+.bc-chip-scout { background: #57534e; color: #f5f5f4; }
+.bc-chip-raider { background: #991b1b; color: #fee2e2; }
+.bc-chip-gunner { background: #9a3412; color: #ffedd5; }
+.bc-chip-heavy { background: #5b21b6; color: #ede9fe; }
 
 .bc-tally-math {
   color: #e2e8f0;
@@ -499,7 +499,7 @@ html, body {
   margin-top: 0.15rem;
   display: flex;
   justify-content: space-between;
-  color: #fde047;
+  color: #5eead4;
 }
 
 .bc-gameover-reason {
@@ -535,7 +535,7 @@ html, body {
 
 .bc-gameover-stats strong {
   font-size: 0.95rem;
-  color: #fde047;
+  color: #5eead4;
 }
 
 /* Portrait Mobile Controls Deck */
@@ -622,7 +622,7 @@ html, body {
 
 .bc-dpad-zone.active {
   background: rgba(250, 204, 21, 0.28);
-  color: #fde047;
+  color: #5eead4;
   box-shadow: inset 0 0 10px rgba(250, 204, 21, 0.45);
 }
 
@@ -683,7 +683,7 @@ html, body {
   background: #334155;
 }
 
-/* Desktop / Wide Screen: show classic NES side HUD, hide redundant mobile deck if fine pointer */
+/* Desktop / Wide Screen: show side HUD, hide redundant mobile deck if fine pointer */
 @media (min-width: 720px) {
   .bc-side-hud {
     display: flex;

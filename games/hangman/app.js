@@ -396,6 +396,8 @@ els.mode2p.addEventListener('click', () => {
 els.categorySelect.addEventListener('change', () => {
   audio.play('uiClick');
   startSoloRound();
+  // Return focus to the page so physical-keyboard guesses work immediately
+  els.categorySelect.blur();
 });
 
 for (const btn of els.diffButtons) {

@@ -17,6 +17,11 @@ function createEl(tag, attrs = {}, html = '') {
   return el;
 }
 
+/** True while the shared How-to-Play dialog is open (games ignore gameplay keys then). */
+export function isHelpOpen() {
+  return typeof document !== 'undefined' && Boolean(document.querySelector('.shell-modal-backdrop.is-open'));
+}
+
 export function initGameShell({
   id = '',
   title = 'Classic Game',

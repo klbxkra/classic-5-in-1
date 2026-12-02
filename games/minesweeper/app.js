@@ -1,6 +1,6 @@
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
-import { initGameShell } from '../../shared/shell.js';
+import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import {
   MinesweeperEngine,
   GAME_STATUS,
@@ -558,8 +558,9 @@ boardEl.addEventListener('pointerdown', (e) => {
     timerId: null,
   };
 
-  // Long-press (~350ms) toggles flag on hidden cells even in Dig mode
-  if (!cell.isRevealed) {
+  // Long-press (~350ms) toggles flag on hidden cells even in Dig mode.
+  // Touch/pen only: on desktop a slow mouse click should still dig (right-click flags).
+  if (!cell.isRevealed && e.pointerType !== 'mouse') {
     state.timerId = setTimeout(() => {
       if (!activePointer || activePointer !== state || state.moved) return;
       state.longPressTriggered = true;
@@ -741,6 +742,7 @@ zoomFitBtn.addEventListener('click', () => {
 
 // Keyboard shortcuts (desktop)
 window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen()) return;
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'r' || e.key === 'R') {
     audio.play('uiClick');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CATEGORIES, PHRASES, QUIPS } from '../games/hangaroo/phrases.js';
+import { CATEGORIES, PHRASES, QUIPS } from '../games/penguin-plunge/phrases.js';
 import {
   MAX_STRIKES,
   CLASSIC_ROUNDS,
@@ -18,7 +18,7 @@ import {
   createGame,
   guessLetter,
   nextRound,
-} from '../games/hangaroo/engine.js';
+} from '../games/penguin-plunge/engine.js';
 
 test('phrase bank has at least 120 unique phrases across all 7 required categories', () => {
   const requiredCategories = [

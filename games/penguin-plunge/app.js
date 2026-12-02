@@ -1,6 +1,6 @@
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
-import { initGameShell } from '../../shared/shell.js';
+import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { CATEGORIES, CATEGORY_ICONS, PHRASES, QUIPS } from './phrases.js';
 import {
   createGame,
@@ -11,21 +11,21 @@ import {
 } from './engine.js';
 
 const HELP_HTML = `
-  <p><strong>Save the Kangaroo</strong> by guessing the hidden phrase before hitting <strong>4 strikes</strong>!</p>
+  <p><strong>Keep the penguin dry</strong> by guessing the hidden phrase before you make <strong>4 misses</strong>!</p>
   <ul>
-    <li><strong>4-Strike Rule:</strong> Each wrong letter lights up a red <strong>[X]</strong>. On the 4th strike, the trapdoor opens and the round ends.</li>
+    <li><strong>4-Miss Rule:</strong> Each wrong letter cracks the ice floe. On the 4th miss the ice breaks and the round ends.</li>
     <li><strong>Auto-Revealed Punctuation:</strong> Spaces, apostrophes, hyphens, and punctuation are shown automatically — only guess letters <strong>A–Z</strong>.</li>
-    <li><strong>10-Round Arcade:</strong> Clear 10 progressively trickier rounds to win the <strong>Roo Champion Trophy</strong> (+1,000 bonus).</li>
+    <li><strong>10-Round Arcade:</strong> Clear 10 progressively trickier rounds to win the <strong>Penguin Champion Trophy</strong> (+1,000 bonus).</li>
     <li><strong>Endless Streak:</strong> Keep solving phrases as long as you can to push your high score and streak multiplier.</li>
-    <li><strong>Scoring:</strong> Earn points per revealed letter × streak multiplier, plus a <strong>+250</strong> round bonus and <strong>+300</strong> flawless bonus for 0-strike clears!</li>
+    <li><strong>Scoring:</strong> Earn points per revealed letter × streak multiplier, plus a <strong>+250</strong> round bonus and <strong>+300</strong> flawless bonus for clears with no misses!</li>
   </ul>
 `;
 
 // Initialize shared top HUD shell
 initGameShell({
-  id: 'hangaroo',
-  title: 'Hangaroo',
-  subtitle: '4-Strike Phrase Puzzle',
+  id: 'penguin-plunge',
+  title: 'Penguin Plunge',
+  subtitle: '4-Miss Phrase Puzzle',
   accent: '#22c55e',
   helpHtml: HELP_HTML,
 });
@@ -40,7 +40,7 @@ const bestValueEl = document.getElementById('bestValue');
 const categoryIconEl = document.getElementById('categoryIcon');
 const categoryNameEl = document.getElementById('categoryName');
 const categorySelectEl = document.getElementById('categorySelect');
-const rooSvgEl = document.getElementById('rooSvg');
+const mascotSvgEl = document.getElementById('mascotSvg');
 const speechBubbleEl = document.getElementById('speechBubble');
 const speechTextEl = document.getElementById('speechText');
 const strikesCountEl = document.getElementById('strikesCount');
@@ -64,7 +64,7 @@ for (const cat of CATEGORIES) {
 }
 
 // Persistent stats & local UI state
-let savedStats = storage.getGameStats('hangaroo') || {
+let savedStats = storage.getGameStats('penguin-plunge') || {
   highScore: 0,
   gamesPlayed: 0,
   gamesWon: 0,
@@ -94,13 +94,13 @@ function setSpeech(text) {
   speechBubbleEl.classList.add('is-pop');
 }
 
-function triggerRooHop() {
+function triggerMascotHop() {
   if (hopTimer) clearTimeout(hopTimer);
-  rooSvgEl.classList.remove('is-hopping');
-  void rooSvgEl.offsetWidth;
-  rooSvgEl.classList.add('is-hopping');
+  mascotSvgEl.classList.remove('is-hopping');
+  void mascotSvgEl.offsetWidth;
+  mascotSvgEl.classList.add('is-hopping');
   hopTimer = setTimeout(() => {
-    rooSvgEl.classList.remove('is-hopping');
+    mascotSvgEl.classList.remove('is-hopping');
   }, 380);
 }
 
@@ -118,7 +118,7 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
     gamesWon,
   };
 
-  storage.updateGameStats('hangaroo', {
+  storage.updateGameStats('penguin-plunge', {
     highScore,
     gamesPlayed,
     gamesWon,
@@ -126,7 +126,7 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
   });
 }
 
-function getRooMoodClass() {
+function getMascotMoodClass() {
   if (state.status === 'round_won' || state.status === 'arcade_won') {
     return 'mood-win';
   }
@@ -157,8 +157,8 @@ function renderHud() {
 }
 
 function renderStage() {
-  const mood = getRooMoodClass();
-  rooSvgEl.classList.remove(
+  const mood = getMascotMoodClass();
+  mascotSvgEl.classList.remove(
     'mood-confident',
     'mood-nervous',
     'mood-sweat',
@@ -166,8 +166,9 @@ function renderStage() {
     'mood-dizzy',
     'mood-win'
   );
-  rooSvgEl.classList.add(mood);
+  mascotSvgEl.classList.add(mood);
 
+  mascotSvgEl.dataset.strikes = String(state.strikes);
   strikesCountEl.textContent = `${state.strikes} / ${state.maxStrikes}`;
   strikesCountEl.classList.toggle('is-danger', state.strikes >= 3);
 
@@ -255,7 +256,7 @@ function renderResultBanner() {
     resultActionBtn.textContent = 'Play Again';
   } else if (state.status === 'lost') {
     resultBannerEl.classList.add('is-loss');
-    resultBadgeEl.textContent = '💥 4 STRIKES — TRAPDOOR OPEN!';
+    resultBadgeEl.textContent = '💦 4 MISSES — THE ICE BROKE!';
     resultDetailEl.textContent = `Score: ${state.score.toLocaleString()} pts • Cleared ${state.roundsWon} round${state.roundsWon === 1 ? '' : 's'}`;
     resultActionBtn.textContent = 'Play Again';
   }
@@ -290,27 +291,27 @@ function handleGuess(rawLetter) {
     lastRevealedLetter = result.letter;
 
     if (result.status === 'arcade_won') {
-      audio.play('rooWin');
+      audio.play('phraseWin');
       persistStats({ finishedRun: true, wonRound: true });
       setSpeech(pickQuip('arcadeWin'));
     } else if (result.status === 'round_won') {
-      audio.play('rooWin');
+      audio.play('phraseWin');
       persistStats({ finishedRun: false, wonRound: true });
       setSpeech(pickQuip(result.flawless ? 'flawless' : 'win'));
     } else {
-      audio.play('rooCorrect');
-      triggerRooHop();
+      audio.play('phraseHit');
+      triggerMascotHop();
       setSpeech(pickQuip('hit'));
     }
   } else {
     lastRevealedLetter = null;
 
     if (result.status === 'lost') {
-      audio.play('rooLose');
+      audio.play('phraseLose');
       persistStats({ finishedRun: true, wonRound: false });
       setSpeech(pickQuip('lose'));
     } else {
-      audio.play('rooWrong');
+      audio.play('phraseMiss');
       const missBucket =
         result.strikes === 1 ? 'miss1' : result.strikes === 2 ? 'miss2' : 'miss3';
       setSpeech(pickQuip(missBucket));
@@ -356,10 +357,12 @@ modeEndlessBtn.addEventListener('click', () => {
 categorySelectEl.addEventListener('change', () => {
   audio.play('uiClick');
   startNewGame(state.mode, categorySelectEl.value);
+  // Hand focus back to the page so physical-keyboard guesses work right away
+  categorySelectEl.blur();
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen()) return;
   const activeTag = document.activeElement?.tagName;
   if (activeTag === 'SELECT' || activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
     return;

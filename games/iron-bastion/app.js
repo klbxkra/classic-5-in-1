@@ -1,15 +1,15 @@
-// Battle City (Tank 1990) - Game Controller, Input & HUD Wiring
+// Iron Bastion - Game Controller, Input & HUD Wiring
 
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
-import { initGameShell } from '../../shared/shell.js';
-import { BattleCityEngine, ENEMY_SPECS, STAGES } from './engine.js';
-import { BattleCityRenderer } from './renderer.js';
-import { getStageMeta } from './maps.js';
+import { initGameShell, isHelpOpen } from '../../shared/shell.js';
+import { BastionEngine, ENEMY_SPECS, STAGES } from './engine.js';
+import { BastionRenderer } from './renderer.js';
+import { getStageMeta, ENEMIES_PER_STAGE } from './maps.js';
 
 const HELP_HTML = `
   <div class="bc-help">
-    <p><strong>Defend your Base Eagle</strong> at the bottom center and destroy all <strong>20 enemy tanks</strong> to clear each stage!</p>
+    <p><strong>Defend your Power Core</strong> at the bottom center and destroy all <strong>16 enemy tanks</strong> to clear each sector!</p>
     <h4>Controls</h4>
     <ul>
       <li><strong>Move:</strong> Arrow Keys / WASD, or slide your thumb on the virtual <strong>D-Pad</strong></li>
@@ -19,35 +19,35 @@ const HELP_HTML = `
     <h4>Terrain</h4>
     <ul>
       <li><strong>Brick:</strong> Chips away in half-tiles when shot</li>
-      <li><strong>Steel:</strong> Blocks normal shells; broken by <strong>Tier 4 (★★★)</strong> tanks</li>
+      <li><strong>Steel:</strong> Blocks normal shells; broken by <strong>Tier 4 (★★★★)</strong> tanks</li>
       <li><strong>Water:</strong> Blocks tanks; shells fly over</li>
       <li><strong>Forest:</strong> Hides tanks beneath canopy</li>
       <li><strong>Ice:</strong> Slippery momentum</li>
     </ul>
-    <h4>Power-Ups (shoot flashing red tanks)</h4>
+    <h4>Power-Ups (shoot tanks with a blinking gold beacon)</h4>
     <ul>
-      <li><strong>★ Star:</strong> Upgrade tank tier (faster shells → double shot → steel-piercing)</li>
-      <li><strong>Helmet:</strong> 10s invulnerability shield</li>
-      <li><strong>Shovel:</strong> 15s Steel fortress around Base Eagle</li>
-      <li><strong>Clock:</strong> Freeze all enemies for 10s</li>
-      <li><strong>Grenade:</strong> Destroy all active enemies on screen</li>
-      <li><strong>Tank:</strong> +1 extra life</li>
+      <li><strong>Upgrade (chevrons):</strong> Raise your tank tier (faster shells → double shot → steel-piercing)</li>
+      <li><strong>Shield:</strong> 10s force field</li>
+      <li><strong>Fortify (wall):</strong> 15s steel armor around the Power Core</li>
+      <li><strong>Freeze (snowflake):</strong> Freeze all enemies for 10s</li>
+      <li><strong>EMP (bolt):</strong> Destroy every enemy on the field</li>
+      <li><strong>Life (heart):</strong> +1 extra life (you also earn one every 15,000 pts)</li>
     </ul>
   </div>
 `;
 
 initGameShell({
-  id: 'battle-city',
-  title: 'Battle City',
-  subtitle: 'Tank 1990 Arcade',
-  accent: '#eab308',
+  id: 'iron-bastion',
+  title: 'Iron Bastion',
+  subtitle: 'Tank Defense Arcade',
+  accent: '#14b8a6',
   helpHtml: HELP_HTML,
 });
 
-const savedStats = storage.getGameStats('battle-city');
-const engine = new BattleCityEngine({ highScore: savedStats.highScore || 0 });
+const savedStats = storage.getGameStats('iron-bastion');
+const engine = new BastionEngine({ highScore: savedStats.highScore || 0 });
 const canvas = document.getElementById('bc-canvas');
-const renderer = new BattleCityRenderer(canvas);
+const renderer = new BastionRenderer(canvas);
 
 // DOM Elements
 const els = {
@@ -74,10 +74,10 @@ const els = {
   titleBestStreak: document.getElementById('title-best-streak'),
 
   clearStageLabel: document.getElementById('clear-stage-label'),
-  tallyBasic: document.getElementById('tally-basic'),
-  tallyFast: document.getElementById('tally-fast'),
-  tallyPower: document.getElementById('tally-power'),
-  tallyArmor: document.getElementById('tally-armor'),
+  tallyScout: document.getElementById('tally-scout'),
+  tallyRaider: document.getElementById('tally-raider'),
+  tallyGunner: document.getElementById('tally-gunner'),
+  tallyHeavy: document.getElementById('tally-heavy'),
   tallyTotal: document.getElementById('tally-total'),
 
   goReason: document.getElementById('gameover-reason'),
@@ -86,9 +86,9 @@ const els = {
   goCleared: document.getElementById('go-cleared'),
 };
 
-// Build 20 mini enemy tank icons in classic right HUD
+// Build mini enemy tank icons in the side HUD
 const enemyIcons = [];
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < ENEMIES_PER_STAGE; i++) {
   const icon = document.createElement('div');
   icon.className = 'bc-enemy-icon';
   els.hudEnemyGrid.appendChild(icon);
@@ -110,8 +110,8 @@ function playEvents(events) {
 }
 
 function persistStats(wonStage = false) {
-  const current = storage.getGameStats('battle-city');
-  storage.updateGameStats('battle-city', {
+  const current = storage.getGameStats('iron-bastion');
+  storage.updateGameStats('iron-bastion', {
     highScore: Math.max(current.highScore || 0, engine.highScore, engine.score),
     gamesWon: (current.gamesWon || 0) + (wonStage ? 1 : 0),
     bestStreak: Math.max(current.bestStreak || 0, engine.stagesCleared),
@@ -119,17 +119,17 @@ function persistStats(wonStage = false) {
 }
 
 function recordGamePlayed() {
-  const current = storage.getGameStats('battle-city');
-  storage.updateGameStats('battle-city', {
+  const current = storage.getGameStats('iron-bastion');
+  storage.updateGameStats('iron-bastion', {
     gamesPlayed: (current.gamesPlayed || 0) + 1,
   });
 }
 
 function updateTitleMeta() {
   const meta = getStageMeta(engine.selectedStage);
-  els.titleStageNum.textContent = `STAGE ${String(engine.selectedStage).padStart(2, '0')}`;
+  els.titleStageNum.textContent = `SECTOR ${String(engine.selectedStage).padStart(2, '0')}`;
   els.titleStageName.textContent = meta.name;
-  const stats = storage.getGameStats('battle-city');
+  const stats = storage.getGameStats('iron-bastion');
   els.titleHi.textContent = String(Math.max(stats.highScore || 0, engine.highScore));
   els.titleBestStreak.textContent = String(stats.bestStreak || 0);
 }
@@ -144,15 +144,15 @@ function syncOverlays(phase) {
     updateTitleMeta();
   } else if (phase === 'stage_clear') {
     const k = engine.stageKills;
-    els.clearStageLabel.textContent = `STAGE ${String(engine.stage).padStart(2, '0')} — ${getStageMeta(engine.stage).name.toUpperCase()}`;
-    els.tallyBasic.textContent = `${k.basic} × ${ENEMY_SPECS.basic.points} = ${k.basic * ENEMY_SPECS.basic.points}`;
-    els.tallyFast.textContent = `${k.fast} × ${ENEMY_SPECS.fast.points} = ${k.fast * ENEMY_SPECS.fast.points}`;
-    els.tallyPower.textContent = `${k.power} × ${ENEMY_SPECS.power.points} = ${k.power * ENEMY_SPECS.power.points}`;
-    els.tallyArmor.textContent = `${k.armor} × ${ENEMY_SPECS.armor.points} = ${k.armor * ENEMY_SPECS.armor.points}`;
-    els.tallyTotal.textContent = String(k.basic + k.fast + k.power + k.armor);
+    els.clearStageLabel.textContent = `SECTOR ${String(engine.stage).padStart(2, '0')} — ${getStageMeta(engine.stage).name.toUpperCase()}`;
+    els.tallyScout.textContent = `${k.scout} × ${ENEMY_SPECS.scout.points} = ${k.scout * ENEMY_SPECS.scout.points}`;
+    els.tallyRaider.textContent = `${k.raider} × ${ENEMY_SPECS.raider.points} = ${k.raider * ENEMY_SPECS.raider.points}`;
+    els.tallyGunner.textContent = `${k.gunner} × ${ENEMY_SPECS.gunner.points} = ${k.gunner * ENEMY_SPECS.gunner.points}`;
+    els.tallyHeavy.textContent = `${k.heavy} × ${ENEMY_SPECS.heavy.points} = ${k.heavy * ENEMY_SPECS.heavy.points}`;
+    els.tallyTotal.textContent = String(k.scout + k.raider + k.gunner + k.heavy);
     persistStats(true);
   } else if (phase === 'game_over') {
-    els.goReason.textContent = engine.baseDestroyed ? 'BASE EAGLE DESTROYED' : 'ALL TANKS LOST';
+    els.goReason.textContent = engine.baseDestroyed ? 'POWER CORE DESTROYED' : 'ALL TANKS LOST';
     els.goScore.textContent = String(engine.score);
     els.goHi.textContent = String(engine.highScore);
     els.goCleared.textContent = String(engine.stagesCleared);
@@ -178,7 +178,7 @@ function syncHud() {
   els.sideTier.textContent = stars;
   els.sideStage.textContent = `⚑ ${stgStr}`;
 
-  // Update 20-icon enemy queue grid (classic NES shows remaining unspawned + active)
+  // Enemy icon grid shows remaining unspawned + active enemies
   const remaining = snap.remainingEnemies;
   for (let i = 0; i < enemyIcons.length; i++) {
     enemyIcons[i].classList.toggle('spent', i >= remaining);
@@ -189,8 +189,8 @@ function syncHud() {
   if (snap.freezeTimer > 0) {
     chips.push(`<span class="bc-status-chip freeze">❄ FREEZE ${Math.ceil(snap.freezeTimer)}s</span>`);
   }
-  if (snap.shovelTimer > 0) {
-    chips.push(`<span class="bc-status-chip shovel">🛡 FORT ${Math.ceil(snap.shovelTimer)}s</span>`);
+  if (snap.fortifyTimer > 0) {
+    chips.push(`<span class="bc-status-chip fortify">🛡 FORT ${Math.ceil(snap.fortifyTimer)}s</span>`);
   }
   const badgeHtml = chips.join('');
   if (els.statusBadges.innerHTML !== badgeHtml) {
@@ -277,6 +277,7 @@ const KEY_TO_DIR = {
 };
 
 window.addEventListener('keydown', (e) => {
+  if (isHelpOpen()) return;
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (engine.phase === 'playing' || engine.phase === 'paused') {
       e.preventDefault();
@@ -323,6 +324,13 @@ window.addEventListener('keyup', (e) => {
   }
   if (e.code === 'Space' || e.code === 'KeyZ') {
     keyFire = false;
+  }
+});
+
+// Auto-pause when the tab is hidden so the player never returns to a lost game
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && engine.phase === 'playing') {
+    handleTogglePause();
   }
 });
 
@@ -444,6 +452,13 @@ let lastTime = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+
+  // Opening the Help dialog mid-battle pauses the game
+  if (engine.phase === 'playing' && isHelpOpen()) {
+    keyDirStack.length = 0;
+    keyFire = false;
+    handleTogglePause();
+  }
 
   const activeDir = touchDir || (keyDirStack.length > 0 ? keyDirStack[keyDirStack.length - 1] : null);
   const { events, phase } = engine.step(dt, {

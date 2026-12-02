@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0b0f19">
-  <title>Battle City — Classic 5-in-1</title>
+  <title>Iron Bastion — Classic 5-in-1</title>
   <link rel="stylesheet" href="../../shared/theme.css">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -25,7 +25,7 @@
         </div>
       </div>
 
-      <!-- Center Battlefield + Classic HUD -->
+      <!-- Center Battlefield + HUD -->
       <div class="bc-stage-wrap">
         <!-- Compact Top HUD (Mobile Portrait / Landscape) -->
         <div class="bc-top-hud" aria-label="Game status">
@@ -51,14 +51,14 @@
           </div>
           <div class="bc-hud-pill bc-hud-enemies-compact">
             <span class="bc-hud-label">FOES</span>
-            <span class="bc-hud-val" id="hud-foes-count">20</span>
+            <span class="bc-hud-val" id="hud-foes-count">16</span>
           </div>
         </div>
 
         <div class="bc-playfield-row">
           <!-- Square Pixel Battlefield -->
           <div class="bc-bezel">
-            <canvas id="bc-canvas" width="416" height="416" aria-label="Battle City battlefield"></canvas>
+            <canvas id="bc-canvas" width="416" height="416" aria-label="Iron Bastion battlefield"></canvas>
 
             <!-- Active Power-Up Status Chips -->
             <div class="bc-status-badges" id="bc-status-badges" aria-live="polite"></div>
@@ -66,21 +66,21 @@
             <!-- Title / Stage Select Overlay -->
             <div class="bc-overlay" id="overlay-title">
               <div class="bc-title-logo">
-                <span class="bc-logo-sub">TANK 1990 ARCADE</span>
-                <h1>BATTLE CITY</h1>
+                <span class="bc-logo-sub">TANK DEFENSE ARCADE</span>
+                <h1>IRON BASTION</h1>
               </div>
               <div class="bc-stage-selector">
                 <button type="button" class="bc-icon-btn" id="btn-stage-prev" aria-label="Previous stage">◀</button>
                 <div class="bc-stage-readout">
-                  <div class="bc-stage-num" id="title-stage-num">STAGE 01</div>
-                  <div class="bc-stage-name" id="title-stage-name">Classic Siege</div>
+                  <div class="bc-stage-num" id="title-stage-num">SECTOR 01</div>
+                  <div class="bc-stage-name" id="title-stage-name">Outer Wall</div>
                 </div>
                 <button type="button" class="bc-icon-btn" id="btn-stage-next" aria-label="Next stage">▶</button>
               </div>
-              <button type="button" class="bc-primary-btn" id="btn-start">START BATTLE</button>
+              <button type="button" class="bc-primary-btn" id="btn-start">DEPLOY</button>
               <div class="bc-title-meta">
                 <span>HI-SCORE <strong id="title-hi">0</strong></span>
-                <span>BEST STAGE <strong id="title-best-streak">0</strong></span>
+                <span>BEST RUN <strong id="title-best-streak">0</strong></span>
               </div>
               <p class="bc-key-hint">Arrows / WASD to Move • Space / Z to Fire • P to Pause</p>
             </div>
@@ -90,40 +90,40 @@
               <h2 class="bc-overlay-heading">PAUSED</h2>
               <div class="bc-overlay-actions">
                 <button type="button" class="bc-primary-btn" id="btn-resume">RESUME</button>
-                <button type="button" class="bc-secondary-btn" id="btn-restart-stage">RESTART STAGE</button>
-                <button type="button" class="bc-secondary-btn" id="btn-quit-title">STAGE SELECT</button>
+                <button type="button" class="bc-secondary-btn" id="btn-restart-stage">RESTART SECTOR</button>
+                <button type="button" class="bc-secondary-btn" id="btn-quit-title">SECTOR SELECT</button>
               </div>
             </div>
 
             <!-- Stage Clear Kill-Tally Overlay -->
             <div class="bc-overlay hidden" id="overlay-clear">
               <div class="bc-clear-header">
-                <span class="bc-badge-win">STAGE CLEAR</span>
-                <h2 id="clear-stage-label">STAGE 01</h2>
+                <span class="bc-badge-win">SECTOR SECURED</span>
+                <h2 id="clear-stage-label">SECTOR 01</h2>
               </div>
               <div class="bc-tally-table">
                 <div class="bc-tally-row">
-                  <span class="bc-tank-chip bc-chip-basic">BASIC</span>
-                  <span class="bc-tally-math" id="tally-basic">0 × 100 = 0</span>
+                  <span class="bc-tank-chip bc-chip-scout">SCOUT</span>
+                  <span class="bc-tally-math" id="tally-scout">0 × 100 = 0</span>
                 </div>
                 <div class="bc-tally-row">
-                  <span class="bc-tank-chip bc-chip-fast">FAST</span>
-                  <span class="bc-tally-math" id="tally-fast">0 × 200 = 0</span>
+                  <span class="bc-tank-chip bc-chip-raider">RAIDER</span>
+                  <span class="bc-tally-math" id="tally-raider">0 × 200 = 0</span>
                 </div>
                 <div class="bc-tally-row">
-                  <span class="bc-tank-chip bc-chip-power">POWER</span>
-                  <span class="bc-tally-math" id="tally-power">0 × 300 = 0</span>
+                  <span class="bc-tank-chip bc-chip-gunner">GUNNER</span>
+                  <span class="bc-tally-math" id="tally-gunner">0 × 300 = 0</span>
                 </div>
                 <div class="bc-tally-row">
-                  <span class="bc-tank-chip bc-chip-armor">ARMOR</span>
-                  <span class="bc-tally-math" id="tally-armor">0 × 400 = 0</span>
+                  <span class="bc-tank-chip bc-chip-heavy">HEAVY</span>
+                  <span class="bc-tally-math" id="tally-heavy">0 × 400 = 0</span>
                 </div>
                 <div class="bc-tally-total">
                   <span>TOTAL KILLS</span>
-                  <strong id="tally-total">20</strong>
+                  <strong id="tally-total">16</strong>
                 </div>
               </div>
-              <button type="button" class="bc-primary-btn" id="btn-next-stage">NEXT STAGE ▶</button>
+              <button type="button" class="bc-primary-btn" id="btn-next-stage">NEXT SECTOR ▶</button>
             </div>
 
             <!-- Game Over Overlay -->
@@ -137,12 +137,12 @@
               </div>
               <div class="bc-overlay-actions">
                 <button type="button" class="bc-primary-btn" id="btn-retry">PLAY AGAIN</button>
-                <button type="button" class="bc-secondary-btn" id="btn-go-title">STAGE SELECT</button>
+                <button type="button" class="bc-secondary-btn" id="btn-go-title">SECTOR SELECT</button>
               </div>
             </div>
           </div>
 
-          <!-- Classic NES Side HUD (Enemy Icon Grid, Lives, Flag) -->
+          <!-- Side HUD (Enemy Icon Grid, Lives, Sector) -->
           <aside class="bc-side-hud" aria-label="Battlefield telemetry">
             <div class="bc-side-section">
               <div class="bc-side-label">ENEMIES</div>
@@ -158,7 +158,7 @@
                 <span class="bc-side-stars" id="side-tier">★</span>
               </div>
               <div class="bc-side-stat">
-                <span class="bc-side-label">STAGE</span>
+                <span class="bc-side-label">SECTOR</span>
                 <span class="bc-side-flag" id="side-stage">⚑ 01</span>
               </div>
             </div>
