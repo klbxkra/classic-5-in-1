@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Sound button with a volume popover
+ * CLASSIC ARCADE — Sound button with a volume popover
  *
  * Turns a header button into: tap → small panel with a volume slider and a mute
  * switch. The button's icon shows the current state. Used by every game's header

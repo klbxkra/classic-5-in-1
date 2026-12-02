@@ -1,7 +1,7 @@
 {
-  "name": "CLASSIC 5-IN-1 — Retro Arcade Compilation",
-  "short_name": "Classic 5-in-1",
-  "description": "PS1-style 5-in-1 offline retro arcade compilation: Word Twister, Penguin Plunge, Hangman, Minesweeper, and Iron Bastion.",
+  "name": "Classic Arcade — Retro Game Collection",
+  "short_name": "Classic Arcade",
+  "description": "Offline retro-style game collection: Word Twister, Penguin Plunge, Hangman, Minesweeper, Iron Bastion, Five Guess, Klondike Solitaire and Sudoku Daily.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -87,6 +87,39 @@
     {
       "name": "Iron Bastion",
       "url": "./games/iron-bastion/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Five Guess",
+      "url": "./games/five-guess/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Klondike",
+      "url": "./games/klondike/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Sudoku Daily",
+      "url": "./games/sudoku/index.html",
       "icons": [
         {
           "src": "./icons/icon-192.png",

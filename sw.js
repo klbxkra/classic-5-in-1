@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Offline Service Worker (GitHub Pages relative-path safe)
+ * CLASSIC ARCADE — Offline Service Worker (GitHub Pages relative-path safe)
  *
  * Strategy: network-first, with an offline copy saved whole at install time.
  *   - Online: pages, scripts and styles always come from the server together.
@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-5in1-v8';
+const CACHE_NAME = 'classic-arcade-v9';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -80,6 +80,22 @@ const GAME_ASSETS = [
   './games/iron-bastion/editor.html',
   './games/iron-bastion/editor.css',
   './games/iron-bastion/editor.js',
+  // Game 06: Five Guess
+  './games/five-guess/index.html',
+  './games/five-guess/style.css',
+  './games/five-guess/words.js',
+  './games/five-guess/engine.js',
+  './games/five-guess/app.js',
+  // Game 07: Klondike
+  './games/klondike/index.html',
+  './games/klondike/style.css',
+  './games/klondike/engine.js',
+  './games/klondike/app.js',
+  // Game 08: Sudoku Daily
+  './games/sudoku/index.html',
+  './games/sudoku/style.css',
+  './games/sudoku/engine.js',
+  './games/sudoku/app.js',
 ];
 
 function isCacheable(response) {

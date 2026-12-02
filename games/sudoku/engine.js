@@ -1,0 +1,509 @@
+/**
+ * SUDOKU DAILY — pure game logic (no DOM).
+ *
+ * Puzzles are generated on the device: fill a random solved grid, then take clues
+ * away (in symmetric pairs) while the puzzle still has exactly one solution. A small
+ * logic solver grades each puzzle by the hardest technique it needs:
+ *   1 singles (a cell with one option, or a number with one place in a row/column/box)
+ *   2 locked candidates (a number confined to one line inside a box, or vice versa)
+ *   3 pairs and triples (cells that share the same two or three options)
+ *   4 beyond that (still one solution, but needs longer chains of reasoning)
+ */
+
+export const DIFFICULTIES = Object.freeze({
+  easy: { label: 'Easy', minLevel: 1, maxLevel: 1, minClues: 36 },
+  medium: { label: 'Medium', minLevel: 1, maxLevel: 1, minClues: 28 },
+  hard: { label: 'Hard', minLevel: 2, maxLevel: 3, minClues: 25 },
+  expert: { label: 'Expert', minLevel: 4, maxLevel: 4, minClues: 22 },
+});
+
+export const DIFFICULTY_IDS = Object.freeze(Object.keys(DIFFICULTIES));
+
+const ALL = 0x1ff; // bits 0..8 = digits 1..9
+const bit = (d) => 1 << (d - 1);
+const popcount = (m) => {
+  let n = 0;
+  while (m) {
+    m &= m - 1;
+    n++;
+  }
+  return n;
+};
+const lowestDigit = (m) => 31 - Math.clz32(m & -m) + 1;
+const digitsOf = (m) => {
+  const out = [];
+  for (let d = 1; d <= 9; d++) if (m & bit(d)) out.push(d);
+  return out;
+};
+
+export const rowOf = (i) => Math.floor(i / 9);
+export const colOf = (i) => i % 9;
+export const boxOf = (i) => Math.floor(rowOf(i) / 3) * 3 + Math.floor(colOf(i) / 3);
+
+/** The 27 units (9 rows, 9 columns, 9 boxes), each a list of 9 cell indexes. */
+export const UNITS = (() => {
+  const units = [];
+  for (let r = 0; r < 9; r++) units.push(Array.from({ length: 9 }, (_, c) => r * 9 + c));
+  for (let c = 0; c < 9; c++) units.push(Array.from({ length: 9 }, (_, r) => r * 9 + c));
+  for (let b = 0; b < 9; b++) {
+    const r0 = Math.floor(b / 3) * 3;
+    const c0 = (b % 3) * 3;
+    const cells = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) cells.push((r0 + r) * 9 + c0 + c);
+    units.push(cells);
+  }
+  return units;
+})();
+
+/** For each cell, the 20 other cells that share its row, column or box. */
+export const PEERS = Array.from({ length: 81 }, (_, i) => {
+  const set = new Set();
+  for (const u of UNITS) if (u.includes(i)) u.forEach((j) => j !== i && set.add(j));
+  return [...set];
+});
+
+function shuffle(arr, rng) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/* ------------------------------------------------------------------ */
+/* Brute-force search (bitmasks, fewest-options cell first)            */
+/* ------------------------------------------------------------------ */
+
+function search(grid, limit, rng, found) {
+  // Build options for every empty cell
+  let best = -1;
+  let bestMask = 0;
+  let bestCount = 10;
+  for (let i = 0; i < 81; i++) {
+    if (grid[i]) continue;
+    let used = 0;
+    for (const p of PEERS[i]) if (grid[p]) used |= bit(grid[p]);
+    const mask = ALL & ~used;
+    const n = popcount(mask);
+    if (n === 0) return 0;
+    if (n < bestCount) {
+      best = i;
+      bestMask = mask;
+      bestCount = n;
+      if (n === 1) break;
+    }
+  }
+  if (best === -1) {
+    if (found) found.push(grid.slice());
+    return 1;
+  }
+  let digits = digitsOf(bestMask);
+  if (rng) digits = shuffle(digits, rng);
+  let total = 0;
+  for (const d of digits) {
+    grid[best] = d;
+    total += search(grid, limit - total, rng, found);
+    if (total >= limit) break;
+  }
+  grid[best] = 0;
+  return total;
+}
+
+/** Number of solutions, counting no further than `limit`. */
+export function countSolutions(puzzle, limit = 2) {
+  return search(Array.from(puzzle), limit, null, null);
+}
+
+export function solve(puzzle) {
+  const found = [];
+  search(Array.from(puzzle), 1, null, found);
+  return found[0] || null;
+}
+
+/** A random completely filled valid grid. */
+export function generateSolved(rng = Math.random) {
+  const found = [];
+  search(new Array(81).fill(0), 1, rng, found);
+  return found[0];
+}
+
+/* ------------------------------------------------------------------ */
+/* Logic solver used for grading                                       */
+/* ------------------------------------------------------------------ */
+
+function candidatesFor(grid) {
+  const cand = new Array(81).fill(0);
+  for (let i = 0; i < 81; i++) {
+    if (grid[i]) continue;
+    let used = 0;
+    for (const p of PEERS[i]) if (grid[p]) used |= bit(grid[p]);
+    cand[i] = ALL & ~used;
+  }
+  return cand;
+}
+
+function place(grid, cand, i, d) {
+  grid[i] = d;
+  cand[i] = 0;
+  for (const p of PEERS[i]) cand[p] &= ~bit(d);
+}
+
+function applySingles(grid, cand) {
+  let progress = false;
+  // Naked singles
+  for (let i = 0; i < 81; i++) {
+    if (!grid[i] && popcount(cand[i]) === 1) {
+      place(grid, cand, i, lowestDigit(cand[i]));
+      progress = true;
+    }
+  }
+  // Hidden singles
+  for (const unit of UNITS) {
+    for (let d = 1; d <= 9; d++) {
+      const b = bit(d);
+      let spot = -1;
+      let count = 0;
+      let placed = false;
+      for (const i of unit) {
+        if (grid[i] === d) {
+          placed = true;
+          break;
+        }
+        if (cand[i] & b) {
+          count++;
+          spot = i;
+        }
+      }
+      if (!placed && count === 1) {
+        place(grid, cand, spot, d);
+        progress = true;
+      }
+    }
+  }
+  return progress;
+}
+
+function applyLocked(cand, grid) {
+  let progress = false;
+  const boxes = UNITS.slice(18);
+  const lines = UNITS.slice(0, 18);
+  // Pointing: within a box, a digit confined to one row/column clears that line elsewhere
+  // Claiming: within a line, a digit confined to one box clears that box elsewhere
+  const pairs = [];
+  for (const box of boxes) for (const line of lines) pairs.push([box, line], [line, box]);
+  for (const [a, b] of pairs) {
+    const shared = a.filter((i) => b.includes(i));
+    if (shared.length !== 3) continue;
+    for (let d = 1; d <= 9; d++) {
+      const m = bit(d);
+      const inA = a.filter((i) => !grid[i] && cand[i] & m);
+      if (inA.length < 2 || !inA.every((i) => shared.includes(i))) continue;
+      for (const i of b) {
+        if (!shared.includes(i) && !grid[i] && cand[i] & m) {
+          cand[i] &= ~m;
+          progress = true;
+        }
+      }
+    }
+  }
+  return progress;
+}
+
+function combos(list, k, start = 0, acc = [], out = []) {
+  if (acc.length === k) {
+    out.push(acc.slice());
+    return out;
+  }
+  for (let i = start; i < list.length; i++) {
+    acc.push(list[i]);
+    combos(list, k, i + 1, acc, out);
+    acc.pop();
+  }
+  return out;
+}
+
+function applySubsets(cand, grid) {
+  let progress = false;
+  for (const unit of UNITS) {
+    const empty = unit.filter((i) => !grid[i]);
+    for (const k of [2, 3]) {
+      if (empty.length <= k) continue;
+      // Naked: k cells whose options together are only k digits
+      for (const group of combos(empty, k)) {
+        let union = 0;
+        for (const i of group) union |= cand[i];
+        if (popcount(union) !== k) continue;
+        for (const i of empty) {
+          if (!group.includes(i) && cand[i] & union) {
+            cand[i] &= ~union;
+            progress = true;
+          }
+        }
+      }
+      // Hidden: k digits that only fit in the same k cells
+      const digits = [];
+      for (let d = 1; d <= 9; d++) if (empty.some((i) => cand[i] & bit(d))) digits.push(d);
+      for (const group of combos(digits, k)) {
+        let mask = 0;
+        for (const d of group) mask |= bit(d);
+        const cells = empty.filter((i) => cand[i] & mask);
+        if (cells.length !== k) continue;
+        for (const i of cells) {
+          if (cand[i] & ~mask) {
+            cand[i] &= mask;
+            progress = true;
+          }
+        }
+      }
+    }
+  }
+  return progress;
+}
+
+/**
+ * Solve with human techniques only.
+ * @returns {{solved:boolean, level:number}} level = hardest technique used (4 = stuck)
+ */
+export function gradePuzzle(puzzle) {
+  const grid = Array.from(puzzle);
+  const cand = candidatesFor(grid);
+  let level = 1;
+  for (let guard = 0; guard < 500; guard++) {
+    if (grid.every(Boolean)) return { solved: true, level };
+    if (applySingles(grid, cand)) continue;
+    if (applyLocked(cand, grid)) {
+      level = Math.max(level, 2);
+      continue;
+    }
+    if (applySubsets(cand, grid)) {
+      level = Math.max(level, 3);
+      continue;
+    }
+    return { solved: false, level: 4 };
+  }
+  return { solved: false, level: 4 };
+}
+
+/* ------------------------------------------------------------------ */
+/* Puzzle generation                                                   */
+/* ------------------------------------------------------------------ */
+
+function digPuzzle(solution, spec, rng) {
+  const puzzle = solution.slice();
+  // Symmetric pairs (cell and its 180° twin) look tidier on the board
+  const order = shuffle(Array.from({ length: 41 }, (_, i) => i), rng);
+  let clues = 81;
+  for (const i of order) {
+    if (clues <= spec.minClues) break;
+    const twin = 80 - i;
+    const saved = [puzzle[i], puzzle[twin]];
+    puzzle[i] = 0;
+    puzzle[twin] = 0;
+    const removed = i === twin ? 1 : 2;
+    let ok = countSolutions(puzzle, 2) === 1;
+    if (ok && spec.maxLevel < 4) ok = gradePuzzle(puzzle).level <= spec.maxLevel;
+    if (ok) {
+      clues -= removed;
+    } else {
+      puzzle[i] = saved[0];
+      puzzle[twin] = saved[1];
+    }
+  }
+  return puzzle;
+}
+
+/**
+ * Make a puzzle of the given difficulty.
+ * @returns {{puzzle:number[], solution:number[], difficulty:string, level:number, clues:number}}
+ */
+export function generatePuzzle(difficulty = 'medium', rng = Math.random, { maxAttempts = 12 } = {}) {
+  const id = DIFFICULTIES[difficulty] ? difficulty : 'medium';
+  const spec = DIFFICULTIES[id];
+  let best = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const solution = generateSolved(rng);
+    const puzzle = digPuzzle(solution, spec, rng);
+    const { level } = gradePuzzle(puzzle);
+    const clues = puzzle.filter(Boolean).length;
+    const candidate = { puzzle, solution, difficulty: id, level, clues };
+    if (level >= spec.minLevel && level <= spec.maxLevel) return candidate;
+    // Keep the closest miss in case no attempt hits the target exactly
+    if (!best || Math.abs(level - spec.minLevel) < Math.abs(best.level - spec.minLevel)) best = candidate;
+  }
+  return best;
+}
+
+/** Daily difficulty by weekday: Mon–Tue Easy, Wed–Thu Medium, Fri–Sat Hard, Sun Expert. */
+export function dailyDifficulty(dateKey) {
+  const [y, m, d] = String(dateKey).split('-').map(Number);
+  const dow = new Date(Date.UTC(y, (m || 1) - 1, d || 1)).getUTCDay(); // 0 = Sunday
+  return ['expert', 'easy', 'easy', 'medium', 'medium', 'hard', 'hard'][dow];
+}
+
+/* ------------------------------------------------------------------ */
+/* A game in progress                                                  */
+/* ------------------------------------------------------------------ */
+
+export class SudokuGame {
+  constructor({ puzzle, solution, difficulty = 'medium' }) {
+    this.puzzle = Array.from(puzzle);
+    this.solution = Array.from(solution || solve(puzzle));
+    this.difficulty = difficulty;
+    this.values = Array.from(puzzle);
+    this.notes = new Array(81).fill(0);
+    this.mistakes = 0;
+    this.hintsUsed = 0;
+    this.history = [];
+    this.status = 'playing';
+    this.elapsed = 0; // seconds, kept by the app
+  }
+
+  isGiven(i) {
+    return this.puzzle[i] !== 0;
+  }
+
+  isWrong(i) {
+    return this.values[i] !== 0 && this.values[i] !== this.solution[i];
+  }
+
+  /** Notes are bitmasks; these are the digits in cell i's notes. */
+  noteDigits(i) {
+    return digitsOf(this.notes[i]);
+  }
+
+  snapshot(i) {
+    return { i, value: this.values[i], notes: this.notes.slice() };
+  }
+
+  /** Place a number. Wrong numbers stay on the board in red and count as a mistake. */
+  setValue(i, d) {
+    if (this.status !== 'playing' || this.isGiven(i)) return { ok: false };
+    if (this.values[i] === d) return { ok: false };
+    this.history.push(this.snapshot(i));
+    this.values[i] = d;
+    this.notes[i] = 0;
+    const correct = d === this.solution[i];
+    if (correct) {
+      // Clear this number from notes it now rules out
+      for (const p of PEERS[i]) this.notes[p] &= ~bit(d);
+    } else {
+      this.mistakes += 1;
+    }
+    this.checkDone();
+    return { ok: true, correct, status: this.status, completedUnits: correct ? this.completedUnitsAt(i) : [] };
+  }
+
+  toggleNote(i, d) {
+    if (this.status !== 'playing' || this.isGiven(i) || this.values[i]) return { ok: false };
+    this.history.push(this.snapshot(i));
+    this.notes[i] ^= bit(d);
+    return { ok: true };
+  }
+
+  erase(i) {
+    if (this.status !== 'playing' || this.isGiven(i)) return { ok: false };
+    if (!this.values[i] && !this.notes[i]) return { ok: false };
+    this.history.push(this.snapshot(i));
+    this.values[i] = 0;
+    this.notes[i] = 0;
+    return { ok: true };
+  }
+
+  /** Fill a cell with its answer: the chosen cell if it's open, otherwise the easiest open cell. */
+  hint(preferred = -1) {
+    if (this.status !== 'playing') return { ok: false };
+    let i = preferred;
+    if (i < 0 || this.isGiven(i) || this.values[i] === this.solution[i]) {
+      // Pick the open cell with the fewest options, as a person would look for next
+      const grid = this.values.map((v, j) => (v === this.solution[j] ? v : 0));
+      const cand = candidatesFor(grid);
+      let best = -1;
+      let bestN = 10;
+      for (let j = 0; j < 81; j++) {
+        if (grid[j]) continue;
+        const n = popcount(cand[j]);
+        if (n < bestN) {
+          best = j;
+          bestN = n;
+        }
+      }
+      i = best;
+    }
+    if (i < 0) return { ok: false };
+    this.history.push(this.snapshot(i));
+    const d = this.solution[i];
+    this.values[i] = d;
+    this.notes[i] = 0;
+    for (const p of PEERS[i]) this.notes[p] &= ~bit(d);
+    this.hintsUsed += 1;
+    this.checkDone();
+    return { ok: true, index: i, status: this.status, completedUnits: this.completedUnitsAt(i) };
+  }
+
+  undo() {
+    if (this.status !== 'playing') return { ok: false };
+    const last = this.history.pop();
+    if (!last) return { ok: false };
+    this.values[last.i] = last.value;
+    this.notes = last.notes;
+    return { ok: true, index: last.i };
+  }
+
+  /** Fill every empty cell's notes with the numbers that could still go there. */
+  autoNotes() {
+    if (this.status !== 'playing') return { ok: false };
+    this.history.push({ i: -1, value: 0, notes: this.notes.slice() });
+    const grid = this.values.map((v, j) => (v === this.solution[j] ? v : 0));
+    const cand = candidatesFor(grid);
+    for (let i = 0; i < 81; i++) if (!this.values[i]) this.notes[i] = cand[i];
+    return { ok: true };
+  }
+
+  /** Units (row/column/box) through cell i that are now complete and correct. */
+  completedUnitsAt(i) {
+    const out = [];
+    UNITS.forEach((u, idx) => {
+      if (u.includes(i) && u.every((j) => this.values[j] === this.solution[j])) out.push(idx);
+    });
+    return out;
+  }
+
+  /** How many of each digit are placed correctly (for the number pad). */
+  digitCounts() {
+    const counts = new Array(10).fill(0);
+    for (let i = 0; i < 81; i++) if (this.values[i] && this.values[i] === this.solution[i]) counts[this.values[i]]++;
+    return counts;
+  }
+
+  checkDone() {
+    if (this.values.every((v, i) => v === this.solution[i])) this.status = 'won';
+    return this.status;
+  }
+
+  toJSON() {
+    return {
+      puzzle: this.puzzle.join(''),
+      solution: this.solution.join(''),
+      difficulty: this.difficulty,
+      values: this.values.join(''),
+      notes: this.notes,
+      mistakes: this.mistakes,
+      hintsUsed: this.hintsUsed,
+      elapsed: this.elapsed,
+      status: this.status,
+    };
+  }
+
+  static fromJSON(data) {
+    const digits = (s) => String(s).split('').map(Number);
+    const game = new SudokuGame({ puzzle: digits(data.puzzle), solution: digits(data.solution), difficulty: data.difficulty });
+    const values = digits(data.values);
+    if (values.length === 81) game.values = values;
+    if (Array.isArray(data.notes) && data.notes.length === 81) game.notes = data.notes.map((n) => Number(n) & ALL);
+    game.mistakes = Number(data.mistakes) || 0;
+    game.hintsUsed = Number(data.hintsUsed) || 0;
+    game.elapsed = Number(data.elapsed) || 0;
+    game.checkDone();
+    return game;
+  }
+}

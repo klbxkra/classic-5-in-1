@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Share a spoiler-free result
+ * CLASSIC ARCADE — Share a spoiler-free result
  * Uses the phone's share sheet where there is one, otherwise copies to the clipboard.
  */
 

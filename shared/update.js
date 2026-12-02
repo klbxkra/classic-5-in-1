@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Service worker registration & update notice
+ * CLASSIC ARCADE — Service worker registration & update notice
  *
  * Every page registers the service worker (so offline play works even if the first
  * visit is straight into a game) and keeps checking for a new version: on load, when

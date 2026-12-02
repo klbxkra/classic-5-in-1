@@ -1,7 +1,7 @@
 /**
- * CLASSIC 5-IN-1 — Zero-Dependency Web Audio API Synthesizer
+ * CLASSIC ARCADE — Zero-Dependency Web Audio API Synthesizer
  * - Cozy warm wooden/marimba/chime UI sounds (Stardew Valley / Minecraft inspired)
- * - Authentic classic SFX tailored to each of the 5 games
+ * - Authentic classic SFX tailored to each game
  * - Safe automatic unlock on first user gesture (iOS Safari compatible)
  */
 
@@ -324,6 +324,23 @@ const SOUNDS = {
       playTone(ac, { type: 'square', freq: f, start: s, duration: d, gain: 0.11, attack: 0.003 });
       playTone(ac, { type: 'triangle', freq: f * 0.5, start: s, duration: d, gain: 0.09, attack: 0.003 });
     });
+  },
+
+  /* ---------------- Klondike ---------------- */
+  cardFlip(ac) {
+    playNoise(ac, { start: 0, duration: 0.05, gain: 0.08, filterType: 'bandpass', freq: 2400, endFreq: 1400, q: 1.4 });
+    playTone(ac, { type: 'triangle', freq: 880, endFreq: 1180, start: 0.01, duration: 0.04, gain: 0.05 });
+  },
+
+  cardPlace(ac) {
+    playNoise(ac, { start: 0, duration: 0.06, gain: 0.1, filterType: 'lowpass', freq: 1500, endFreq: 600, q: 0.8 });
+    playMarimba(ac, 392, 0.01, 0.08, 0.08);
+  },
+
+  cardFound(ac) {
+    playNoise(ac, { start: 0, duration: 0.05, gain: 0.08, filterType: 'lowpass', freq: 1700 });
+    playMarimba(ac, 659.25, 0.02, 0.14, 0.14);
+    playMarimba(ac, 987.77, 0.07, 0.2, 0.12);
   },
 
   gameOver(ac) {

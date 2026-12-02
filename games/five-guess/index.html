@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Five Guess — Classic Arcade</title>
+  <link rel="apple-touch-icon" href="../../icons/apple-touch-icon-180.png">
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="fg-body">
+  <main class="fg-app" id="fg-app">
+    <section class="fg-topbar" aria-label="Game options and statistics">
+      <div class="fg-options">
+        <button type="button" class="fg-chip" id="fg-hard" aria-pressed="false" title="Hard mode: letters you've found must be used in every later guess">Hard mode</button>
+        <button type="button" class="fg-chip fg-chip-primary" id="fg-new">New word</button>
+      </div>
+      <div class="fg-stats">
+        <div class="fg-stat"><span class="fg-stat-label">Streak</span><span class="fg-stat-value" id="fg-streak">0</span></div>
+        <div class="fg-stat"><span class="fg-stat-label">Best</span><span class="fg-stat-value" id="fg-best">0</span></div>
+        <div class="fg-stat"><span class="fg-stat-label">Won</span><span class="fg-stat-value" id="fg-rate">—</span></div>
+      </div>
+    </section>
+
+    <div class="fg-play">
+      <section class="fg-board-wrap" id="fg-board-wrap" aria-label="Guesses">
+        <div class="fg-board" id="fg-board" role="grid" aria-label="Your guesses"></div>
+        <p class="fg-message" id="fg-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="fg-side">
+        <div class="fg-result" id="fg-result" hidden role="status" aria-live="polite">
+          <div class="fg-result-copy">
+            <strong id="fg-result-title"></strong>
+            <span id="fg-result-sub"></span>
+          </div>
+          <button type="button" class="btn btn-primary" id="fg-next">Next word</button>
+        </div>
+        <section class="fg-keyboard" id="fg-keyboard" aria-label="On-screen keyboard"></section>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

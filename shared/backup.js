@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Save backup
+ * CLASSIC ARCADE — Save backup
  *
  * Everything the games remember lives in this browser's localStorage under the
  * "classic5in1:" prefix (scores, streaks, settings, editor drafts). A backup is a
@@ -42,13 +42,13 @@ export function collectBackup() {
 export async function saveBackupFile() {
   const backup = collectBackup();
   const text = JSON.stringify(backup, null, 2);
-  const name = `classic-5in1-backup-${backup.exportedAt.slice(0, 10)}.json`;
+  const name = `classic-arcade-backup-${backup.exportedAt.slice(0, 10)}.json`;
   const blob = new Blob([text], { type: 'application/json' });
 
   try {
     const file = new File([blob], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ files: [file], title: 'Classic 5-in-1 backup' });
+      await navigator.share({ files: [file], title: 'Classic Arcade backup' });
       return { ok: true, method: 'share', count: Object.keys(backup.data).length };
     }
   } catch (err) {
@@ -76,10 +76,10 @@ export function parseBackup(text) {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'That file is not a Classic 5-in-1 backup (it is not valid JSON).' };
+    return { ok: false, error: 'That file is not a Classic Arcade backup (it is not valid JSON).' };
   }
   if (!parsed || parsed.app !== APP_ID || typeof parsed.data !== 'object' || parsed.data === null) {
-    return { ok: false, error: 'That file is not a Classic 5-in-1 backup.' };
+    return { ok: false, error: 'That file is not a Classic Arcade backup.' };
   }
   if (parsed.version > FORMAT_VERSION) {
     return { ok: false, error: 'This backup was made by a newer version. Update the app and try again.' };

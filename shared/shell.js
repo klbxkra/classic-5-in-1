@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Shared Game Shell HUD & Help Modal
+ * CLASSIC ARCADE — Shared Game Shell HUD & Help Modal
  * Injects a compact sticky top bar, syncs Sound/CRT preferences, and manages the Help modal.
  */
 
@@ -53,7 +53,7 @@ export function initGameShell({
     const icon = createEl('link', {
       rel: 'icon',
       type: 'image/svg+xml',
-      href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='22' fill='%23f1f5f9'%3E5in1%3C/text%3E%3C/svg%3E",
+      href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='26' fill='%23f1f5f9'%3ECA%3C/text%3E%3C/svg%3E",
     });
     document.head.appendChild(icon);
   }
@@ -92,7 +92,7 @@ export function initGameShell({
     {
       class: 'shell-back',
       href: '../../index.html',
-      'aria-label': 'Back to Classic 5-in-1 Menu',
+      'aria-label': 'Back to Classic Arcade Menu',
     },
     '<span aria-hidden="true">←</span><span>Menu</span>'
   );

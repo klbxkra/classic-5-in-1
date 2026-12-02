@@ -1,0 +1,497 @@
+/* ==========================================================================
+   SUDOKU DAILY — paper-on-slate board, number pad, notes
+   ========================================================================== */
+
+:root {
+  --sd-accent: #f472b6;
+  --sd-paper: #eef2f7;
+  --sd-paper-alt: #e2e8f0;
+  --sd-line: #94a3b8;
+  --sd-line-strong: #1e293b;
+  --sd-given: #0f172a;
+  --sd-entry: #1d4ed8;
+  --sd-wrong: #dc2626;
+  --sd-wrong-bg: #fee2e2;
+  --sd-peer: #dbe4f0;
+  --sd-same: #fbcfe8;
+  --sd-selected: #f9a8d4;
+  --sd-cell: 40px;
+}
+
+html[data-colorblind] {
+  --sd-wrong: #c2410c;
+  --sd-wrong-bg: #ffedd5;
+}
+
+.sd-body {
+  background:
+    radial-gradient(circle at 85% 0%, rgba(244, 114, 182, 0.13), transparent 45%),
+    radial-gradient(circle at 0% 100%, rgba(56, 189, 248, 0.1), transparent 50%),
+    var(--bg-deep);
+}
+
+.sd-app {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  height: var(--content-height);
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem calc(0.6rem + var(--safe-right)) 0.6rem calc(0.6rem + var(--safe-left));
+  overflow: hidden;
+}
+
+/* ---------- Toolbar ---------- */
+.sd-toolbar {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.sd-levels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+  padding: 0.22rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  flex: 1 1 auto;
+  max-width: 420px;
+}
+
+.sd-level {
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.sd-level:hover {
+  color: var(--text-primary);
+}
+
+.sd-level.is-active {
+  color: #fce7f3;
+  background: rgba(244, 114, 182, 0.18);
+  border-color: rgba(244, 114, 182, 0.55);
+}
+
+.sd-new {
+  min-height: 40px;
+  padding: 0.3rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(244, 114, 182, 0.55);
+  background: rgba(244, 114, 182, 0.16);
+  color: #fce7f3;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+
+/* ---------- Layout ---------- */
+.sd-play {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.sd-board-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.sd-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: calc(var(--sd-cell) * 9 + 8px);
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.sd-info strong {
+  color: var(--text-primary);
+}
+
+#sd-diff-label {
+  color: var(--sd-accent);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ---------- Board ---------- */
+.sd-board {
+  display: grid;
+  grid-template-columns: repeat(9, var(--sd-cell));
+  grid-template-rows: repeat(9, var(--sd-cell));
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sd-line-strong);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sd-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-right: 1px solid var(--sd-line);
+  border-bottom: 1px solid var(--sd-line);
+  background: var(--sd-paper);
+  color: var(--sd-entry);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(var(--sd-cell) * 0.58);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 90ms ease;
+}
+
+.sd-cell:focus {
+  outline: none;
+}
+
+.sd-cell:focus-visible {
+  outline: 3px solid var(--sd-accent);
+  outline-offset: -3px;
+  z-index: 2;
+}
+
+/* Thick lines between the 3x3 boxes */
+.sd-cell.c-2,
+.sd-cell.c-5 {
+  border-right: 2px solid var(--sd-line-strong);
+}
+
+.sd-cell.c-8 {
+  border-right: 0;
+}
+
+.sd-cell.r-2,
+.sd-cell.r-5 {
+  border-bottom: 2px solid var(--sd-line-strong);
+}
+
+.sd-cell.r-8 {
+  border-bottom: 0;
+}
+
+.sd-cell.is-given {
+  color: var(--sd-given);
+  font-weight: 900;
+}
+
+.sd-cell.is-peer {
+  background: var(--sd-peer);
+}
+
+.sd-cell.is-same {
+  background: var(--sd-same);
+}
+
+.sd-cell.is-selected {
+  background: var(--sd-selected);
+}
+
+.sd-cell.is-wrong {
+  color: var(--sd-wrong);
+  background: var(--sd-wrong-bg);
+}
+
+.sd-cell.is-wrong.is-selected {
+  box-shadow: inset 0 0 0 2px var(--sd-wrong);
+}
+
+.sd-cell.is-hinted {
+  color: #7c3aed;
+}
+
+.sd-cell.is-flash {
+  animation: sdFlash 600ms ease;
+}
+
+@keyframes sdFlash {
+  30% { background: #bbf7d0; }
+}
+
+.sd-notes {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: calc(var(--sd-cell) * 0.24);
+  color: #475569;
+}
+
+.sd-notes span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sd-notes span.is-match {
+  color: #be185d;
+  font-weight: 900;
+}
+
+/* Board corners follow the frame */
+.sd-cell.r-0.c-0 { border-top-left-radius: 7px; }
+.sd-cell.r-0.c-8 { border-top-right-radius: 7px; }
+.sd-cell.r-8.c-0 { border-bottom-left-radius: 7px; }
+.sd-cell.r-8.c-8 { border-bottom-right-radius: 7px; }
+
+/* ---------- Side: tools + pad ---------- */
+.sd-side {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.sd-tools {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+}
+
+.sd-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.05rem;
+  min-height: 48px;
+  padding: 0.2rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.sd-tool span {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.sd-tool small {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sd-tool[aria-pressed='true'] {
+  border-color: var(--sd-accent);
+  background: rgba(244, 114, 182, 0.16);
+}
+
+.sd-tool[aria-pressed='true'] small,
+.sd-tool[aria-pressed='true'] b {
+  color: #fbcfe8;
+}
+
+.sd-tool:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sd-pad {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 0.3rem;
+}
+
+.sd-num {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, #24324f, #1a2540);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.45rem;
+  line-height: 1;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+}
+
+.sd-num small {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.sd-num.is-done {
+  opacity: 0.3;
+}
+
+.sd-num.is-notes {
+  color: #fbcfe8;
+}
+
+.sd-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(244, 114, 182, 0.5);
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.2), var(--bg-card));
+}
+
+.sd-result-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.sd-result-copy strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.sd-result-copy span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* ---------- Wide screens and phones on their side: board left, controls right ---------- */
+html[data-layout='short-landscape'] .sd-play,
+html[data-layout='wide'] .sd-play {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-layout='short-landscape'] .sd-board-wrap,
+html[data-layout='wide'] .sd-board-wrap {
+  width: auto;
+  flex: 0 1 auto;
+  height: 100%;
+}
+
+html[data-layout='short-landscape'] .sd-side,
+html[data-layout='wide'] .sd-side {
+  flex: 1 1 260px;
+  max-width: 400px;
+}
+
+html[data-layout='short-landscape'] .sd-pad,
+html[data-layout='wide'] .sd-pad {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+html[data-layout='wide'] .sd-num {
+  min-height: 64px;
+}
+
+html[data-layout='short-landscape'] .sd-tool {
+  min-height: 40px;
+}
+
+html[data-layout='short-landscape'] .sd-toolbar {
+  justify-content: flex-start;
+}
+
+html[data-left-handed][data-layout='short-landscape'] .sd-play,
+html[data-left-handed][data-layout='wide'] .sd-play {
+  flex-direction: row-reverse;
+}
+
+@media (max-width: 380px) {
+  .sd-tool small {
+    font-size: 0.58rem;
+  }
+  .sd-num {
+    min-height: 48px;
+    font-size: 1.25rem;
+  }
+}
+
+/* Phones on their side: the board takes the full height on the left; difficulty,
+   tools and the number pad stack in the column beside it */
+html[data-layout='short-landscape'] .sd-app {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 0.9rem;
+  row-gap: 0.4rem;
+  align-content: center;
+  justify-content: center;
+}
+
+html[data-layout='short-landscape'] .sd-play {
+  display: contents;
+}
+
+html[data-layout='short-landscape'] .sd-board-wrap {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  height: auto;
+  width: auto;
+}
+
+html[data-layout='short-landscape'] .sd-toolbar {
+  grid-column: 2;
+  grid-row: 1;
+  max-width: 400px;
+}
+
+html[data-layout='short-landscape'] .sd-side {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  max-width: 400px;
+}
+
+html[data-layout='short-landscape'] .sd-num {
+  min-height: clamp(36px, calc((var(--content-height) - 150px) / 3), 60px);
+  font-size: 1.2rem;
+}
+
+html[data-left-handed][data-layout='short-landscape'] .sd-board-wrap {
+  grid-column: 2;
+}
+
+html[data-left-handed][data-layout='short-landscape'] .sd-toolbar,
+html[data-left-handed][data-layout='short-landscape'] .sd-side {
+  grid-column: 1;
+}
+
+html[data-left-handed][data-layout='short-landscape'] .sd-app {
+  grid-template-columns: minmax(0, 1fr) auto;
+}

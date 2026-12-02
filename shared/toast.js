@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Small notices (achievement unlocked, result copied, …)
+ * CLASSIC ARCADE — Small notices (achievement unlocked, result copied, …)
  */
 
 let stack = null;

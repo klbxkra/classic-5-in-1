@@ -1,0 +1,391 @@
+/* ==========================================================================
+   KLONDIKE SOLITAIRE — felt table, CSS-drawn cards
+   Cards are absolutely positioned by app.js; transitions animate every move.
+   ========================================================================== */
+
+:root {
+  --kl-felt: #0f3b2c;
+  --kl-felt-2: #0a2a20;
+  --kl-card-w: 80px;
+  --kl-card-h: 112px;
+  --kl-red: #c8102e;
+  --kl-black: #111827;
+  --kl-diamond: #c8102e;
+  --kl-club: #111827;
+}
+
+/* Four-colour deck when colour-blind colours are on */
+html[data-colorblind] {
+  --kl-diamond: #1d4ed8;
+  --kl-club: #15803d;
+}
+
+.kl-body {
+  background:
+    radial-gradient(ellipse at 50% 30%, #145a41 0%, var(--kl-felt) 45%, var(--kl-felt-2) 100%);
+  background-attachment: fixed;
+}
+
+.kl-app {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  height: var(--content-height);
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.45rem calc(0.5rem + var(--safe-right)) 0.5rem calc(0.5rem + var(--safe-left));
+  overflow: hidden;
+}
+
+/* ---------- Toolbar ---------- */
+.kl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.6rem;
+}
+
+.kl-group {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.kl-seg {
+  min-height: 32px;
+  padding: 0.2rem 0.6rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #a7c4b5;
+  font-weight: 700;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.kl-seg.is-active,
+.kl-seg[aria-pressed='true'] {
+  background: rgba(74, 222, 128, 0.2);
+  color: #dcfce7;
+}
+
+.kl-winnable::before {
+  content: '✓ ';
+  opacity: 0;
+}
+
+.kl-winnable[aria-pressed='true']::before {
+  opacity: 1;
+}
+
+.kl-info {
+  display: flex;
+  gap: 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: #a7c4b5;
+}
+
+.kl-info strong {
+  color: #f0fdf4;
+}
+
+.kl-actions {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.kl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.3);
+  color: #f0fdf4;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.kl-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.kl-btn-primary {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(74, 222, 128, 0.2);
+}
+
+@media (max-width: 520px) {
+  .kl-btn-text {
+    display: none;
+  }
+  .kl-btn {
+    min-width: 40px;
+    justify-content: center;
+  }
+  .kl-info {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ---------- Table ---------- */
+.kl-table {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.kl-slot {
+  position: absolute;
+  width: var(--kl-card-w);
+  height: var(--kl-card-h);
+  border-radius: calc(var(--kl-card-w) * 0.09);
+  border: 2px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.18);
+  font-size: calc(var(--kl-card-w) * 0.42);
+}
+
+.kl-col-slot {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.kl-stock-slot {
+  cursor: pointer;
+  border-style: solid;
+}
+
+/* Recycle symbol when the stock is empty */
+.kl-stock-slot.is-empty::after {
+  content: '↻';
+  color: rgba(255, 255, 255, 0.4);
+  font-size: calc(var(--kl-card-w) * 0.5);
+}
+
+.kl-stock-slot.is-done::after {
+  content: '';
+}
+
+.kl-slot.is-target {
+  border-color: #fde047;
+  border-style: solid;
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.45);
+}
+
+.kl-cards {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- Cards ---------- */
+.kl-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--kl-card-w);
+  height: var(--kl-card-h);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--kl-card-w) * 0.09);
+  background: #fdfdfb;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.18);
+  color: var(--kl-black);
+  font-family: var(--font-display);
+  cursor: grab;
+  transition: transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+  overflow: hidden;
+}
+
+.kl-card.no-anim,
+.kl-card.is-dragging {
+  transition: none;
+}
+
+.kl-card.is-dragging {
+  cursor: grabbing;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.kl-card:focus {
+  outline: none;
+}
+
+.kl-card:focus-visible {
+  box-shadow: 0 0 0 3px #fde047, 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.kl-card.is-hint {
+  box-shadow: 0 0 0 3px #fde047, 0 0 18px rgba(253, 224, 71, 0.7);
+}
+
+.kl-card.is-red { color: var(--kl-red); }
+.kl-card.s-2 { color: var(--kl-diamond); }
+.kl-card.s-3 { color: var(--kl-club); }
+
+.kl-card.is-shake {
+  animation: klShake 300ms ease;
+}
+
+@keyframes klShake {
+  25% { translate: -5px 0; }
+  75% { translate: 5px 0; }
+}
+
+.kl-corner {
+  position: absolute;
+  top: 3%;
+  left: 6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.95;
+  font-weight: 900;
+  font-size: calc(var(--kl-card-w) * 0.27);
+  letter-spacing: -0.04em;
+}
+
+.kl-corner small {
+  font-size: 0.85em;
+  line-height: 1;
+}
+
+.kl-corner.is-br {
+  top: auto;
+  left: auto;
+  bottom: 3%;
+  right: 6%;
+  transform: rotate(180deg);
+}
+
+.kl-pip {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--kl-card-w) * 0.56);
+  line-height: 1;
+}
+
+/* Court cards: a framed letter with the suit, drawn in CSS */
+.kl-court {
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  top: 22%;
+  bottom: 22%;
+  border-radius: 6px;
+  border: 2px solid currentColor;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.04) 0 4px, transparent 4px 8px);
+  font-weight: 900;
+  font-size: calc(var(--kl-card-w) * 0.34);
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.kl-court small {
+  font-size: 0.7em;
+}
+
+/* Back of a card: navy with a gold lattice */
+.kl-card.is-down {
+  cursor: default;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(253, 224, 71, 0.25) 0 18%, transparent 19%),
+    repeating-linear-gradient(45deg, rgba(253, 224, 71, 0.16) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(253, 224, 71, 0.16) 0 2px, transparent 2px 9px),
+    linear-gradient(160deg, #1e3a8a, #172554);
+  box-shadow: inset 0 0 0 3px #f8fafc, inset 0 0 0 4px #1e293b, 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.kl-card.is-down > * {
+  display: none;
+}
+
+/* Small phones: shrink the corner index slightly so it stays readable on narrow cards */
+@media (max-width: 400px) {
+  .kl-corner {
+    font-size: calc(var(--kl-card-w) * 0.3);
+  }
+}
+
+.kl-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 0.4rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fef9c3;
+  font-weight: 700;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 300;
+}
+
+.kl-toast:empty {
+  display: none;
+}
+
+/* ---------- Result ---------- */
+.kl-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  background: linear-gradient(135deg, rgba(74, 222, 128, 0.25), rgba(6, 30, 22, 0.9));
+}
+
+.kl-result-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.kl-result-copy strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.kl-result-copy span {
+  color: #bbf7d0;
+  font-size: 0.85rem;
+}
+
+html[data-layout='short-landscape'] .kl-app {
+  padding-top: 0.25rem;
+  gap: 0.25rem;
+}
+
+html[data-layout='short-landscape'] .kl-seg,
+html[data-layout='short-landscape'] .kl-btn {
+  min-height: 30px;
+}

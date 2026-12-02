@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Daily challenge screens shared by every game
+ * CLASSIC ARCADE — Daily challenge screens shared by every game
  *
  * A game opened as …/index.html?daily asks for a session, plays today's seeded
  * puzzle, then calls finishDaily() with the result. The dialog shows the result,
@@ -15,6 +15,7 @@ import {
   recordDailyResult,
   getDailyStreak,
   dailySummary,
+  DAILY_GAME_IDS,
   msUntilNextDaily,
   formatCountdown,
 } from './daily.js';
@@ -62,7 +63,7 @@ export function finishDaily(session, result, { onFreePlay } = {}) {
   if (!session || session.finished) return;
   session.finished = true;
   const share = [
-    `Classic 5-in-1 · ${session.title} Daily #${session.number}`,
+    `Classic Arcade · ${session.title} Daily #${session.number}`,
     `${result.won ? '✅' : '❌'} ${result.summary}`,
     result.grid || '',
     SITE_URL,
@@ -127,7 +128,7 @@ export function showDailyDialog(session, { onFreePlay } = {}) {
   gridEl.hidden = !grid;
   backdrop.querySelector('.daily-streak').textContent = `🔥 ${streak}`;
   backdrop.querySelector('.daily-best').textContent = String(best);
-  backdrop.querySelector('.daily-done').textContent = `${summary.done}/5`;
+  backdrop.querySelector('.daily-done').textContent = `${summary.done}/${DAILY_GAME_IDS.length}`;
 
   const nextEl = backdrop.querySelector('.daily-next');
   const renderNext = () => {

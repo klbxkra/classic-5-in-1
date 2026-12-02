@@ -1,0 +1,439 @@
+import { audio } from '../../shared/audio.js';
+import { storage } from '../../shared/storage.js';
+import { initGameShell, isHelpOpen } from '../../shared/shell.js';
+import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
+import { FiveGuessGame, dailyAnswer, randomAnswer, WORD_LENGTH, MAX_GUESSES } from './engine.js';
+
+const GAME_ID = 'five-guess';
+
+const HELP_HTML = `
+  <h3>How to Play</h3>
+  <p>Find the hidden <strong>5-letter word</strong> in <strong>6 guesses</strong>. Every guess must be a real word.</p>
+  <ul>
+    <li><span class="fg-help-tile is-hit">B</span> <strong>Blue:</strong> right letter in the right spot.</li>
+    <li><span class="fg-help-tile is-near">O</span> <strong>Orange with a dot:</strong> the word has this letter, in another spot.</li>
+    <li><span class="fg-help-tile is-miss">X</span> <strong>Grey:</strong> the letter isn't in the word (or not that many times).</li>
+    <li><strong>Hard mode:</strong> letters you've found must be used in every later guess, and blue letters stay where they are. Switch it on before your first guess.</li>
+    <li><strong>New word:</strong> starting a new word part-way through counts as a loss for your streak.</li>
+    <li><strong>Daily:</strong> open <em>Daily</em> from the menu for one shared word a day. Your progress is saved, so reloading the page won't give you a fresh start.</li>
+  </ul>
+  <h3>Keyboard</h3>
+  <ul>
+    <li><kbd>A</kbd>–<kbd>Z</kbd> type, <kbd>Backspace</kbd> delete, <kbd>Enter</kbd> guess</li>
+    <li><kbd>Enter</kbd> after a round starts the next word</li>
+  </ul>
+`;
+
+const shell = initGameShell({
+  id: GAME_ID,
+  title: 'Five Guess',
+  subtitle: 'Word Deduction',
+  accent: '#a78bfa',
+  helpHtml: HELP_HTML,
+});
+
+let daily = createDailySession(GAME_ID, 'Five Guess');
+
+const KEY_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['_', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', '_'],
+  ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+];
+const MARK_WORDS = { hit: 'right spot', near: 'in the word, wrong spot', miss: 'not in the word' };
+
+const els = {
+  app: document.getElementById('fg-app'),
+  hard: document.getElementById('fg-hard'),
+  newBtn: document.getElementById('fg-new'),
+  streak: document.getElementById('fg-streak'),
+  best: document.getElementById('fg-best'),
+  rate: document.getElementById('fg-rate'),
+  boardWrap: document.getElementById('fg-board-wrap'),
+  board: document.getElementById('fg-board'),
+  message: document.getElementById('fg-message'),
+  result: document.getElementById('fg-result'),
+  resultTitle: document.getElementById('fg-result-title'),
+  resultSub: document.getElementById('fg-result-sub'),
+  next: document.getElementById('fg-next'),
+  keyboard: document.getElementById('fg-keyboard'),
+};
+
+let game = null;
+let typed = '';
+let busy = false; // true while a guess is being revealed
+let messageTimer = 0;
+const keyButtons = new Map();
+let rowEls = [];
+
+const reduceMotion = () =>
+  document.documentElement.hasAttribute('data-reduce-motion') ||
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Saved state ----------
+function getStats() {
+  return storage.getGameStats(GAME_ID);
+}
+
+function saveProgress() {
+  if (!game) return;
+  if (daily) storage.set('five-guess:daily', { key: daily.key, game: game.toJSON() });
+  else storage.set('five-guess:current', game.toJSON());
+}
+
+function loadSaved(key) {
+  const saved = storage.get(key, null);
+  return saved && typeof saved === 'object' ? saved : null;
+}
+
+function recordRound(won) {
+  const prev = getStats();
+  const dist = Array.isArray(prev.extra.dist) ? [...prev.extra.dist] : [0, 0, 0, 0, 0, 0];
+  while (dist.length < MAX_GUESSES) dist.push(0);
+  if (won) dist[game.guesses.length - 1] += 1;
+  const streak = won ? (Number(prev.extra.streak) || 0) + 1 : 0;
+  storage.updateGameStats(GAME_ID, {
+    gamesPlayed: (prev.gamesPlayed || 0) + 1,
+    gamesWon: (prev.gamesWon || 0) + (won ? 1 : 0),
+    bestStreak: streak,
+    highScore: won ? (MAX_GUESSES + 1 - game.guesses.length) * 100 : 0,
+    extra: {
+      dist,
+      streak,
+      hardWins: (Number(prev.extra.hardWins) || 0) + (won && game.hardMode ? 1 : 0),
+    },
+  });
+}
+
+// ---------- Building ----------
+function buildBoard() {
+  els.board.innerHTML = '';
+  rowEls = [];
+  for (let r = 0; r < MAX_GUESSES; r++) {
+    const row = document.createElement('div');
+    row.className = 'fg-row';
+    row.setAttribute('role', 'row');
+    const tiles = [];
+    for (let c = 0; c < WORD_LENGTH; c++) {
+      const tile = document.createElement('div');
+      tile.className = 'fg-tile';
+      tile.setAttribute('role', 'gridcell');
+      row.appendChild(tile);
+      tiles.push(tile);
+    }
+    els.board.appendChild(row);
+    rowEls.push({ row, tiles });
+  }
+}
+
+function buildKeyboard() {
+  els.keyboard.innerHTML = '';
+  for (const keys of KEY_ROWS) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'fg-kb-row';
+    for (const k of keys) {
+      if (k === '_') {
+        const spacer = document.createElement('span');
+        spacer.className = 'fg-kb-spacer';
+        rowEl.appendChild(spacer);
+        continue;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fg-key';
+      if (k === 'ENTER' || k === 'BACK') {
+        btn.classList.add('is-wide');
+        btn.textContent = k === 'ENTER' ? 'ENTER' : '⌫';
+        btn.setAttribute('aria-label', k === 'ENTER' ? 'Enter guess' : 'Delete letter');
+      } else {
+        btn.textContent = k;
+        btn.setAttribute('aria-label', k);
+        keyButtons.set(k, btn);
+      }
+      btn.addEventListener('click', () => {
+        if (k === 'ENTER') submit();
+        else if (k === 'BACK') backspace();
+        else typeLetter(k);
+        btn.blur();
+      });
+      rowEl.appendChild(btn);
+    }
+    els.keyboard.appendChild(rowEl);
+  }
+}
+
+// ---------- Sizing ----------
+function fit() {
+  const root = document.documentElement;
+  const contentH = els.app.clientHeight;
+  const landscape = root.dataset.layout === 'short-landscape';
+  const keyH = landscape ? Math.max(34, Math.min(48, Math.floor((contentH - 70) / 5))) : contentH < 560 ? 42 : contentH < 680 ? 48 : 54;
+  els.app.style.setProperty('--fg-key-h', `${keyH}px`);
+  const wrap = els.boardWrap;
+  const availH = wrap.clientHeight - (els.message.offsetHeight + 8);
+  const availW = wrap.clientWidth;
+  const tile = Math.floor(Math.max(26, Math.min(64, availH / 6.5, availW / 5.5)));
+  els.app.style.setProperty('--fg-tile', `${tile}px`);
+}
+
+// ---------- Rendering ----------
+function renderStats() {
+  const s = getStats();
+  els.streak.textContent = String(Number(s.extra.streak) || 0);
+  els.best.textContent = String(s.bestStreak || 0);
+  els.rate.textContent = s.gamesPlayed ? `${Math.round((s.gamesWon / s.gamesPlayed) * 100)}%` : '—';
+}
+
+function paintRow(r, word, marks, { animate = false } = {}) {
+  const { tiles } = rowEls[r];
+  for (let c = 0; c < WORD_LENGTH; c++) {
+    const tile = tiles[c];
+    const ch = word[c] || '';
+    tile.textContent = ch;
+    tile.className = 'fg-tile';
+    if (ch) tile.classList.add('is-filled');
+    if (marks) {
+      tile.classList.add(`is-${marks[c]}`);
+      if (!animate) tile.classList.add('no-anim');
+      tile.style.setProperty('--fg-delay', animate ? `${c * 260}ms` : '0ms');
+      tile.setAttribute('aria-label', `${ch}, ${MARK_WORDS[marks[c]]}`);
+    } else {
+      tile.setAttribute('aria-label', ch ? ch : 'empty');
+    }
+  }
+}
+
+function renderKeyboard() {
+  const states = game.letterStates();
+  for (const [letter, btn] of keyButtons) {
+    btn.classList.remove('is-hit', 'is-near', 'is-miss');
+    const st = states[letter];
+    if (st) btn.classList.add(`is-${st}`);
+    btn.setAttribute('aria-label', st ? `${letter}, ${MARK_WORDS[st]}` : letter);
+  }
+}
+
+function renderResult() {
+  const over = game.status !== 'playing';
+  els.result.hidden = !over;
+  els.newBtn.disabled = Boolean(daily) && !over;
+  els.hard.disabled = game.guesses.length > 0 && !over;
+  els.hard.setAttribute('aria-pressed', String(game.hardMode));
+  if (!over) return;
+  const won = game.status === 'won';
+  els.result.classList.toggle('is-win', won);
+  els.result.classList.toggle('is-loss', !won);
+  const n = game.guesses.length;
+  els.resultTitle.textContent = won
+    ? ['Genius!', 'Brilliant!', 'Great!', 'Nice!', 'Solid!', 'Phew!'][n - 1]
+    : `The word was ${game.answer}`;
+  els.resultSub.textContent = won ? `Solved in ${n}/${MAX_GUESSES}${game.hardMode ? ' on hard mode' : ''}.` : 'Out of guesses. Try another word.';
+  els.next.textContent = daily ? 'Free play' : 'Next word';
+}
+
+function renderAll() {
+  for (let r = 0; r < MAX_GUESSES; r++) {
+    const g = game.guesses[r];
+    if (g) paintRow(r, g.word, g.marks);
+    else if (r === game.guesses.length && game.status === 'playing') paintRow(r, typed, null);
+    else paintRow(r, '', null);
+  }
+  renderKeyboard();
+  renderResult();
+  renderStats();
+  shell.setStatusText(daily ? dailyLabel(daily) : game.hardMode ? 'Hard mode' : '');
+}
+
+function say(text, ms = 1600) {
+  window.clearTimeout(messageTimer);
+  els.message.textContent = text;
+  if (ms) messageTimer = window.setTimeout(() => { els.message.textContent = ''; }, ms);
+}
+
+function shake(r) {
+  const row = rowEls[r].row;
+  row.classList.remove('is-shake');
+  void row.offsetWidth;
+  row.classList.add('is-shake');
+}
+
+// ---------- Input ----------
+function typeLetter(letter) {
+  if (busy || game.status !== 'playing' || typed.length >= WORD_LENGTH) return;
+  typed += letter;
+  audio.play('tileTap');
+  paintRow(game.guesses.length, typed, null);
+}
+
+function backspace() {
+  if (busy || game.status !== 'playing' || !typed) return;
+  typed = typed.slice(0, -1);
+  paintRow(game.guesses.length, typed, null);
+}
+
+function submit() {
+  if (busy) return;
+  if (game.status !== 'playing') {
+    nextRound();
+    return;
+  }
+  const row = game.guesses.length;
+  const res = game.guess(typed);
+  if (!res.ok) {
+    audio.play('wrong');
+    say(res.error);
+    shake(row);
+    return;
+  }
+  typed = '';
+  saveProgress();
+  const animate = !reduceMotion();
+  paintRow(row, game.guesses[row].word, res.marks, { animate });
+  busy = animate;
+  const delay = animate ? WORD_LENGTH * 260 + 200 : 0;
+  if (animate) {
+    for (let c = 0; c < WORD_LENGTH; c++) window.setTimeout(() => audio.play('tick'), c * 260 + 180);
+  }
+  window.setTimeout(() => {
+    busy = false;
+    renderKeyboard();
+    if (res.status === 'won') {
+      audio.play('pangram');
+      if (animate) {
+        rowEls[row].row.classList.add('is-win');
+        rowEls[row].tiles.forEach((t, c) => {
+          t.classList.remove('is-hit');
+          t.style.setProperty('--fg-delay', `${c * 90}ms`);
+          void t.offsetWidth;
+          t.classList.add('is-hit');
+        });
+      }
+      endRound(true);
+    } else if (res.status === 'lost') {
+      audio.play('lose');
+      endRound(false);
+    } else {
+      audio.play(res.marks.some((m) => m !== 'miss') ? 'correct' : 'tileTap');
+      paintRow(game.guesses.length, '', null);
+    }
+    renderResult();
+  }, delay);
+}
+
+function endRound(won) {
+  recordRound(won);
+  renderStats();
+  if (daily && !daily.finished && !daily.existing) {
+    const n = game.guesses.length;
+    finishDaily(daily, {
+      won,
+      score: won ? (MAX_GUESSES + 1 - n) * 100 : 0,
+      headline: won ? `Solved in ${n}/${MAX_GUESSES}` : `The word was ${game.answer}`,
+      summary: `${won ? n : 'X'}/${MAX_GUESSES}${game.hardMode ? ' · hard mode' : ''}`,
+      grid: game.shareGrid(),
+    }, { onFreePlay: () => startFree() });
+  }
+}
+
+// ---------- Rounds ----------
+function startFree({ restore = false } = {}) {
+  if (daily) {
+    daily = null;
+    leaveDailyUrl();
+  }
+  const hardMode = storage.get('five-guess:hard', false) === true;
+  const saved = restore ? loadSaved('five-guess:current') : null;
+  if (saved && saved.status === 'playing' && saved.answer) {
+    game = FiveGuessGame.fromJSON(saved);
+  } else {
+    const recent = storage.get('five-guess:recent', []);
+    const answer = randomAnswer(Math.random, Array.isArray(recent) ? recent : []);
+    storage.set('five-guess:recent', [answer, ...(Array.isArray(recent) ? recent : [])].slice(0, 50));
+    game = new FiveGuessGame({ answer, hardMode });
+    saveProgress();
+  }
+  typed = '';
+  renderAll();
+}
+
+function startDaily() {
+  const saved = loadSaved('five-guess:daily');
+  if (saved && saved.key === daily.key && saved.game) {
+    game = FiveGuessGame.fromJSON(saved.game);
+  } else {
+    game = new FiveGuessGame({ answer: dailyAnswer(daily.number), hardMode: storage.get('five-guess:hard', false) === true });
+    saveProgress();
+  }
+  typed = '';
+  renderAll();
+  // Finished earlier today but the result never got recorded (e.g. tab closed mid-reveal)
+  if (game.status !== 'playing' && !daily.existing) endRound(game.status === 'won');
+}
+
+function nextRound() {
+  audio.play('uiClick');
+  startFree();
+}
+
+els.next.addEventListener('click', nextRound);
+els.newBtn.addEventListener('click', () => {
+  if (els.newBtn.disabled) return;
+  if (game.status === 'playing' && game.guesses.length > 0 && !daily) {
+    // Abandoning a started word counts as a loss so the streak stays honest
+    recordRound(false);
+  }
+  nextRound();
+});
+
+els.hard.addEventListener('click', () => {
+  if (els.hard.disabled) return;
+  audio.play('toggle');
+  const on = !game.hardMode;
+  storage.set('five-guess:hard', on);
+  if (game.status === 'playing' && game.guesses.length === 0) {
+    game.hardMode = on;
+    saveProgress();
+  }
+  say(on ? 'Hard mode on: reuse every letter you find' : 'Hard mode off');
+  renderAll();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (isHelpOpen() || document.querySelector('.shell-modal-backdrop.is-open')) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+  if (/^[a-zA-Z]$/.test(e.key)) {
+    e.preventDefault();
+    typeLetter(e.key.toUpperCase());
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    backspace();
+  } else if (e.key === 'Enter') {
+    // Let Enter activate a focused button normally (e.g. "Next word")
+    if (t && t.tagName === 'BUTTON' && !t.classList.contains('fg-key')) return;
+    e.preventDefault();
+    submit();
+  }
+});
+
+let fitTimer = 0;
+window.addEventListener('layoutchange', () => {
+  window.clearTimeout(fitTimer);
+  fitTimer = window.setTimeout(fit, 60);
+});
+window.addEventListener('classic5in1:settings', () => requestAnimationFrame(fit));
+
+// ---------- Boot ----------
+buildBoard();
+buildKeyboard();
+if (daily && !daily.existing) {
+  startDaily();
+} else if (daily) {
+  const session = daily;
+  startFree({ restore: true });
+  showDailyDialog(session, { onFreePlay: () => {} });
+} else {
+  startFree({ restore: true });
+}
+fit();
+requestAnimationFrame(fit);

@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Settings dialog (menu and every game)
+ * CLASSIC ARCADE — Settings dialog (menu and every game)
  *
  * Sound, music, display and comfort options in one place. Every change is saved
  * straight away and applies to the whole collection.

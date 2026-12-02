@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Daily challenge core
+ * CLASSIC ARCADE — Daily challenge core
  *
  * One seeded puzzle per game per calendar day (the player's local date), so everyone
  * who plays on the same day gets the same puzzle. Results and streaks are kept on
@@ -16,6 +16,9 @@ export const DAILY_GAME_IDS = Object.freeze([
   'hangman',
   'minesweeper',
   'iron-bastion',
+  'five-guess',
+  'klondike',
+  'sudoku',
 ]);
 
 /** How many past results to keep per game (streaks are stored separately). */
@@ -167,7 +170,7 @@ export function recordDailyResult(gameId, result, key = todayKey()) {
   return { result: saved, ...getDailyStreak(gameId, key), isNew: true };
 }
 
-/** Today's progress across all five games. */
+/** Today's progress across every game. */
 export function dailySummary(key = todayKey()) {
   const games = DAILY_GAME_IDS.map((id) => ({ id, result: getTodayResult(id, key), ...getDailyStreak(id, key) }));
   return { key, number: dailyNumber(key), done: games.filter((g) => g.result).length, games, any: getAnyDailyStreak(key) };

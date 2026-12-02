@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Optional chiptune music (off by default)
+ * CLASSIC ARCADE — Optional chiptune music (off by default)
  *
  * Each screen has a short original loop: a chord progression played as a square-wave
  * arpeggio over a triangle bass, scheduled ahead with the Web Audio clock. It goes
@@ -18,6 +18,9 @@ const THEMES = {
   'penguin-plunge': { bpm: 126, chords: [[5, 9, 12], [0, 4, 7], [2, 5, 9], [-2, 2, 5]], arp: [0, 1, 2, 1, 2, 1, 0, 1] },
   hangman: { bpm: 92, chords: [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, -1, 2]], arp: [0, 1, 2, 0, 1, 2, 1, 0] },
   minesweeper: { bpm: 118, chords: [[4, 7, 11], [0, 4, 7], [2, 6, 9], [-1, 3, 6]], arp: [0, 2, 1, 2, 0, 2, 1, 2] },
+  'five-guess': { bpm: 104, chords: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [2, 5, 9, 12]], arp: [0, 2, 1, 3, 0, 2, 3, 1] },
+  klondike: { bpm: 88, chords: [[-5, -1, 2, 5], [0, 4, 7], [-3, 0, 4], [2, 5, 9]], arp: [0, 1, 2, 1, 3, 1, 2, 1] },
+  sudoku: { bpm: 96, chords: [[-3, 0, 4, 7], [-8, -5, -1, 2], [-5, -1, 2], [0, 4, 7, 11]], arp: [0, 2, 1, 2, 3, 2, 1, 2] },
   'iron-bastion': { bpm: 140, chords: [[-3, 0, 4], [-5, -1, 2], [-7, -3, 0], [-8, -4, -1]], arp: [0, 0, 2, 1, 0, 0, 2, 1] },
 };
 

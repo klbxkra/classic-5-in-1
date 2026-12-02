@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#070b16">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Stats &amp; Achievements — Classic 5-in-1</title>
+  <title>Stats &amp; Achievements — Classic Arcade</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='22' fill='%23f1f5f9'%3E5in1%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='26' fill='%23f1f5f9'%3ECA%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./shared/theme.css">
   <style>
     body {
@@ -95,7 +95,7 @@
 
     .st-daily-row {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.5rem;
     }
 
@@ -359,6 +359,9 @@
       { id: 'hangman', icon: '✏️', accent: '#34d399' },
       { id: 'minesweeper', icon: '💣', accent: '#60a5fa' },
       { id: 'iron-bastion', icon: '🛡️', accent: '#14b8a6' },
+      { id: 'five-guess', icon: '🟦', accent: '#a78bfa' },
+      { id: 'klondike', icon: '🃏', accent: '#4ade80' },
+      { id: 'sudoku', icon: '🔢', accent: '#f472b6' },
     ];
 
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -381,6 +384,19 @@
       }
       if (id === 'hangman') {
         return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Best streak', num(s.bestStreak)], ['Best score', num(s.highScore)], ['Flawless', num(s.extra.flawlessWins)]];
+      }
+      if (id === 'five-guess') {
+        const d = Array.isArray(s.extra.dist) ? s.extra.dist : [];
+        const tries = d.reduce((sum, n, i) => sum + (Number(n) || 0) * (i + 1), 0);
+        const avg = s.gamesWon > 0 ? (tries / s.gamesWon).toFixed(1) : '—';
+        return [...base, ['Solved', num(s.gamesWon)], ['Win rate', rate], ['Best streak', num(s.bestStreak)], ['Average guesses', avg], ['Guesses 1–6', [0, 1, 2, 3, 4, 5].map((i) => num(d[i])).join(' · ')], ['Hard mode wins', num(s.extra.hardWins)]];
+      }
+      if (id === 'klondike') {
+        return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Fastest win', fmtTime(s.bestTime)], ['Best score', num(s.highScore)], ['Fewest moves', s.extra.fewestMoves == null ? '—' : num(s.extra.fewestMoves)], ['Draw 3 wins', num(s.extra.draw3Wins)]];
+      }
+      if (id === 'sudoku') {
+        const t = s.extra.bestTimes || {};
+        return [...base, ['Solved', num(s.gamesWon)], ['Easy', fmtTime(t.easy)], ['Medium', fmtTime(t.medium)], ['Hard', fmtTime(t.hard)], ['Expert', fmtTime(t.expert)], ['Clean solves', num(s.extra.cleanWins)]];
       }
       if (id === 'minesweeper') {
         const t = s.extra.bestTimes || {};
@@ -436,7 +452,7 @@
           <small>${label}${entry && entry.streak ? ` · 🔥${entry.streak}` : ''}</small>
         </a>`;
       }).join('');
-      document.getElementById('daily-title').textContent = `Today's dailies (#${today.number}) · ${today.done}/5 done`;
+      document.getElementById('daily-title').textContent = `Today's dailies (#${today.number}) · ${today.done}/${today.games.length} done`;
 
       document.getElementById('t-played').textContent = num(played);
       document.getElementById('t-won').textContent = num(won);

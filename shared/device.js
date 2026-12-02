@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Device & Layout Auto-Detection
+ * CLASSIC ARCADE — Device & Layout Auto-Detection
  *
  * Tags <html> with what kind of device and screen the page is running on so the
  * CSS can pick the best layout, and keeps CSS variables in sync with the space

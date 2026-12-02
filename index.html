@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#070b16">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Classic 5-in-1">
-  <meta name="description" content="CLASSIC 5-IN-1 — Retro Arcade Compilation featuring Word Twister, Penguin Plunge, Hangman, Minesweeper, and Iron Bastion.">
-  <title>CLASSIC 5-IN-1 — Retro Arcade Compilation</title>
+  <meta name="apple-mobile-web-app-title" content="Classic Arcade">
+  <meta name="description" content="Classic Arcade: eight retro-style word, puzzle, card and arcade games that work offline, including Word Twister, Penguin Plunge, Hangman, Minesweeper, Iron Bastion, Five Guess, Klondike and Sudoku.">
+  <title>Classic Arcade — Retro Game Collection</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='22' fill='%23f1f5f9'%3E5in1%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='26' fill='%23f1f5f9'%3ECA%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./shared/theme.css">
   <style>
     /* ======================================================================
-       PS1 / Retro Arcade 5-in-1 Launcher Styles
+       Classic Arcade Launcher Styles
        ====================================================================== */
     body {
       background:
@@ -424,8 +424,14 @@
 
     .daily-chips {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(8, minmax(0, 1fr));
       gap: 0.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .daily-chips {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
     }
 
     .daily-chip {
@@ -465,9 +471,12 @@
       background: color-mix(in srgb, var(--chip-accent) 14%, rgba(7, 11, 22, 0.7));
     }
 
-    @media (max-width: 560px) {
+    @media (max-width: 380px) {
       .daily-chips {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.35rem;
+      }
+      .daily-chip {
+        font-size: 0.7rem;
       }
     }
 
@@ -586,7 +595,7 @@
     <div class="brand-lockup">
       <div class="disc-emblem" aria-hidden="true"></div>
       <div class="brand-text">
-        <h1 class="brand-title">CLASSIC 5-IN-1</h1>
+        <h1 class="brand-title">CLASSIC ARCADE</h1>
         <span class="brand-sub">DISC 01 • RETRO ARCADE COLLECTION</span>
       </div>
     </div>
@@ -604,7 +613,7 @@
     <section class="hero-strip" aria-label="Compilation Overview">
       <div class="hero-copy">
         <h2>Select a Cartridge</h2>
-        <p>Five retro-style arcade &amp; word games built for instant offline play on mobile and desktop.</p>
+        <p>Eight retro-style word, puzzle, card &amp; arcade games built for instant offline play on mobile and desktop.</p>
       </div>
       <div class="hero-meta">
         <span class="meta-pill">PLAYED <strong id="total-played">0</strong></span>
@@ -950,6 +959,178 @@
           </div>
         </div>
       </a>
+
+      <!-- 06: Five Guess -->
+      <a class="cartridge-card" data-game-id="five-guess" data-key="6" href="./games/five-guess/index.html" style="--card-accent: #a78bfa;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five Guess cover art">
+            <defs>
+              <linearGradient id="fg-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1e1446"/>
+                <stop offset="100%" stop-color="#0b1530"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="180" fill="url(#fg-bg)"/>
+            <circle cx="280" cy="24" r="60" fill="#a78bfa" opacity="0.12"/>
+            <g font-family="Trebuchet MS, system-ui, sans-serif" font-weight="900" font-size="20" text-anchor="middle">
+              <g transform="translate(82 18)">
+                <rect x="0" width="28" height="28" rx="5" fill="#273246"/><text x="14" y="21" fill="#94a3b8">S</text>
+                <rect x="32" width="28" height="28" rx="5" fill="#ea7a1a"/><text x="46" y="21" fill="#fff">T</text>
+                <rect x="64" width="28" height="28" rx="5" fill="#273246"/><text x="78" y="21" fill="#94a3b8">O</text>
+                <rect x="96" width="28" height="28" rx="5" fill="#2f6fe4"/><text x="110" y="21" fill="#fff">R</text>
+                <rect x="128" width="28" height="28" rx="5" fill="#273246"/><text x="142" y="21" fill="#94a3b8">M</text>
+              </g>
+              <g transform="translate(82 52)">
+                <rect x="0" width="28" height="28" rx="5" fill="#ea7a1a"/><text x="14" y="21" fill="#fff">T</text>
+                <rect x="32" width="28" height="28" rx="5" fill="#273246"/><text x="46" y="21" fill="#94a3b8">H</text>
+                <rect x="64" width="28" height="28" rx="5" fill="#273246"/><text x="78" y="21" fill="#94a3b8">I</text>
+                <rect x="96" width="28" height="28" rx="5" fill="#2f6fe4"/><text x="110" y="21" fill="#fff">R</text>
+                <rect x="128" width="28" height="28" rx="5" fill="#273246"/><text x="142" y="21" fill="#94a3b8">D</text>
+              </g>
+              <g transform="translate(82 86)">
+                <rect x="0" width="28" height="28" rx="5" fill="#2f6fe4" stroke="#93c5fd" stroke-width="2"/><text x="14" y="21" fill="#fff">A</text>
+                <rect x="32" width="28" height="28" rx="5" fill="#2f6fe4" stroke="#93c5fd" stroke-width="2"/><text x="46" y="21" fill="#fff">P</text>
+                <rect x="64" width="28" height="28" rx="5" fill="#2f6fe4" stroke="#93c5fd" stroke-width="2"/><text x="78" y="21" fill="#fff">A</text>
+                <rect x="96" width="28" height="28" rx="5" fill="#2f6fe4" stroke="#93c5fd" stroke-width="2"/><text x="110" y="21" fill="#fff">R</text>
+                <rect x="128" width="28" height="28" rx="5" fill="#2f6fe4" stroke="#93c5fd" stroke-width="2"/><text x="142" y="21" fill="#fff">T</text>
+              </g>
+            </g>
+            <g fill="none" stroke="#a78bfa" stroke-opacity="0.35" stroke-width="1.5">
+              <rect x="82" y="120" width="28" height="28" rx="5"/><rect x="114" y="120" width="28" height="28" rx="5"/><rect x="146" y="120" width="28" height="28" rx="5"/><rect x="178" y="120" width="28" height="28" rx="5"/><rect x="210" y="120" width="28" height="28" rx="5"/>
+            </g>
+          </svg>
+          <span class="cartridge-num">06</span>
+          <span class="cartridge-genre">WORD</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Five Guess</h3>
+            <p class="cartridge-tagline">Find the hidden 5-letter word in six tries, with clues after every guess and a hard mode.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="five-guess"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 07: Klondike -->
+      <a class="cartridge-card" data-game-id="klondike" data-key="7" href="./games/klondike/index.html" style="--card-accent: #4ade80;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Klondike Solitaire cover art">
+            <defs>
+              <radialGradient id="kl-bg" cx="50%" cy="35%" r="75%">
+                <stop offset="0%" stop-color="#166b4c"/>
+                <stop offset="100%" stop-color="#082419"/>
+              </radialGradient>
+              <pattern id="kl-back" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="8" fill="#1e3a8a"/>
+                <rect width="2" height="8" fill="#fde047" opacity="0.3"/>
+              </pattern>
+            </defs>
+            <rect width="320" height="180" fill="url(#kl-bg)"/>
+            <g fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5" stroke-dasharray="4 3">
+              <rect x="196" y="14" width="34" height="48" rx="4"/>
+              <rect x="236" y="14" width="34" height="48" rx="4"/>
+              <rect x="276" y="14" width="34" height="48" rx="4"/>
+            </g>
+            <g font-family="Trebuchet MS, system-ui, sans-serif" font-weight="900">
+              <rect x="156" y="14" width="34" height="48" rx="4" fill="#fdfdfb"/>
+              <text x="161" y="30" font-size="13" fill="#111827">A</text>
+              <text x="173" y="54" font-size="18" fill="#111827" text-anchor="middle">♠</text>
+              <rect x="14" y="14" width="34" height="48" rx="4" fill="url(#kl-back)" stroke="#f8fafc" stroke-width="2"/>
+              <rect x="56" y="14" width="34" height="48" rx="4" fill="#fdfdfb"/>
+              <text x="61" y="30" font-size="13" fill="#c8102e">7</text>
+              <text x="73" y="54" font-size="18" fill="#c8102e" text-anchor="middle">♥</text>
+              <g transform="translate(70 68)">
+                <rect width="44" height="62" rx="5" fill="url(#kl-back)" stroke="#f8fafc" stroke-width="2"/>
+                <rect y="12" width="44" height="62" rx="5" fill="#fdfdfb" stroke="#0f172a" stroke-opacity="0.2"/>
+                <text x="5" y="26" font-size="12" fill="#c8102e">K♥</text>
+                <rect y="28" width="44" height="62" rx="5" fill="#fdfdfb" stroke="#0f172a" stroke-opacity="0.2"/>
+                <text x="5" y="42" font-size="12" fill="#111827">Q♣</text>
+                <rect y="44" width="44" height="62" rx="5" fill="#fdfdfb" stroke="#0f172a" stroke-opacity="0.2"/>
+                <text x="5" y="58" font-size="12" fill="#c8102e">J♦</text>
+                <text x="22" y="92" font-size="24" fill="#c8102e" text-anchor="middle">♦</text>
+              </g>
+              <g transform="translate(184 84) rotate(12)">
+                <rect width="44" height="62" rx="5" fill="#fdfdfb" stroke="#0f172a" stroke-opacity="0.2"/>
+                <text x="5" y="16" font-size="12" fill="#111827">10♠</text>
+                <text x="22" y="46" font-size="24" fill="#111827" text-anchor="middle">♠</text>
+              </g>
+              <path d="M124 122 Q 150 96 178 100" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 4" opacity="0.8"/>
+            </g>
+          </svg>
+          <span class="cartridge-num">07</span>
+          <span class="cartridge-genre">CARDS</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Klondike</h3>
+            <p class="cartridge-tagline">The classic patience game: Draw 1 or Draw 3, tap or drag, undo, hints and winnable deals.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="klondike"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 08: Sudoku Daily -->
+      <a class="cartridge-card" data-game-id="sudoku" data-key="8" href="./games/sudoku/index.html" style="--card-accent: #f472b6;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sudoku Daily cover art">
+            <defs>
+              <linearGradient id="sd-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#3b0f2c"/>
+                <stop offset="100%" stop-color="#0c1630"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="180" fill="url(#sd-bg)"/>
+            <g transform="translate(82 12) rotate(-4 78 78)">
+              <rect width="156" height="156" rx="8" fill="#eef2f7"/>
+              <rect x="52" y="52" width="52" height="52" fill="#fbcfe8"/>
+              <rect x="69.3" y="69.3" width="17.4" height="17.4" fill="#f9a8d4"/>
+              <g stroke="#94a3b8" stroke-width="1">
+                <path d="M17.3 0V156M34.7 0V156M69.3 0V156M86.7 0V156M121.3 0V156M138.7 0V156"/>
+                <path d="M0 17.3H156M0 34.7H156M0 69.3H156M0 86.7H156M0 121.3H156M0 138.7H156"/>
+              </g>
+              <g stroke="#1e293b" stroke-width="2.5">
+                <path d="M52 0V156M104 0V156M0 52H156M0 104H156"/>
+              </g>
+              <rect width="156" height="156" rx="8" fill="none" stroke="#1e293b" stroke-width="4"/>
+              <g font-family="Trebuchet MS, system-ui, sans-serif" font-weight="900" font-size="13" text-anchor="middle" fill="#0f172a">
+                <text x="8.7" y="13">5</text><text x="43.3" y="13">3</text><text x="95.3" y="13">7</text>
+                <text x="26" y="30.3">6</text><text x="78" y="30.3">1</text><text x="130" y="30.3">9</text>
+                <text x="60.7" y="47.7">9</text><text x="112.7" y="47.7">8</text><text x="147.3" y="47.7">6</text>
+                <text x="8.7" y="65">8</text><text x="95.3" y="65">6</text>
+                <text x="26" y="82.3">4</text><text x="130" y="82.3">3</text>
+                <text x="60.7" y="99.7">7</text><text x="147.3" y="99.7">1</text>
+                <text x="43.3" y="117">6</text><text x="112.7" y="117">2</text>
+                <text x="8.7" y="134.3">2</text><text x="78" y="134.3">4</text><text x="147.3" y="134.3">5</text>
+                <text x="26" y="151.7">8</text><text x="95.3" y="151.7">3</text><text x="130" y="151.7">1</text>
+              </g>
+              <text x="78" y="82.3" font-family="Trebuchet MS, system-ui, sans-serif" font-weight="900" font-size="13" text-anchor="middle" fill="#1d4ed8">5</text>
+            </g>
+            <g transform="translate(262 104) rotate(35)">
+              <rect width="10" height="52" rx="2" fill="#f472b6"/>
+              <polygon points="0,52 10,52 5,64" fill="#fde68a"/>
+              <polygon points="3.5,59 6.5,59 5,64" fill="#0f172a"/>
+            </g>
+          </svg>
+          <span class="cartridge-num">08</span>
+          <span class="cartridge-genre">LOGIC</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Sudoku Daily</h3>
+            <p class="cartridge-tagline">Fresh 9×9 puzzles from Easy to Expert, each with exactly one answer, plus notes, hints and undo.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="sudoku"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
     </section>
 
     <section class="data-card" aria-labelledby="data-title">
@@ -964,8 +1145,8 @@
     </section>
 
     <footer class="launcher-footer">
-      <span>CLASSIC 5-IN-1 • OPEN SOURCE (MIT) • ZERO-DEPENDENCY LOCAL SAVE</span>
-      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>5</kbd></span>
+      <span>CLASSIC ARCADE • OPEN SOURCE (MIT) • ZERO-DEPENDENCY LOCAL SAVE</span>
+      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>8</kbd></span>
     </footer>
   </main>
 
@@ -983,7 +1164,7 @@
 
     initDeviceProfile();
 
-    const GAME_IDS = ['word-twister', 'penguin-plunge', 'hangman', 'minesweeper', 'iron-bastion'];
+    const GAME_IDS = ['word-twister', 'penguin-plunge', 'hangman', 'minesweeper', 'iron-bastion', 'five-guess', 'klondike', 'sudoku'];
 
     // Apply saved preferences on boot
     const initialSettings = storage.applySettings();
@@ -1007,13 +1188,16 @@
       hangman: { name: 'Hangman', icon: '✏️', accent: '#34d399' },
       minesweeper: { name: 'Minesweeper', icon: '💣', accent: '#60a5fa' },
       'iron-bastion': { name: 'Iron Bastion', icon: '🛡️', accent: '#14b8a6' },
+      'five-guess': { name: 'Five Guess', icon: '🟦', accent: '#a78bfa' },
+      klondike: { name: 'Klondike', icon: '🃏', accent: '#4ade80' },
+      sudoku: { name: 'Sudoku', icon: '🔢', accent: '#f472b6' },
     };
 
     function renderDaily() {
       const today = dailySummary();
       const streak = today.any.streak ? ` · 🔥 ${today.any.streak}-day streak` : '';
       document.getElementById('daily-strip-title').textContent = `📅 Daily Challenge #${today.number}`;
-      document.getElementById('daily-strip-meta').textContent = `${today.done}/5 done today${streak}`;
+      document.getElementById('daily-strip-meta').textContent = `${today.done}/${today.games.length} done today${streak}`;
       document.getElementById('daily-chips').innerHTML = today.games.map((g) => {
         const m = GAME_META[g.id];
         const res = g.result;
@@ -1038,6 +1222,15 @@
         }
         if (stats.gamesWon > 0) {
           return { text: `Wins: ${stats.gamesWon}`, hasRecord: true };
+        }
+      } else if (id === 'klondike') {
+        if (stats.gamesWon > 0 && stats.bestTime !== null && stats.bestTime !== undefined) {
+          return { text: `Wins: ${stats.gamesWon} • Best ${formatTime(stats.bestTime)}`, hasRecord: true };
+        }
+      } else if (id === 'five-guess' || id === 'sudoku') {
+        if (stats.gamesWon > 0) {
+          const streakPart = stats.bestStreak > 1 ? ` • ${stats.bestStreak}🔥` : '';
+          return { text: `Solved: ${stats.gamesWon}${streakPart}`, hasRecord: true };
         }
       } else if (id === 'hangman') {
         if (stats.bestStreak > 0) {
@@ -1106,7 +1299,7 @@
       });
     });
 
-    // Keyboard quick-launch (1-5)
+    // Keyboard quick-launch (1-8)
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;

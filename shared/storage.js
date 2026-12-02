@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Persistent LocalStorage Wrapper
+ * CLASSIC ARCADE — Persistent LocalStorage Wrapper
  * Namespaces all keys under `classic5in1:` and degrades gracefully if storage is unavailable.
  */
 

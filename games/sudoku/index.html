@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Sudoku Daily — Classic Arcade</title>
+  <link rel="apple-touch-icon" href="../../icons/apple-touch-icon-180.png">
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="sd-body">
+  <main class="sd-app" id="sd-app">
+    <section class="sd-toolbar" aria-label="Difficulty">
+      <div class="sd-levels" role="group" aria-label="Difficulty">
+        <button type="button" class="sd-level" data-diff="easy">Easy</button>
+        <button type="button" class="sd-level is-active" data-diff="medium">Medium</button>
+        <button type="button" class="sd-level" data-diff="hard">Hard</button>
+        <button type="button" class="sd-level" data-diff="expert">Expert</button>
+      </div>
+      <button type="button" class="sd-new" id="sd-new">New</button>
+    </section>
+
+    <div class="sd-play">
+      <section class="sd-board-wrap" id="sd-board-wrap">
+        <div class="sd-info">
+          <span class="sd-info-item" id="sd-diff-label">Medium</span>
+          <span class="sd-info-item">Mistakes <strong id="sd-mistakes">0</strong></span>
+          <span class="sd-info-item">Hints <strong id="sd-hints">0</strong></span>
+          <span class="sd-info-item sd-timer" aria-label="Time"><strong id="sd-time">0:00</strong></span>
+        </div>
+        <div class="sd-board" id="sd-board" role="grid" aria-label="Sudoku board"></div>
+      </section>
+
+      <section class="sd-side" aria-label="Controls">
+        <div class="sd-result" id="sd-result" hidden role="status" aria-live="polite">
+          <div class="sd-result-copy">
+            <strong id="sd-result-title">Solved!</strong>
+            <span id="sd-result-sub"></span>
+          </div>
+          <button type="button" class="btn btn-primary" id="sd-again">New puzzle</button>
+        </div>
+        <div class="sd-tools">
+          <button type="button" class="sd-tool" id="sd-undo" aria-label="Undo"><span aria-hidden="true">↶</span><small>Undo</small></button>
+          <button type="button" class="sd-tool" id="sd-erase" aria-label="Erase"><span aria-hidden="true">⌫</span><small>Erase</small></button>
+          <button type="button" class="sd-tool" id="sd-notes" aria-pressed="false" aria-label="Notes mode"><span aria-hidden="true">✎</span><small>Notes <b id="sd-notes-state">OFF</b></small></button>
+          <button type="button" class="sd-tool" id="sd-auto" aria-label="Fill in all notes"><span aria-hidden="true">⋯</span><small>Auto notes</small></button>
+          <button type="button" class="sd-tool" id="sd-hint" aria-label="Hint"><span aria-hidden="true">💡</span><small>Hint</small></button>
+        </div>
+        <div class="sd-pad" id="sd-pad" aria-label="Numbers"></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

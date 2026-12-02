@@ -1,0 +1,529 @@
+import { audio } from '../../shared/audio.js';
+import { storage } from '../../shared/storage.js';
+import { initGameShell, isHelpOpen } from '../../shared/shell.js';
+import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
+import { SudokuGame, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
+
+const GAME_ID = 'sudoku';
+
+const HELP_HTML = `
+  <h3>How to Play</h3>
+  <p>Fill the grid so every <strong>row</strong>, every <strong>column</strong> and every <strong>3×3 box</strong> holds the numbers 1 to 9 once each. Every puzzle has exactly one answer.</p>
+  <ul>
+    <li><strong>Place a number:</strong> tap a square, then a number. Wrong numbers turn red and count as a mistake.</li>
+    <li><strong>Notes:</strong> turn on <em>Notes</em> to pencil in small candidates instead. <em>Auto notes</em> fills in every candidate for you.</li>
+    <li><strong>Hint:</strong> fills in the selected square, or the easiest open square if none is selected.</li>
+    <li><strong>Difficulty:</strong> Easy and Medium need only simple steps; Hard needs pairs and box-line tricks; Expert needs longer chains.</li>
+    <li><strong>Daily:</strong> one shared puzzle a day: Easy on Monday and Tuesday, Medium on Wednesday and Thursday, Hard on Friday and Saturday, Expert on Sunday. Your progress and time are saved.</li>
+  </ul>
+  <h3>Keyboard</h3>
+  <ul>
+    <li><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> move, <kbd>1</kbd>–<kbd>9</kbd> place</li>
+    <li><kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd> or <kbd>N</kbd> for notes</li>
+    <li><kbd>Backspace</kbd>/<kbd>0</kbd> erase, <kbd>U</kbd> undo, <kbd>H</kbd> hint</li>
+  </ul>
+`;
+
+const shell = initGameShell({
+  id: GAME_ID,
+  title: 'Sudoku Daily',
+  subtitle: 'Number Logic',
+  accent: '#f472b6',
+  helpHtml: HELP_HTML,
+});
+
+let daily = createDailySession(GAME_ID, 'Sudoku');
+
+const els = {
+  app: document.getElementById('sd-app'),
+  levels: [...document.querySelectorAll('.sd-level')],
+  newBtn: document.getElementById('sd-new'),
+  wrap: document.getElementById('sd-board-wrap'),
+  board: document.getElementById('sd-board'),
+  diffLabel: document.getElementById('sd-diff-label'),
+  mistakes: document.getElementById('sd-mistakes'),
+  hints: document.getElementById('sd-hints'),
+  time: document.getElementById('sd-time'),
+  side: document.querySelector('.sd-side'),
+  result: document.getElementById('sd-result'),
+  resultTitle: document.getElementById('sd-result-title'),
+  resultSub: document.getElementById('sd-result-sub'),
+  again: document.getElementById('sd-again'),
+  undo: document.getElementById('sd-undo'),
+  erase: document.getElementById('sd-erase'),
+  notes: document.getElementById('sd-notes'),
+  notesState: document.getElementById('sd-notes-state'),
+  auto: document.getElementById('sd-auto'),
+  hint: document.getElementById('sd-hint'),
+  pad: document.getElementById('sd-pad'),
+};
+
+let game = null;
+let selected = -1;
+let highlightDigit = 0;
+let notesMode = false;
+let hinted = new Set();
+let cellEls = [];
+let padEls = [];
+let timer = 0;
+let lastSave = 0;
+
+const fmtTime = (s) => {
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  return h > 0 ? `${h}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`;
+};
+
+// ---------- Saving ----------
+function saveProgress(force = false) {
+  if (!game) return;
+  const now = Date.now();
+  if (!force && now - lastSave < 4000) return;
+  lastSave = now;
+  const data = { ...game.toJSON(), hinted: [...hinted] };
+  if (daily) storage.set('sudoku:daily', { key: daily.key, game: data });
+  else storage.set('sudoku:current', data);
+}
+
+function restore(data) {
+  const g = SudokuGame.fromJSON(data);
+  hinted = new Set(Array.isArray(data.hinted) ? data.hinted : []);
+  return g;
+}
+
+function hasProgress() {
+  return game && game.status === 'playing' && game.values.some((v, i) => v !== game.puzzle[i]);
+}
+
+function recordWin() {
+  const prev = storage.getGameStats(GAME_ID);
+  const x = prev.extra || {};
+  const bestTimes = { ...(x.bestTimes || {}) };
+  const t = game.elapsed;
+  if (bestTimes[game.difficulty] == null || t < bestTimes[game.difficulty]) bestTimes[game.difficulty] = t;
+  const wins = { ...(x.wins || {}) };
+  wins[game.difficulty] = (Number(wins[game.difficulty]) || 0) + 1;
+  const streak = (Number(x.streak) || 0) + 1;
+  storage.updateGameStats(GAME_ID, {
+    gamesPlayed: (prev.gamesPlayed || 0) + 1,
+    gamesWon: (prev.gamesWon || 0) + 1,
+    bestStreak: streak,
+    extra: {
+      bestTimes,
+      wins,
+      streak,
+      cleanWins: (Number(x.cleanWins) || 0) + (game.mistakes === 0 && game.hintsUsed === 0 ? 1 : 0),
+    },
+  });
+}
+
+function recordAbandon() {
+  const prev = storage.getGameStats(GAME_ID);
+  storage.updateGameStats(GAME_ID, { gamesPlayed: (prev.gamesPlayed || 0) + 1, extra: { streak: 0 } });
+}
+
+// ---------- Build ----------
+function buildBoard() {
+  els.board.innerHTML = '';
+  cellEls = [];
+  for (let i = 0; i < 81; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `sd-cell r-${rowOf(i)} c-${colOf(i)}`;
+    btn.setAttribute('role', 'gridcell');
+    btn.tabIndex = i === 0 ? 0 : -1;
+    btn.addEventListener('click', () => select(i));
+    els.board.appendChild(btn);
+    cellEls.push(btn);
+  }
+}
+
+function buildPad() {
+  els.pad.innerHTML = '';
+  padEls = [];
+  for (let d = 1; d <= 9; d++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sd-num';
+    btn.innerHTML = `${d}<small></small>`;
+    btn.addEventListener('click', () => pressDigit(d));
+    els.pad.appendChild(btn);
+    padEls.push(btn);
+  }
+}
+
+// ---------- Sizing ----------
+function fit() {
+  const layout = document.documentElement.dataset.layout;
+  const info = els.wrap.querySelector('.sd-info');
+  const appStyle = getComputedStyle(els.app);
+  const padY = parseFloat(appStyle.paddingTop) + parseFloat(appStyle.paddingBottom);
+  let availH;
+  let availW;
+  if (layout === 'short-landscape') {
+    // Board column uses the full height; the controls column needs at least 250px
+    availH = els.app.clientHeight - padY - info.offsetHeight - 8;
+    availW = els.app.clientWidth - 250 - 32;
+  } else if (layout === 'wide') {
+    availH = els.wrap.clientHeight - info.offsetHeight - 10;
+    availW = els.app.clientWidth - Math.min(400, Math.max(260, els.side.offsetWidth)) - 24;
+  } else {
+    availH = els.wrap.clientHeight - info.offsetHeight - 10;
+    availW = els.app.clientWidth - 8;
+  }
+  const cell = Math.floor(Math.max(20, Math.min(64, (availH - 8) / 9, (availW - 8) / 9)));
+  els.app.style.setProperty('--sd-cell', `${cell}px`);
+}
+
+// ---------- Render ----------
+function render() {
+  const sel = selected;
+  const selVal = sel >= 0 ? game.values[sel] : 0;
+  const focusDigit = selVal || highlightDigit;
+  for (let i = 0; i < 81; i++) {
+    const el = cellEls[i];
+    const v = game.values[i];
+    const given = game.isGiven(i);
+    const wrong = game.isWrong(i);
+    el.classList.toggle('is-given', given);
+    el.classList.toggle('is-wrong', wrong);
+    el.classList.toggle('is-hinted', !given && hinted.has(i) && !wrong);
+    el.classList.toggle('is-selected', i === sel);
+    el.classList.toggle('is-peer', sel >= 0 && i !== sel && (rowOf(i) === rowOf(sel) || colOf(i) === colOf(sel) || boxOf(i) === boxOf(sel)));
+    el.classList.toggle('is-same', Boolean(focusDigit) && v === focusDigit && i !== sel);
+    if (v) {
+      el.textContent = String(v);
+    } else if (game.notes[i]) {
+      const digits = game.noteDigits(i);
+      el.innerHTML = `<span class="sd-notes" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+        .map((d) => `<span class="${d === focusDigit ? 'is-match' : ''}">${digits.includes(d) ? d : ''}</span>`)
+        .join('')}</span>`;
+    } else {
+      el.textContent = '';
+    }
+    const where = `Row ${rowOf(i) + 1}, column ${colOf(i) + 1}`;
+    const what = v
+      ? `${v}${given ? ', given' : wrong ? ', wrong' : ''}`
+      : game.notes[i]
+        ? `notes ${game.noteDigits(i).join(' ')}`
+        : 'empty';
+    el.setAttribute('aria-label', `${where}: ${what}`);
+  }
+  const counts = game.digitCounts();
+  padEls.forEach((btn, k) => {
+    const d = k + 1;
+    const left = 9 - counts[d];
+    btn.querySelector('small').textContent = left > 0 ? String(left) : '';
+    btn.classList.toggle('is-done', left <= 0);
+    btn.classList.toggle('is-notes', notesMode);
+    btn.setAttribute('aria-label', `${notesMode ? 'Note' : 'Place'} ${d}${left > 0 ? `, ${left} left` : ', all placed'}`);
+  });
+  els.mistakes.textContent = String(game.mistakes);
+  els.hints.textContent = String(game.hintsUsed);
+  els.time.textContent = fmtTime(game.elapsed);
+  els.diffLabel.textContent = DIFFICULTIES[game.difficulty]?.label || game.difficulty;
+  els.levels.forEach((b) => b.classList.toggle('is-active', !daily && b.dataset.diff === game.difficulty));
+  els.notes.setAttribute('aria-pressed', String(notesMode));
+  els.notesState.textContent = notesMode ? 'ON' : 'OFF';
+  const over = game.status !== 'playing';
+  for (const b of [els.undo, els.erase, els.notes, els.auto, els.hint]) b.disabled = over;
+  els.result.hidden = !over;
+  if (over) {
+    els.resultTitle.textContent = 'Solved!';
+    els.resultSub.textContent = `${DIFFICULTIES[game.difficulty].label} in ${fmtTime(game.elapsed)} · ${game.mistakes} mistake${game.mistakes === 1 ? '' : 's'} · ${game.hintsUsed} hint${game.hintsUsed === 1 ? '' : 's'}`;
+    els.again.textContent = daily ? 'Free play' : 'New puzzle';
+  }
+  shell.setStatusText(daily ? dailyLabel(daily) : '');
+}
+
+function flash(units) {
+  if (!units || !units.length) return;
+  const cells = new Set();
+  for (const u of units) {
+    const type = Math.floor(u / 9);
+    const n = u % 9;
+    for (let i = 0; i < 81; i++) {
+      if ((type === 0 && rowOf(i) === n) || (type === 1 && colOf(i) === n) || (type === 2 && boxOf(i) === n)) cells.add(i);
+    }
+  }
+  for (const i of cells) {
+    const el = cellEls[i];
+    el.classList.remove('is-flash');
+    void el.offsetWidth;
+    el.classList.add('is-flash');
+  }
+  audio.play('correct');
+}
+
+// ---------- Actions ----------
+function select(i) {
+  if (i < 0 || i > 80) return;
+  selected = i;
+  highlightDigit = 0;
+  cellEls.forEach((el, j) => { el.tabIndex = j === i ? 0 : -1; });
+  cellEls[i].focus({ preventScroll: true });
+  audio.play('mineReveal');
+  render();
+}
+
+function moveSelection(dr, dc) {
+  const from = selected < 0 ? 40 : selected;
+  const r = (rowOf(from) + dr + 9) % 9;
+  const c = (colOf(from) + dc + 9) % 9;
+  select(r * 9 + c);
+}
+
+function afterMove(res) {
+  if (!res || !res.ok) return;
+  saveProgress(true);
+  if (res.status === 'won') {
+    win();
+    return;
+  }
+  if (res.completedUnits && res.completedUnits.length) flash(res.completedUnits);
+}
+
+function pressDigit(d, asNote = notesMode) {
+  if (game.status !== 'playing') return;
+  if (selected < 0 || game.isGiven(selected) || (game.values[selected] && game.values[selected] === game.solution[selected])) {
+    // No open square selected: highlight that number across the board instead
+    highlightDigit = highlightDigit === d ? 0 : d;
+    if (selected >= 0 && (game.isGiven(selected) || game.values[selected])) selected = -1;
+    audio.play('uiClick');
+    render();
+    return;
+  }
+  if (asNote) {
+    const res = game.toggleNote(selected, d);
+    if (res.ok) audio.play('tileTap');
+    afterMove(res);
+  } else {
+    const res = game.setValue(selected, d);
+    if (res.ok) audio.play(res.correct ? 'chalkWrite' : 'wrong');
+    afterMove(res);
+  }
+  render();
+}
+
+function erase() {
+  if (selected < 0) return;
+  const res = game.erase(selected);
+  if (res.ok) {
+    hinted.delete(selected);
+    audio.play('uiClick');
+  }
+  afterMove(res);
+  render();
+}
+
+function undo() {
+  const res = game.undo();
+  if (res.ok) {
+    audio.play('toggle');
+    if (res.index >= 0) selected = res.index;
+  }
+  afterMove(res);
+  render();
+}
+
+function hint() {
+  const res = game.hint(selected);
+  if (!res.ok) return;
+  hinted.add(res.index);
+  selected = res.index;
+  audio.play('hint');
+  afterMove(res);
+  render();
+}
+
+function autoNotes() {
+  const res = game.autoNotes();
+  if (res.ok) audio.play('twist');
+  afterMove(res);
+  render();
+}
+
+function win() {
+  stopTimer();
+  audio.play('mineWin');
+  recordWin();
+  saveProgress(true);
+  if (daily && !daily.finished && !daily.existing) {
+    const t = fmtTime(game.elapsed);
+    const label = DIFFICULTIES[game.difficulty].label;
+    finishDaily(daily, {
+      won: true,
+      score: Math.max(100, 5000 - game.elapsed - game.mistakes * 60 - game.hintsUsed * 120),
+      headline: `Solved in ${t}`,
+      summary: `${label} · ${t} · ${game.mistakes} mistake${game.mistakes === 1 ? '' : 's'} · ${game.hintsUsed} hint${game.hintsUsed === 1 ? '' : 's'}`,
+      grid: `${'⭐'.repeat(['easy', 'medium', 'hard', 'expert'].indexOf(game.difficulty) + 1)} ${game.mistakes === 0 && game.hintsUsed === 0 ? '✨ clean solve' : ''}`.trim(),
+    }, { onFreePlay: () => newPuzzle(storage.get('sudoku:diff', 'medium')) });
+  }
+}
+
+// ---------- Timer ----------
+function tick() {
+  if (!game || game.status !== 'playing' || document.visibilityState === 'hidden') return;
+  if (document.querySelector('.shell-modal-backdrop.is-open')) return;
+  game.elapsed += 1;
+  els.time.textContent = fmtTime(game.elapsed);
+  saveProgress();
+}
+
+function startTimer() {
+  stopTimer();
+  timer = window.setInterval(tick, 1000);
+}
+
+function stopTimer() {
+  window.clearInterval(timer);
+  timer = 0;
+}
+
+// ---------- Puzzles ----------
+function newPuzzle(difficulty, { confirmFirst = false } = {}) {
+  if (confirmFirst && !daily && hasProgress()) {
+    if (!window.confirm('Start a new puzzle? Your current one will be lost.')) return;
+    recordAbandon();
+  }
+  if (daily) {
+    saveProgress(true);
+    daily = null;
+    leaveDailyUrl();
+  }
+  const diff = DIFFICULTIES[difficulty] ? difficulty : 'medium';
+  storage.set('sudoku:diff', diff);
+  const p = generatePuzzle(diff);
+  game = new SudokuGame(p);
+  hinted = new Set();
+  selected = -1;
+  highlightDigit = 0;
+  saveProgress(true);
+  startTimer();
+  render();
+}
+
+function startDaily() {
+  const saved = storage.get('sudoku:daily', null);
+  if (saved && saved.key === daily.key && saved.game) {
+    game = restore(saved.game);
+  } else {
+    const diff = dailyDifficulty(daily.key);
+    const p = generatePuzzle(diff, daily.rng);
+    game = new SudokuGame(p);
+    hinted = new Set();
+  }
+  selected = -1;
+  saveProgress(true);
+  if (game.status === 'playing') startTimer();
+  render();
+  if (game.status === 'won' && !daily.existing) win();
+}
+
+function resumeOrNew() {
+  const saved = storage.get('sudoku:current', null);
+  if (saved && saved.status === 'playing' && saved.puzzle) {
+    game = restore(saved);
+    selected = -1;
+    startTimer();
+    render();
+  } else {
+    newPuzzle(storage.get('sudoku:diff', 'medium'));
+  }
+}
+
+// ---------- Events ----------
+els.levels.forEach((btn) => btn.addEventListener('click', () => {
+  audio.play('uiClick');
+  newPuzzle(btn.dataset.diff, { confirmFirst: true });
+}));
+els.newBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  newPuzzle(daily ? storage.get('sudoku:diff', 'medium') : game.difficulty, { confirmFirst: true });
+});
+els.again.addEventListener('click', () => {
+  audio.play('uiClick');
+  newPuzzle(daily ? storage.get('sudoku:diff', 'medium') : game.difficulty);
+});
+els.undo.addEventListener('click', undo);
+els.erase.addEventListener('click', erase);
+els.hint.addEventListener('click', hint);
+els.auto.addEventListener('click', autoNotes);
+els.notes.addEventListener('click', () => {
+  notesMode = !notesMode;
+  audio.play('toggle');
+  render();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.altKey) return;
+  if (isHelpOpen() || document.querySelector('.shell-modal-backdrop.is-open')) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+  if (e.ctrlKey) {
+    if (e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undo();
+    }
+    return;
+  }
+  const digit = /^Digit([1-9])$/.exec(e.code);
+  if (digit || /^[1-9]$/.test(e.key)) {
+    e.preventDefault();
+    const d = digit ? Number(digit[1]) : Number(e.key);
+    pressDigit(d, notesMode !== e.shiftKey);
+    return;
+  }
+  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (moves[e.key]) {
+    e.preventDefault();
+    moveSelection(...moves[e.key]);
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+    e.preventDefault();
+    erase();
+  } else if (k === 'n') {
+    notesMode = !notesMode;
+    audio.play('toggle');
+    render();
+  } else if (k === 'u') {
+    undo();
+  } else if (k === 'h') {
+    hint();
+  } else if (e.key === 'Escape' && selected >= 0) {
+    selected = -1;
+    highlightDigit = 0;
+    render();
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveProgress(true);
+});
+window.addEventListener('pagehide', () => saveProgress(true));
+
+let fitTimer = 0;
+window.addEventListener('layoutchange', () => {
+  window.clearTimeout(fitTimer);
+  fitTimer = window.setTimeout(fit, 60);
+});
+window.addEventListener('classic5in1:settings', () => requestAnimationFrame(fit));
+
+// ---------- Boot ----------
+buildBoard();
+buildPad();
+if (daily && !daily.existing) {
+  startDaily();
+} else if (daily) {
+  const session = daily;
+  daily = null;
+  leaveDailyUrl();
+  resumeOrNew();
+  showDailyDialog(session, { onFreePlay: () => {} });
+} else {
+  resumeOrNew();
+}
+fit();
+requestAnimationFrame(fit);

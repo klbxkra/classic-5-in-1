@@ -8,7 +8,7 @@ It takes about 15 minutes per device.
 Live site: <https://klbxkra.github.io/classic-5-in-1/>
 
 ## Install and update
-- [ ] Add to Home Screen. The icon shows the "5in1 / CLASSIC" artwork (not a screenshot).
+- [ ] Add to Home Screen. The icon shows the "ARCADE / CLASSIC" artwork (not a screenshot) and the name reads "Classic Arcade".
 - [ ] Open it from the home screen: no browser bars; the top bar sits below the notch/camera.
 - [ ] Android: long-press the icon; the five game shortcuts appear.
 - [ ] Turn on airplane mode, close and reopen the app: the menu and every game still load.
@@ -25,6 +25,11 @@ Live site: <https://klbxkra.github.io/classic-5-in-1/>
 - [ ] **Minesweeper:** long-press flags a tile; a quick tap digs; Expert scrolls inside its frame.
 - [ ] **Iron Bastion:** the D-pad and FIRE respond instantly with two thumbs; AUTO-FIRE works; no page bounce while steering.
 - [ ] **Sector editor:** dragging paints tiles; "Copy link" opens the custom sector on another device.
+
+## The three newest games
+- [ ] **Five Guess:** the on-screen keyboard is easy to hit; a wrong word shakes the row; after a daily guess, closing and reopening the app keeps your guesses.
+- [ ] **Klondike:** tapping a card moves it; dragging a card or a run follows your finger and drops in place; tapping the deck draws; the cards are readable held upright and on its side.
+- [ ] **Sudoku:** tapping a square then a number places it; Notes puts small numbers in; the number pad and board both fit held upright and on its side.
 
 ## Daily, achievements and settings
 - [ ] Menu → Daily Challenge: each game opens today's puzzle; when it ends, the result dialog appears and **Share result** opens the share sheet (phone) or copies the text.

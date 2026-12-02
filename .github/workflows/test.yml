@@ -31,7 +31,7 @@ jobs:
           echo "Changed files:"; echo "$changed"
           if echo "$changed" | grep -qE '^(index\.html|manifest\.webmanifest|shared/|games/|icons/)'; then
             if ! git diff "$BASE" HEAD -- sw.js | grep -qE "^\+const CACHE_NAME"; then
-              echo "::error file=sw.js::Site files changed but CACHE_NAME in sw.js was not bumped. Installed copies won't be told about this update. Bump the version number (e.g. classic-5in1-v5 -> v6)."
+              echo "::error file=sw.js::Site files changed but CACHE_NAME in sw.js was not bumped. Installed copies won't be told about this update. Bump the version number (e.g. classic-arcade-v9 -> v10)."
               exit 1
             fi
           fi

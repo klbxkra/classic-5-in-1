@@ -1,0 +1,146 @@
+/**
+ * FIVE GUESS — pure game logic (no DOM).
+ *
+ * Find a hidden 5-letter word in 6 guesses. Each guess marks every letter:
+ *   'hit'  right letter, right spot
+ *   'near' the word has this letter, but in another spot
+ *   'miss' not in the word (or every copy of it is already accounted for)
+ */
+import { ANSWERS, GUESSES } from './words.js';
+
+export const WORD_LENGTH = 5;
+export const MAX_GUESSES = 6;
+
+const split = (rows) => rows.join(' ').split(/\s+/).filter(Boolean).map((w) => w.toUpperCase());
+
+export const ANSWER_LIST = split(ANSWERS);
+const VALID = new Set([...ANSWER_LIST, ...split(GUESSES)]);
+
+export function isValidWord(word) {
+  return VALID.has(String(word).toUpperCase());
+}
+
+/** Marks for one guess. Repeated letters only score as many times as the answer has them. */
+export function scoreGuess(guess, answer) {
+  const g = String(guess).toUpperCase();
+  const a = String(answer).toUpperCase();
+  const marks = new Array(g.length).fill('miss');
+  const left = new Map();
+  for (let i = 0; i < a.length; i++) {
+    if (g[i] === a[i]) marks[i] = 'hit';
+    else left.set(a[i], (left.get(a[i]) || 0) + 1);
+  }
+  for (let i = 0; i < g.length; i++) {
+    if (marks[i] === 'hit') continue;
+    const n = left.get(g[i]) || 0;
+    if (n > 0) {
+      marks[i] = 'near';
+      left.set(g[i], n - 1);
+    }
+  }
+  return marks;
+}
+
+const RANK = { miss: 1, near: 2, hit: 3 };
+
+/** Today's answer: one word per daily number, in the fixed list order. */
+export function dailyAnswer(dailyNumber) {
+  const n = Math.max(1, Math.floor(dailyNumber));
+  return ANSWER_LIST[(n - 1) % ANSWER_LIST.length];
+}
+
+export function randomAnswer(rng = Math.random, avoid = []) {
+  const skip = new Set(avoid.map((w) => String(w).toUpperCase()));
+  for (let i = 0; i < 20; i++) {
+    const w = ANSWER_LIST[Math.floor(rng() * ANSWER_LIST.length)];
+    if (!skip.has(w)) return w;
+  }
+  return ANSWER_LIST[Math.floor(rng() * ANSWER_LIST.length)];
+}
+
+export class FiveGuessGame {
+  constructor({ answer, hardMode = false } = {}) {
+    this.answer = String(answer || randomAnswer()).toUpperCase();
+    this.hardMode = Boolean(hardMode);
+    this.guesses = []; // [{ word, marks }]
+    this.status = 'playing'; // playing | won | lost
+  }
+
+  get current() {
+    return this.guesses.length;
+  }
+
+  /** Best mark seen so far for each letter (for the keyboard). */
+  letterStates() {
+    const states = {};
+    for (const { word, marks } of this.guesses) {
+      for (let i = 0; i < word.length; i++) {
+        const prev = states[word[i]];
+        if (!prev || RANK[marks[i]] > RANK[prev]) states[word[i]] = marks[i];
+      }
+    }
+    return states;
+  }
+
+  /** In hard mode, every hit must stay in place and every near letter must be reused. */
+  hardModeProblem(word) {
+    const w = word.toUpperCase();
+    for (const { word: prev, marks } of this.guesses) {
+      for (let i = 0; i < prev.length; i++) {
+        if (marks[i] === 'hit' && w[i] !== prev[i]) {
+          return `Letter ${i + 1} must be ${prev[i]}`;
+        }
+      }
+      const need = new Map();
+      for (let i = 0; i < prev.length; i++) {
+        if (marks[i] !== 'miss') need.set(prev[i], (need.get(prev[i]) || 0) + 1);
+      }
+      for (const [ch, count] of need) {
+        const have = [...w].filter((c) => c === ch).length;
+        if (have < count) return `Guess must contain ${ch}`;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * @returns {{ok:true, marks:string[], status:string} | {ok:false, error:string}}
+   */
+  guess(word) {
+    if (this.status !== 'playing') return { ok: false, error: 'Round is over' };
+    const w = String(word || '').toUpperCase();
+    if (w.length !== WORD_LENGTH) return { ok: false, error: 'Not enough letters' };
+    if (!/^[A-Z]+$/.test(w)) return { ok: false, error: 'Letters only' };
+    if (!isValidWord(w)) return { ok: false, error: 'Not in word list' };
+    if (this.hardMode) {
+      const problem = this.hardModeProblem(w);
+      if (problem) return { ok: false, error: problem };
+    }
+    const marks = scoreGuess(w, this.answer);
+    this.guesses.push({ word: w, marks });
+    if (w === this.answer) this.status = 'won';
+    else if (this.guesses.length >= MAX_GUESSES) this.status = 'lost';
+    return { ok: true, marks, status: this.status };
+  }
+
+  /** Spoiler-free grid of the guesses so far. */
+  shareGrid() {
+    const icon = { hit: '🟦', near: '🟧', miss: '⬛' };
+    return this.guesses.map((g) => g.marks.map((m) => icon[m]).join('')).join('\n');
+  }
+
+  toJSON() {
+    return { answer: this.answer, hardMode: this.hardMode, guesses: this.guesses.map((g) => g.word), status: this.status };
+  }
+
+  static fromJSON(data) {
+    const game = new FiveGuessGame({ answer: data.answer, hardMode: data.hardMode });
+    for (const w of data.guesses || []) {
+      const marks = scoreGuess(w, game.answer);
+      game.guesses.push({ word: String(w).toUpperCase(), marks });
+      if (String(w).toUpperCase() === game.answer) game.status = 'won';
+      else if (game.guesses.length >= MAX_GUESSES) game.status = 'lost';
+    }
+    return game;
+  }
+}

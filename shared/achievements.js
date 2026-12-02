@@ -1,5 +1,5 @@
 /**
- * CLASSIC 5-IN-1 — Achievements
+ * CLASSIC ARCADE — Achievements
  *
  * Each achievement is a test over the records already saved on this device (game
  * stats and daily results), so nothing extra has to be tracked to show progress.
@@ -14,6 +14,9 @@ export const GAME_TITLES = Object.freeze({
   hangman: 'Hangman',
   minesweeper: 'Minesweeper',
   'iron-bastion': 'Iron Bastion',
+  'five-guess': 'Five Guess',
+  klondike: 'Klondike',
+  sudoku: 'Sudoku Daily',
   collection: 'Collection',
 });
 
@@ -63,9 +66,33 @@ export const ACHIEVEMENTS = Object.freeze([
   { id: 'ib-score', game: 'iron-bastion', icon: '🎖️', title: 'Ace Commander', desc: 'Score 30,000 in one run.', test: (c) => n(c.stats['iron-bastion'].highScore) >= 30000 },
   { id: 'ib-daily', game: 'iron-bastion', icon: '📅', title: 'Daily Patrol', desc: 'Play the daily 3 days in a row.', test: dailyHabit('iron-bastion') },
 
+  // Five Guess
+  { id: 'fg-first', game: 'five-guess', icon: '🟦', title: 'Word Found', desc: 'Solve a word.', test: (c) => n(c.stats['five-guess'].gamesWon) >= 1 },
+  { id: 'fg-three', game: 'five-guess', icon: '🎯', title: 'Sharp Shooter', desc: 'Solve a word in 3 guesses or fewer.', test: (c) => { const d = c.stats['five-guess'].extra.dist || []; return n(d[0]) + n(d[1]) + n(d[2]) >= 1; } },
+  { id: 'fg-two', game: 'five-guess', icon: '⚡', title: 'Lightning', desc: 'Solve a word in 2 guesses.', test: (c) => { const d = c.stats['five-guess'].extra.dist || []; return n(d[0]) + n(d[1]) >= 1; } },
+  { id: 'fg-streak', game: 'five-guess', icon: '🔥', title: 'Word Streak', desc: 'Solve 10 words in a row.', test: (c) => n(c.stats['five-guess'].bestStreak) >= 10 },
+  { id: 'fg-hard', game: 'five-guess', icon: '💪', title: 'Hard Liner', desc: 'Solve a word in hard mode.', test: (c) => n(c.stats['five-guess'].extra.hardWins) >= 1 },
+  { id: 'fg-daily', game: 'five-guess', icon: '📅', title: 'Daily Guess', desc: 'Play the daily 3 days in a row.', test: dailyHabit('five-guess') },
+
+  // Klondike
+  { id: 'kl-first', game: 'klondike', icon: '🂡', title: 'Table Cleared', desc: 'Win a game.', test: (c) => n(c.stats.klondike.gamesWon) >= 1 },
+  { id: 'kl-draw3', game: 'klondike', icon: '🃏', title: 'Three Up', desc: 'Win a Draw 3 game.', test: (c) => n(c.stats.klondike.extra.draw3Wins) >= 1 },
+  { id: 'kl-fast', game: 'klondike', icon: '⏱️', title: 'Quick Deal', desc: 'Win in under 4 minutes.', test: (c) => { const t = c.stats.klondike.bestTime; return t != null && t < 240; } },
+  { id: 'kl-clean', game: 'klondike', icon: '🧤', title: 'No Take-Backs', desc: 'Win without using Undo.', test: (c) => n(c.stats.klondike.extra.noUndoWins) >= 1 },
+  { id: 'kl-streak', game: 'klondike', icon: '🔥', title: 'Hot Hand', desc: 'Win 3 games in a row.', test: (c) => n(c.stats.klondike.bestStreak) >= 3 },
+  { id: 'kl-daily', game: 'klondike', icon: '📅', title: 'Daily Deal', desc: 'Play the daily 3 days in a row.', test: dailyHabit('klondike') },
+
+  // Sudoku Daily
+  { id: 'su-first', game: 'sudoku', icon: '🔢', title: 'Grid Filled', desc: 'Solve a puzzle.', test: (c) => n(c.stats.sudoku.gamesWon) >= 1 },
+  { id: 'su-hard', game: 'sudoku', icon: '🧩', title: 'Hard Thinker', desc: 'Solve a Hard puzzle.', test: (c) => n(c.stats.sudoku.extra.wins?.hard) >= 1 },
+  { id: 'su-expert', game: 'sudoku', icon: '🧠', title: 'Expert Mind', desc: 'Solve an Expert puzzle.', test: (c) => n(c.stats.sudoku.extra.wins?.expert) >= 1 },
+  { id: 'su-fast', game: 'sudoku', icon: '⚡', title: 'Speed Solver', desc: 'Solve an Easy puzzle in under 5 minutes.', test: (c) => { const t = c.stats.sudoku.extra.bestTimes?.easy; return t != null && t < 300; } },
+  { id: 'su-clean', game: 'sudoku', icon: '✨', title: 'Spotless', desc: 'Solve a puzzle with no mistakes and no hints.', test: (c) => n(c.stats.sudoku.extra.cleanWins) >= 1 },
+  { id: 'su-daily', game: 'sudoku', icon: '📅', title: 'Daily Grid', desc: 'Play the daily 3 days in a row.', test: dailyHabit('sudoku') },
+
   // Whole collection
-  { id: 'all-explorer', game: 'collection', icon: '🧳', title: 'Explorer', desc: 'Play all five games.', test: (c) => DAILY_GAME_IDS.every((id) => n(c.stats[id].gamesPlayed) >= 1 || c.daily[id].played >= 1) },
-  { id: 'all-full', game: 'collection', icon: '🗓️', title: 'Full House', desc: 'Finish all five dailies in one day.', test: (c) => c.today.done >= DAILY_GAME_IDS.length },
+  { id: 'all-explorer', game: 'collection', icon: '🧳', title: 'Explorer', desc: 'Play every game in the collection.', test: (c) => DAILY_GAME_IDS.every((id) => n(c.stats[id].gamesPlayed) >= 1 || c.daily[id].played >= 1) },
+  { id: 'all-full', game: 'collection', icon: '🗓️', title: 'Full House', desc: 'Finish every daily in one day.', test: (c) => c.today.done >= DAILY_GAME_IDS.length },
   { id: 'all-week', game: 'collection', icon: '⭐', title: 'Weekly Regular', desc: 'Play a daily 7 days in a row.', test: (c) => c.days.best >= 7 },
 ]);
 
