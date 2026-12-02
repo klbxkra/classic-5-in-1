@@ -5,6 +5,7 @@
 
 import { audio } from './audio.js';
 import { storage } from './storage.js';
+import { initDeviceProfile } from './device.js';
 
 function createEl(tag, attrs = {}, html = '') {
   const el = document.createElement(tag);
@@ -30,6 +31,9 @@ export function initGameShell({
   helpHtml = '<p>Have fun playing!</p>',
   onBeforeExit = null,
 } = {}) {
+  // Tag <html> with device/layout info before anything is laid out
+  initDeviceProfile();
+
   // Apply saved settings (CRT + mute sync)
   const settings = storage.applySettings();
   audio.setMuted(settings.muted);
@@ -247,6 +251,9 @@ export function initGameShell({
   // Mount into DOM
   document.body.prepend(header);
   document.body.appendChild(backdrop);
+
+  // Re-measure now that the header exists so --content-height excludes it
+  initDeviceProfile();
 
   return {
     setStatusText(text) {

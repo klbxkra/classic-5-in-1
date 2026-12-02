@@ -172,14 +172,16 @@ function syncHud() {
   els.hudTier.textContent = stars;
   const stgStr = String(snap.stage).padStart(2, '0');
   els.hudStage.textContent = stgStr;
-  els.hudFoesCount.textContent = String(snap.remainingEnemies);
+  // On the title screen show the full wave that is about to arrive
+  const foes = snap.phase === 'title' ? ENEMIES_PER_STAGE : snap.remainingEnemies;
+  els.hudFoesCount.textContent = String(foes);
 
   els.sideLives.textContent = String(Math.max(0, snap.lives));
   els.sideTier.textContent = stars;
   els.sideStage.textContent = `⚑ ${stgStr}`;
 
   // Enemy icon grid shows remaining unspawned + active enemies
-  const remaining = snap.remainingEnemies;
+  const remaining = foes;
   for (let i = 0; i < enemyIcons.length; i++) {
     enemyIcons[i].classList.toggle('spent', i >= remaining);
   }

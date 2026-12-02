@@ -214,6 +214,8 @@ function renderWordBoard() {
   for (const col of columns) {
     const colEl = document.createElement('div');
     colEl.className = 'word-col';
+    // The full-length column is the one that qualifies you; small layouts show it first
+    if (col.length === state.rackSize) colEl.classList.add('is-target');
 
     const headEl = document.createElement('div');
     headEl.className = 'word-col-head';

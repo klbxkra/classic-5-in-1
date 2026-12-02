@@ -611,3 +611,51 @@
     max-height: 66dvh;
   }
 }
+
+/* ==========================================================================
+   Device-adaptive layout
+   (board cell size itself is computed in app.js from the room available)
+   ========================================================================== */
+
+.ms-viewport {
+  max-height: none;
+}
+
+/* Phones on their side: settings in a left panel, board takes the full height */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ms-app {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(190px, 240px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'toolbar chassis'
+      'custom chassis'
+      'controls chassis'
+      'tip chassis';
+    align-items: start;
+    gap: 0.4rem 0.75rem;
+    padding: 0.35rem max(0.65rem, var(--safe-right)) calc(0.35rem + var(--safe-bottom)) max(0.65rem, var(--safe-left));
+  }
+
+  .ms-toolbar { grid-area: toolbar; max-width: none; }
+  .ms-custom-panel { grid-area: custom; }
+  .ms-controls {
+    grid-area: controls;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ms-tip { grid-area: tip; text-align: left; font-size: 0.68rem; }
+
+  .ms-chassis {
+    grid-area: chassis;
+    justify-self: center;
+    padding: 5px;
+    gap: 5px;
+  }
+
+  .ms-presets { grid-template-columns: repeat(2, 1fr); }
+  .ms-custom-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ms-custom-apply { grid-column: 1 / -1; }
+}

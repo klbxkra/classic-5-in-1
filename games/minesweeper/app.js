@@ -164,7 +164,7 @@ let customConfig = { rows: 12, cols: 12, mines: 20 };
 let tapMode = 'dig'; // 'dig' | 'flag'
 let isFitZoom = true;
 let cellSize = 34;
-const MIN_CELL_SIZE = 20;
+const MIN_CELL_SIZE = 16;
 const MAX_CELL_SIZE = 52;
 const ZOOM_STEP = 4;
 
@@ -182,7 +182,8 @@ const LONG_PRESS_MS = 350;
 const MOVE_CANCEL_PX = 10;
 
 function isPortraitViewport() {
-  return window.innerWidth < 720;
+  // Tall screens get the tall Expert board (16 wide x 30 high)
+  return window.innerHeight > window.innerWidth;
 }
 
 function setSmiley(face) {
@@ -242,12 +243,57 @@ function applyCellSize(size, fitActive) {
   zoomFitBtn.classList.toggle('is-active', isFitZoom);
 }
 
+/**
+ * Room the board viewport can use without making the page scroll:
+ * width of the chassis column, and height between the board's top edge and
+ * whatever sits below it (controls, tip, paddings).
+ */
+function measureBoardRoom() {
+  const chassis = viewportEl.closest('.ms-chassis');
+  const appEl = document.getElementById('ms-app');
+  const vpStyle = getComputedStyle(viewportEl);
+  const vpBorderX = parseFloat(vpStyle.borderLeftWidth) + parseFloat(vpStyle.borderRightWidth);
+  const vpBorderY = parseFloat(vpStyle.borderTopWidth) + parseFloat(vpStyle.borderBottomWidth);
+  const chStyle = getComputedStyle(chassis);
+  const chassisChromeX = parseFloat(chStyle.paddingLeft) + parseFloat(chStyle.paddingRight)
+    + parseFloat(chStyle.borderLeftWidth) + parseFloat(chStyle.borderRightWidth);
+
+  // Width: the grid column (side-panel layout) or the app's content box
+  const appStyle = getComputedStyle(appEl);
+  let columnWidth = appEl.clientWidth - parseFloat(appStyle.paddingLeft) - parseFloat(appStyle.paddingRight);
+  if (appStyle.display === 'grid') {
+    const cols = appStyle.gridTemplateColumns.split(' ').map(parseFloat).filter(Number.isFinite);
+    if (cols.length > 1) columnWidth = cols[cols.length - 1];
+  }
+  const availW = Math.max(160, columnWidth - chassisChromeX - vpBorderX);
+
+  // Height: visible height minus everything above and below the board
+  const appHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const vpRect = viewportEl.getBoundingClientRect();
+  const top = vpRect.top + window.scrollY;
+  // Content under the board (controls, tip, paddings) — measured from the app's own
+  // bottom edge, because the page itself is at least as tall as the window
+  const below = appEl.getBoundingClientRect().bottom - vpRect.bottom;
+  const availH = Math.max(160, appHeight - top - below - vpBorderY - 4);
+  return { availW, availH, vpBorderX, vpBorderY };
+}
+
+function updateViewportBounds() {
+  // Reset first so the measurement isn't influenced by the previous bounds
+  viewportEl.style.maxHeight = '';
+  viewportEl.style.maxWidth = '';
+  const room = measureBoardRoom();
+  viewportEl.style.maxWidth = `${Math.floor(room.availW + room.vpBorderX)}px`;
+  viewportEl.style.maxHeight = `${Math.floor(room.availH + room.vpBorderY)}px`;
+  return room;
+}
+
 function fitBoardToViewport() {
-  const maxWidth = Math.min(window.innerWidth - 28, 1020);
-  const availWidth = Math.max(240, maxWidth - 16);
-  const computed = Math.floor(availWidth / engine.cols);
-  const clamped = Math.max(22, Math.min(42, computed));
-  applyCellSize(clamped, true);
+  const room = updateViewportBounds();
+  // Touch needs finger-sized cells; if the board can't fit at that size it scrolls inside its frame
+  const minCell = document.documentElement.dataset.input === 'touch' ? 26 : 16;
+  const fit = Math.floor(Math.min(room.availW / engine.cols, room.availH / engine.rows));
+  applyCellSize(Math.max(minCell, Math.min(42, fit)), true);
 }
 
 function buildBoardDom() {
@@ -339,8 +385,14 @@ function hideBanner() {
   bannerEl.classList.remove('is-win', 'is-loss');
 }
 
+function refitBoard() {
+  if (isFitZoom) fitBoardToViewport();
+  else updateViewportBounds();
+}
+
 function showBanner(type, message) {
   bannerEl.hidden = false;
+  requestAnimationFrame(refitBoard);
   bannerEl.classList.toggle('is-win', type === 'win');
   bannerEl.classList.toggle('is-loss', type === 'loss');
   bannerTextEl.textContent = message;
@@ -665,6 +717,7 @@ for (const btn of presetButtons) {
     if (preset === 'custom') {
       customPanelEl.hidden = false;
       syncCustomLimits();
+      refitBoard();
       return;
     }
     customPanelEl.hidden = true;
@@ -753,13 +806,21 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Re-fit board on resize when in Fit mode
+// Re-fit on resize / rotation (shared/device.js fires 'layoutchange')
 let resizeTimer = null;
-window.addEventListener('resize', () => {
-  if (!isFitZoom) return;
+window.addEventListener('layoutchange', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    fitBoardToViewport();
+    // Rotated before the first click on Expert? Swap to the board shape that suits the screen.
+    if (currentPreset === 'expert' && engine.status === GAME_STATUS.READY) {
+      const wantRows = getPresetConfig('expert', { portrait: isPortraitViewport() }).rows;
+      if (wantRows !== engine.rows) {
+        startNewGame('expert');
+        return;
+      }
+    }
+    if (isFitZoom) fitBoardToViewport();
+    else updateViewportBounds();
   }, 120);
 });
 

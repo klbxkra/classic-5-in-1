@@ -700,3 +700,140 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==================== Device-adaptive layout ==================== */
+
+/* The game screen fills exactly the space under the header; the word board
+   takes whatever height is left over and scrolls internally if needed. */
+.tt-app {
+  --tt-pad-top: 10px;
+  --tt-pad-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.tt-game {
+  min-height: calc(var(--content-height) - var(--tt-pad-top) - var(--tt-pad-bottom));
+}
+
+.tt-game .word-board-wrap {
+  flex: 1 1 auto;
+  min-height: 150px;
+}
+
+.tt-game .word-columns {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+
+/* Keep the deck within reach: cap the board so very tall screens don't stretch it */
+@media (min-height: 900px) {
+  .tt-game .word-board-wrap {
+    flex-grow: 0;
+  }
+
+  .tt-game .word-columns {
+    flex-basis: auto;
+    max-height: 420px;
+  }
+}
+
+@media (min-width: 640px) {
+  .tt-app {
+    --tt-pad-top: 16px;
+    --tt-pad-bottom: 28px;
+  }
+}
+
+/* Phones: columns wrap onto several rows, so put the qualifying word first */
+@media (max-width: 639px) {
+  .word-col.is-target {
+    order: -1;
+  }
+}
+
+/* Short portrait phones (iPhone SE class): tighten spacing */
+@media (max-height: 700px) and (orientation: portrait) {
+  .tt-game {
+    gap: 8px;
+  }
+
+  .play-deck {
+    padding: 10px 8px;
+    gap: 9px;
+  }
+
+  .ctrl-btn {
+    padding: 9px 4px;
+  }
+}
+
+/* Phones on their side: word board on the left, tiles and controls on the right */
+@media (orientation: landscape) and (max-height: 540px) {
+  .tt-app {
+    --tt-pad-top: 6px;
+    --tt-pad-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+    padding: var(--tt-pad-top) max(10px, env(safe-area-inset-right, 0px)) var(--tt-pad-bottom) max(10px, env(safe-area-inset-left, 0px));
+  }
+
+  .tt-game {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'hud deck'
+      'board deck'
+      'banner deck';
+    gap: 6px 10px;
+    height: calc(var(--content-height) - var(--tt-pad-top) - var(--tt-pad-bottom));
+    min-height: 0;
+  }
+
+  .tt-hud { grid-area: hud; }
+  .tt-game .word-board-wrap { grid-area: board; min-height: 0; padding: 6px 8px; gap: 4px; }
+  .round-banner { grid-area: banner; }
+  .play-deck {
+    grid-area: deck;
+    align-self: stretch;
+    justify-content: center;
+    padding: 8px;
+    gap: 8px;
+    width: min(46vw, 380px);
+  }
+
+  .word-col.is-target {
+    order: -1;
+  }
+
+  .metric-box {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .guess-slot,
+  .wood-tile,
+  .rack-tray.is-7 .guess-slot,
+  .guess-tray.is-7 .guess-slot,
+  .rack-tray.is-7 .wood-tile {
+    width: clamp(32px, min(10.5vh, 6.4vw), 46px);
+    height: clamp(32px, min(10.5vh, 6.4vw), 46px);
+  }
+
+  .wood-tile {
+    font-size: clamp(1rem, 5.4vh, 1.4rem);
+  }
+
+  .guess-tray,
+  .rack-tray {
+    gap: 5px;
+  }
+
+  .control-bar {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .ctrl-btn {
+    padding: 7px 4px;
+    font-size: 0.72rem;
+  }
+}

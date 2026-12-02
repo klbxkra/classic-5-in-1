@@ -2,7 +2,7 @@
  * CLASSIC 5-IN-1 — Offline Service Worker (GitHub Pages relative-path safe)
  */
 
-const CACHE_NAME = 'classic-5in1-v3';
+const CACHE_NAME = 'classic-5in1-v4';
 
 const CORE_ASSETS = [
   './',
@@ -12,6 +12,7 @@ const CORE_ASSETS = [
   './shared/storage.js',
   './shared/audio.js',
   './shared/shell.js',
+  './shared/device.js',
 ];
 
 const GAME_ASSETS = [

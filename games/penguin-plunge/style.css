@@ -872,3 +872,92 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==================== Device-adaptive layout ==================== */
+
+/* Short portrait phones (iPhone SE class): trim spacing so the keyboard stays on screen */
+@media (max-height: 700px) and (orientation: portrait) {
+  .pp-app {
+    gap: 7px;
+    padding-top: 7px;
+  }
+
+  .pp-stage-card {
+    padding: 6px 10px;
+  }
+
+  .pp-svg {
+    width: 108px;
+    height: 96px;
+  }
+
+  .phrase-board-wrap {
+    padding: 10px 8px;
+    min-height: 92px;
+  }
+
+  .kb-key {
+    height: 42px;
+  }
+
+  .keyboard {
+    gap: 6px;
+  }
+}
+
+/* Phones on their side: status and penguin on the left, puzzle and keyboard on the right */
+@media (orientation: landscape) and (max-height: 540px) {
+  .pp-app {
+    max-width: none;
+    min-height: var(--content-height);
+    display: grid;
+    grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.4fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'hud board'
+      'category board'
+      'stage banner'
+      'stage keyboard';
+    align-content: start;
+    gap: 6px 12px;
+    padding: 6px max(10px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+
+  .pp-hud { grid-area: hud; flex-direction: column; align-items: stretch; gap: 5px; }
+  .pp-hud .mode-tabs { width: auto; }
+  .category-bar { grid-area: category; }
+  .pp-stage-card {
+    grid-area: stage;
+    grid-template-columns: 92px 1fr;
+    gap: 8px;
+    padding: 6px 8px;
+    align-self: start;
+  }
+  .pp-svg { width: 92px; height: 82px; }
+  .phrase-board-wrap {
+    grid-area: board;
+    min-height: 0;
+    padding: 10px 8px;
+  }
+  .result-banner {
+    grid-area: banner;
+    padding: 6px 10px;
+  }
+  .keyboard { grid-area: keyboard; align-self: end; gap: 5px; }
+  .kb-key { height: clamp(34px, 9.5vh, 44px); font-size: 0.95rem; }
+
+  .stat-pill { padding-top: 2px; padding-bottom: 2px; }
+  .stat-value { white-space: nowrap; font-size: 0.88rem; }
+
+  /* Round over: the keys are all disabled anyway, so give the room to the result */
+  .result-banner:not(.is-hidden) ~ .keyboard { display: none; }
+  .speech-bubble { padding: 6px 8px; }
+  .speech-text { font-size: 0.78rem; }
+  .strike-box { height: 28px; }
+
+  .letter-tile {
+    width: clamp(20px, 3.4vw, 32px);
+    height: clamp(28px, 4.6vw, 40px);
+    font-size: clamp(0.95rem, 2.3vw, 1.25rem);
+  }
+}

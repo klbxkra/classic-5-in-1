@@ -37,12 +37,23 @@
 
   /* Shell HUD height */
   --shell-header-height: 52px;
+
+  /* Live viewport metrics. shared/device.js overwrites these with measured px values;
+     the fallbacks keep layouts sane before the script runs. */
+  --app-height: 100dvh;
+  --header-height: calc(var(--shell-header-height) + var(--safe-top));
+  --content-height: calc(var(--app-height) - var(--header-height));
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* The hidden attribute must win over component display rules (flex/grid) */
+[hidden] {
+  display: none !important;
 }
 
 html {
@@ -502,4 +513,52 @@ body.crt-enabled::after {
   padding: 0.75rem 1.1rem;
   border-top: 1px solid var(--border-subtle);
   background: rgba(15, 23, 42, 0.7);
+}
+
+
+/* ==========================================================================
+   Device-adaptive tweaks (see shared/device.js)
+   ========================================================================== */
+
+/* iOS Safari zooms the page when a focused field's text is under 16px */
+html[data-os='ios'] input,
+html[data-os='ios'] select,
+html[data-os='ios'] textarea {
+  font-size: max(16px, 1em) !important;
+}
+
+/* Phones on their side: every vertical pixel counts, so slim the header down */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root {
+    --shell-header-height: 40px;
+  }
+
+  .shell-header {
+    padding-top: calc(0.2rem + var(--safe-top));
+    padding-bottom: 0.2rem;
+  }
+
+  .shell-back,
+  .shell-btn {
+    min-height: 32px;
+  }
+
+  .shell-subtitle {
+    display: none;
+  }
+}
+
+/* Touch screens: no hover-only affordances, bigger hit areas */
+@media (hover: none) and (min-height: 541px) {
+  .shell-btn,
+  .shell-back {
+    min-height: 40px;
+  }
+}
+
+/* Narrow phones: the game title matters more than the status pill (games show it elsewhere) */
+@media (max-width: 420px) {
+  .shell-status {
+    display: none;
+  }
 }

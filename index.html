@@ -806,6 +806,9 @@
   <script type="module">
     import { storage } from './shared/storage.js';
     import { audio } from './shared/audio.js';
+    import { initDeviceProfile } from './shared/device.js';
+
+    initDeviceProfile();
 
     const GAME_IDS = ['word-twister', 'penguin-plunge', 'hangman', 'minesweeper', 'iron-bastion'];
 
