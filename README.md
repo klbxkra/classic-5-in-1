@@ -10,16 +10,22 @@ A retro-style arcade and word game collection that runs entirely in the browser.
 | 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, optional no-guess boards (always solvable by logic), per-board stats, safe first click, chording, flag mode, and zoom. |
 | 5 | **Iron Bastion** | Arcade | Top-down tank defense. Protect the Power Core through 20 sectors (conveyor belts and land mines from sector 11, a boss in sector 20), three difficulty levels, continue, game controller support, and a sector editor with shareable codes. |
 
-Scores, streaks, best times, and the Sound/CRT settings are saved in `localStorage`.
+Scores, streaks, best times, and settings (volume, CRT) are saved in this browser's `localStorage`. Use **Back up records** on the menu to save them to a file and **Restore…** to load them on another browser or device.
+
+**Privacy:** no accounts, ads, analytics or tracking. Nothing leaves the device.
 
 ## Controls
 
 - **Launcher:** press <kbd>1</kbd>–<kbd>5</kbd> to jump into a game.
 - **Word games:** type letters on a physical keyboard or tap the on-screen keys.
-- **Minesweeper:** left-click/tap to dig, right-click or long-press (touch) to flag, <kbd>F</kbd> toggles flag mode, <kbd>R</kbd> restarts.
+- **Minesweeper:** left-click/tap to dig, right-click or long-press (touch) to flag, <kbd>F</kbd> toggles flag mode, <kbd>R</kbd> restarts. Keyboard only: Tab to the board, arrow keys to move, <kbd>Enter</kbd>/<kbd>Space</kbd> to dig, <kbd>X</kbd> to flag.
 - **Iron Bastion:** arrows/WASD to move, <kbd>Space</kbd>/<kbd>Z</kbd> to fire, <kbd>P</kbd>/<kbd>Esc</kbd> to pause. Touch devices get a D-pad and fire button; game controllers work too (D-pad/stick, A/B/triggers, Start).
 
-Every game has a **?** button with full rules.
+Every game has a **?** button with full rules. The header's sound button opens a volume slider.
+
+## Testing on real devices
+
+See [TESTING.md](TESTING.md) for a 15-minute checklist per phone or tablet.
 
 ## Run locally
 
@@ -76,3 +82,7 @@ tests/                  node:test suites for each engine
 sw.js                   Offline service worker (bump CACHE_NAME on every update)
 manifest.webmanifest    PWA manifest
 ```
+
+## License
+
+[MIT](LICENSE). The Word Twister word list comes from SCOWL under its own permissive licence; see [CREDITS.md](CREDITS.md).

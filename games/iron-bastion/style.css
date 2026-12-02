@@ -932,3 +932,61 @@ a.bc-secondary-btn {
 @container (max-width: 280px) {
   .bc-title-note { display: none; }
 }
+
+/* Auto-fire toggle (touch controls) */
+.bc-autofire-btn {
+  font-size: 0.7rem;
+}
+
+.bc-autofire-btn.is-on {
+  border-color: var(--bc-gold-bright);
+  color: #04201d;
+  background: var(--bc-gold);
+}
+
+/* Portrait deck: FIRE on top, PAUSE and AUTO side by side underneath */
+.bc-action-cluster {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: center;
+  align-items: center;
+  gap: 0.55rem 0.4rem;
+}
+
+.bc-action-cluster .bc-fire-btn {
+  grid-column: 1 / -1;
+}
+
+.bc-action-cluster .bc-pause-btn {
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+}
+
+/* Very small battlefield (phones on their side): keep only what's needed to start */
+@container (max-width: 300px) {
+  .bc-logo-sub,
+  .bc-title-meta {
+    display: none;
+  }
+
+  .bc-overlay {
+    gap: 0.35rem;
+    padding: 0.45rem;
+  }
+
+  .bc-title-logo h1 {
+    font-size: 1.25rem;
+  }
+
+  .bc-stage-selector {
+    padding: 0.2rem 0.4rem;
+  }
+
+  .bc-primary-btn,
+  .bc-secondary-btn {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.7rem;
+  }
+}

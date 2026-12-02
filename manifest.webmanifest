@@ -8,19 +8,92 @@
   "orientation": "any",
   "background_color": "#070b16",
   "theme_color": "#070b16",
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='192' rx='36' fill='%23070b16'/%3E%3Crect x='14' y='14' width='164' height='164' rx='26' fill='%23162038' stroke='url(%23g)' stroke-width='6'/%3E%3Ctext x='96' y='108' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='64' fill='%23f1f5f9'%3E5in1%3C/text%3E%3Ctext x='96' y='146' text-anchor='middle' font-family='monospace' font-weight='700' font-size='20' fill='%2338bdf8'%3ECLASSIC%3C/text%3E%3C/svg%3E",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='96' fill='%23070b16'/%3E%3Crect x='36' y='36' width='440' height='440' rx='68' fill='%23162038' stroke='url(%23g)' stroke-width='16'/%3E%3Ctext x='256' y='286' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='168' fill='%23f1f5f9'%3E5in1%3C/text%3E%3Ctext x='256' y='386' text-anchor='middle' font-family='monospace' font-weight='700' font-size='52' fill='%2338bdf8'%3ECLASSIC%3C/text%3E%3C/svg%3E",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./index.html",
+  "shortcuts": [
+    {
+      "name": "Word Twister",
+      "url": "./games/word-twister/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Penguin Plunge",
+      "url": "./games/penguin-plunge/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Hangman",
+      "url": "./games/hangman/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Minesweeper",
+      "url": "./games/minesweeper/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Iron Bastion",
+      "url": "./games/iron-bastion/index.html",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

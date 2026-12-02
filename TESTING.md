@@ -1,0 +1,32 @@
+# Real-device test checklist
+
+The layouts are checked automatically at phone, tablet and desktop sizes, but some
+things only show up on a real device. Run through this on an **iPhone (Safari and the
+home-screen app)**, an **Android phone (Chrome)** and, if you have one, an **iPad**.
+It takes about 15 minutes per device.
+
+Live site: <https://klbxkra.github.io/classic-5-in-1/>
+
+## Install and update
+- [ ] Add to Home Screen. The icon shows the "5in1 / CLASSIC" artwork (not a screenshot).
+- [ ] Open it from the home screen: no browser bars; the top bar sits below the notch/camera.
+- [ ] Android: long-press the icon; the five game shortcuts appear.
+- [ ] Turn on airplane mode, close and reopen the app: the menu and every game still load.
+
+## Every game, held upright and on its side
+- [ ] Nothing is cut off, and the page doesn't scroll during play.
+- [ ] Rotating mid-game keeps the game going and re-fits the layout.
+- [ ] Sounds play after the first tap; the Sound button's slider changes the volume.
+- [ ] Tapping a text box (Hangman 2-Player, Penguin Plunge "Solve it" / 2 Players) does not zoom the page.
+
+## Game-specific
+- [ ] **Word Twister:** tiles are easy to tap; HINT and the 6-letter row are visible without scrolling.
+- [ ] **Penguin Plunge:** "Solve it" opens the answer box; the phone keyboard doesn't hide it.
+- [ ] **Minesweeper:** long-press flags a tile; a quick tap digs; Expert scrolls inside its frame.
+- [ ] **Iron Bastion:** the D-pad and FIRE respond instantly with two thumbs; AUTO-FIRE works; no page bounce while steering.
+- [ ] **Sector editor:** dragging paints tiles; "Copy link" opens the custom sector on another device.
+
+## Records
+- [ ] Menu → "Back up records" saves a file (or opens the share sheet); "Restore…" on another device brings the scores back.
+
+Note anything odd (device, browser, what you did, what happened) and it can be fixed in the next update.

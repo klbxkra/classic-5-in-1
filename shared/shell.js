@@ -7,6 +7,7 @@ import { audio } from './audio.js';
 import { storage } from './storage.js';
 import { initDeviceProfile } from './device.js';
 import { initUpdates } from './update.js';
+import { attachSoundControl } from './sound-control.js';
 
 function createEl(tag, attrs = {}, html = '') {
   const el = document.createElement(tag);
@@ -51,6 +52,14 @@ export function initGameShell({
       href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='22' fill='%23f1f5f9'%3E5in1%3C/text%3E%3C/svg%3E",
     });
     document.head.appendChild(icon);
+  }
+
+  // Home-screen icon for iOS when a game page itself is saved to the home screen
+  if (typeof document !== 'undefined' && document.head && !document.querySelector('link[rel="apple-touch-icon"]')) {
+    document.head.appendChild(createEl('link', {
+      rel: 'apple-touch-icon',
+      href: new URL('../icons/apple-touch-icon-180.png', import.meta.url).href,
+    }));
   }
 
   // Unlock audio cleanly on first gesture
@@ -114,30 +123,9 @@ export function initGameShell({
 
   const actions = createEl('div', { class: 'shell-actions' });
 
-  // Mute button
-  const muteBtn = createEl('button', {
-    type: 'button',
-    class: 'shell-btn',
-    'aria-label': 'Toggle Sound',
-    'aria-pressed': String(!audio.isMuted()),
-    title: 'Toggle Sound',
-  });
-
-  function renderMuteBtn() {
-    const isMuted = audio.isMuted();
-    muteBtn.setAttribute('aria-pressed', String(!isMuted));
-    muteBtn.innerHTML = isMuted
-      ? '<span aria-hidden="true">🔇</span><span class="shell-btn-label">Muted</span>'
-      : '<span aria-hidden="true">🔊</span><span class="shell-btn-label">SFX</span>';
-  }
-  renderMuteBtn();
-
-  muteBtn.addEventListener('click', () => {
-    audio.unlock();
-    const nowMuted = audio.toggleMute();
-    renderMuteBtn();
-    if (!nowMuted) audio.play('toggle');
-  });
+  // Sound button: opens a volume slider + mute switch
+  const muteBtn = createEl('button', { type: 'button', class: 'shell-btn' });
+  attachSoundControl(muteBtn);
 
   // CRT button
   const crtBtn = createEl('button', {
@@ -235,6 +223,8 @@ export function initGameShell({
         backdrop.setAttribute('hidden', '');
       }
     }, 170);
+    // Give keyboard and screen-reader users their place back
+    helpBtn.focus();
   }
 
   helpBtn.addEventListener('click', openHelp);

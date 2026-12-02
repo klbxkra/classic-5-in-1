@@ -30,7 +30,13 @@ const DEFAULT_STATS = Object.freeze({
 const DEFAULT_SETTINGS = Object.freeze({
   muted: false,
   crt: false,
+  volume: 0.8,
 });
+
+function normalizeVolume(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : DEFAULT_SETTINGS.volume;
+}
 
 function syncCrtClass(crtEnabled) {
   if (typeof document !== 'undefined' && document.body) {
@@ -134,6 +140,7 @@ export const storage = {
       ...saved,
       muted: Boolean(saved.muted),
       crt: Boolean(saved.crt),
+      volume: normalizeVolume(saved.volume ?? DEFAULT_SETTINGS.volume),
     };
   },
 
@@ -145,6 +152,7 @@ export const storage = {
     };
     next.muted = Boolean(next.muted);
     next.crt = Boolean(next.crt);
+    next.volume = normalizeVolume(next.volume);
 
     this.set('settings', next);
     syncCrtClass(next.crt);

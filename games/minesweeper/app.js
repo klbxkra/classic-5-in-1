@@ -17,6 +17,7 @@ const HELP_HTML = `
     <li><strong>Quick Flag:</strong> Hold any hidden tile (~0.35s) on touchscreens or right-click on desktop to toggle a flag.</li>
     <li><strong>Chording:</strong> Tap a revealed number once you have placed that many flags around it to open all remaining safe neighbors at once.</li>
     <li><strong>Zoom:</strong> Use <strong>− / Fit / +</strong> to resize tiles for larger grids.</li>
+    <li><strong>Keyboard:</strong> Tab to the board, move with the <strong>arrow keys</strong>, <strong>Enter</strong>/<strong>Space</strong> to dig (or chord a number), <strong>X</strong> to flag. <strong>F</strong> switches Dig/Flag mode, <strong>R</strong> starts a new game.</li>
   </ul>
 `;
 
@@ -319,6 +320,8 @@ function buildBoardDom() {
       btn.dataset.row = String(r);
       btn.dataset.col = String(c);
       btn.setAttribute('role', 'gridcell');
+      // Roving focus: one cell is in the Tab order, arrow keys move between cells
+      btn.tabIndex = r === 0 && c === 0 ? 0 : -1;
       btn.setAttribute('aria-label', `Row ${r + 1} column ${c + 1}, hidden`);
       cellEls[r][c] = btn;
       frag.appendChild(btn);
@@ -700,6 +703,46 @@ window.addEventListener('pointercancel', (e) => {
 });
 
 // Right-click on desktop toggles flag (and suppresses mobile long-press context menu)
+// Keyboard play on the board
+function focusCell(row, col) {
+  const r = Math.max(0, Math.min(engine.rows - 1, row));
+  const c = Math.max(0, Math.min(engine.cols - 1, col));
+  const target = cellEls[r]?.[c];
+  if (!target) return;
+  for (const rowEls of cellEls) for (const el of rowEls) if (el.tabIndex === 0) el.tabIndex = -1;
+  target.tabIndex = 0;
+  target.focus();
+}
+
+boardEl.addEventListener('keydown', (e) => {
+  const target = e.target.closest('.ms-cell');
+  if (!target || e.ctrlKey || e.metaKey || e.altKey) return;
+  const row = Number(target.dataset.row);
+  const col = Number(target.dataset.col);
+  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (moves[e.key]) {
+    e.preventDefault();
+    focusCell(row + moves[e.key][0], col + moves[e.key][1]);
+    return;
+  }
+  if (engine.status === GAME_STATUS.WON || engine.status === GAME_STATUS.LOST) return;
+  const cell = engine.getCell(row, col);
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (cell.isRevealed && cell.adjacentMines > 0) performChord(row, col);
+    else if (!cell.isRevealed) {
+      if (tapMode === 'flag') performToggleFlag(row, col);
+      else performReveal(row, col);
+    }
+    // Keep focus on the same cell after the board re-renders
+    cellEls[row][col].focus();
+  } else if (e.key === 'x' || e.key === 'X') {
+    e.preventDefault();
+    e.stopPropagation();
+    performToggleFlag(row, col);
+  }
+});
+
 boardEl.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (Date.now() - lastLongPressAt < 450) return; // Avoid double-toggle after touch long-press

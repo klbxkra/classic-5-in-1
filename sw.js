@@ -1,12 +1,11 @@
 /**
  * CLASSIC 5-IN-1 — Offline Service Worker (GitHub Pages relative-path safe)
  *
- * Strategy: network-first for every same-origin file, cache as the offline fallback.
- *   - Online: pages, scripts and styles always come from the server together, so a
- *     player never runs a new page against old scripts (or the reverse).
- *   - Slow network: if the server hasn't answered within NETWORK_TIMEOUT_MS and a
- *     cached copy exists, the cached copy is used and the fresh one is stored for next time.
- *   - Offline: everything is served from the cache filled at install time.
+ * Strategy: network-first, with an offline copy saved whole at install time.
+ *   - Online: pages, scripts and styles always come from the server together.
+ *   - Slow network: if a page hasn't arrived within NETWORK_TIMEOUT_MS, the page and
+ *     everything it loads come from the offline copy instead (never a mix of the two).
+ *   - Offline: everything is served from the offline copy.
  *
  * Updates: bump CACHE_NAME on every deploy that changes site files (CI checks this).
  * A changed sw.js is what tells installed copies that a new version exists. The new
@@ -15,19 +14,26 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-5in1-v6';
+const CACHE_NAME = 'classic-5in1-v7';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './icons/apple-touch-icon-180.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png',
   './shared/theme.css',
   './shared/storage.js',
   './shared/audio.js',
   './shared/shell.js',
   './shared/device.js',
   './shared/update.js',
+  './shared/backup.js',
+  './shared/sound-control.js',
 ];
 
 const GAME_ASSETS = [
@@ -122,6 +128,11 @@ async function fromCache(request) {
   return undefined;
 }
 
+/**
+ * The offline copy is written ONLY at install time, so it always holds exactly
+ * one version of the site. (Updating it file by file as pages load would slowly
+ * mix two versions, and a page could then start with old HTML and new scripts.)
+ */
 async function fromNetwork(request) {
   const isNavigation = request.mode === 'navigate';
   // 'no-cache' revalidates with the server (cheap 304s) instead of trusting a stale
@@ -136,33 +147,55 @@ async function fromNetwork(request) {
   if (isNavigation && response.redirected) {
     response = await fetch(request);
   }
-  if (isCacheable(response)) {
-    const copy = response.clone();
-    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
-  }
   return response;
 }
 
-async function networkFirst(request) {
+function offlineResponse() {
+  return new Response('Offline and not saved for offline play yet.', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}
+
+// Pages whose HTML came from the offline copy (no connection, or the server was too
+// slow). Everything such a page loads also comes from the offline copy, so a page
+// never mixes files from two versions.
+const pagesOnOfflineCopy = new Set();
+
+async function handleNavigation(event) {
+  const { request } = event;
   const network = fromNetwork(request);
-  network.catch(() => {}); // a late failure after the cache already answered is fine
+  network.catch(() => {}); // a late failure after the offline copy answered is fine
   let timer;
   const slow = new Promise((resolve) => {
-    timer = setTimeout(async () => resolve(await fromCache(request)), NETWORK_TIMEOUT_MS);
+    timer = setTimeout(() => resolve('slow'), NETWORK_TIMEOUT_MS);
   });
-  try {
-    // Whichever comes first: the server's answer, or the cached copy after the timeout
-    const winner = await Promise.race([network, slow.then((cached) => cached || network)]);
-    return winner;
-  } catch {
+  const useOfflineCopy = async () => {
     const cached = await fromCache(request);
-    if (cached) return cached;
-    return new Response('Offline and not cached yet.', {
-      status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    });
+    if (cached && event.resultingClientId) pagesOnOfflineCopy.add(event.resultingClientId);
+    return cached;
+  };
+  try {
+    const first = await Promise.race([network, slow]);
+    if (first !== 'slow') return first;
+    return (await useOfflineCopy()) || (await network);
+  } catch {
+    return (await useOfflineCopy()) || offlineResponse();
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function handleFile(event) {
+  const { request } = event;
+  if (pagesOnOfflineCopy.has(event.clientId)) {
+    const cached = await fromCache(request);
+    if (cached) return cached;
+  }
+  try {
+    return await fromNetwork(request);
+  } catch {
+    return (await fromCache(request)) || offlineResponse();
   }
 }
 
@@ -170,5 +203,5 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   if (new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(networkFirst(request));
+  event.respondWith(request.mode === 'navigate' ? handleNavigation(event) : handleFile(event));
 });

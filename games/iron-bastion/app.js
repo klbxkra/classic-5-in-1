@@ -362,6 +362,28 @@ document.getElementById('btn-next-stage').addEventListener('click', advanceNextS
 document.getElementById('btn-retry').addEventListener('click', () => startBattle());
 document.getElementById('btn-go-title').addEventListener('click', returnToTitle);
 
+// Auto-fire (touch): keeps shooting so one thumb can steer
+const AUTOFIRE_KEY = 'iron-bastion:autoFire';
+let autoFire = storage.get(AUTOFIRE_KEY, false) === true;
+const autoFireButtons = [...document.querySelectorAll('[data-autofire]')];
+function renderAutoFire() {
+  for (const btn of autoFireButtons) {
+    btn.setAttribute('aria-pressed', String(autoFire));
+    btn.classList.toggle('is-on', autoFire);
+    btn.textContent = autoFire ? 'AUTO ✓' : 'AUTO';
+    btn.setAttribute('aria-label', autoFire ? 'Auto-fire on' : 'Auto-fire off');
+  }
+}
+for (const btn of autoFireButtons) {
+  btn.addEventListener('click', () => {
+    audio.play('toggle');
+    autoFire = !autoFire;
+    storage.set(AUTOFIRE_KEY, autoFire);
+    renderAutoFire();
+  });
+}
+renderAutoFire();
+
 for (const id of ['btn-pause', 'btn-pause-portrait', 'btn-side-pause']) {
   const btn = document.getElementById(id);
   if (btn) btn.addEventListener('click', handleTogglePause);
@@ -610,7 +632,7 @@ function frame(now) {
   const activeDir = touchDir || pad.dir || (keyDirStack.length > 0 ? keyDirStack[keyDirStack.length - 1] : null);
   const { events, phase } = engine.step(dt, {
     dir: activeDir,
-    fire: touchFire || keyFire,
+    fire: touchFire || keyFire || pad.fire || (autoFire && engine.phase === 'playing'),
   });
 
   if (events.length > 0) {

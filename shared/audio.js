@@ -10,6 +10,8 @@ import { storage } from './storage.js';
 let ctx = null;
 let noiseBuffer = null;
 let muted = storage.getSettings().muted;
+let volume = storage.getSettings().volume;
+let master = null;
 let unlockBound = false;
 
 function getAudioContextClass() {
@@ -26,7 +28,15 @@ function ensureContext() {
   } catch {
     return null;
   }
+  // Every sound goes through one master gain, so the volume setting applies to all
+  master = ctx.createGain();
+  master.gain.value = volume;
+  master.connect(ctx.destination);
   return ctx;
+}
+
+function output(ac) {
+  return master || ac.destination;
 }
 
 function getNoiseBuffer(ac) {
@@ -77,7 +87,7 @@ function playTone(ac, {
     osc.connect(amp);
   }
 
-  amp.connect(ac.destination);
+  amp.connect(output(ac));
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }
@@ -131,7 +141,7 @@ function playNoise(ac, {
 
   src.connect(filter);
   filter.connect(amp);
-  amp.connect(ac.destination);
+  amp.connect(output(ac));
 
   src.start(t0);
   src.stop(t0 + duration + 0.02);
@@ -353,6 +363,19 @@ export const audio = {
     muted = Boolean(value);
     storage.setSettings({ muted });
     return muted;
+  },
+
+  /** Volume from 0 (silent) to 1 (full). Saved with the other settings. */
+  getVolume() {
+    return volume;
+  },
+
+  setVolume(value) {
+    const v = Math.max(0, Math.min(1, Number(value)));
+    volume = Number.isFinite(v) ? v : 0.8;
+    if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.02);
+    storage.setSettings({ volume });
+    return volume;
   },
 
   toggleMute() {

@@ -10,6 +10,7 @@
   <meta name="description" content="CLASSIC 5-IN-1 — Retro Arcade Compilation featuring Word Twister, Penguin Plunge, Hangman, Minesweeper, and Iron Bastion.">
   <title>CLASSIC 5-IN-1 — Retro Arcade Compilation</title>
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='22' fill='%23f1f5f9'%3E5in1%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./shared/theme.css">
   <style>
@@ -387,6 +388,68 @@
     .cartridge-card:hover .play-cta {
       filter: brightness(1.08);
       transform: translateX(2px);
+    }
+
+    .data-card {
+      margin-top: 1.75rem;
+      padding: 1rem 1.1rem;
+      border-radius: var(--radius-lg);
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.25rem;
+    }
+
+    .data-copy {
+      flex: 1 1 320px;
+    }
+
+    .data-copy h2 {
+      margin: 0 0 0.2rem;
+      font-size: 0.95rem;
+    }
+
+    .data-copy p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .data-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .data-btn {
+      min-height: 40px;
+      padding: 0.4rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .data-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .data-status {
+      flex-basis: 100%;
+      margin: 0;
+      min-height: 1.1em;
+      font-size: 0.8rem;
+      color: var(--accent);
+    }
+
+    .data-status:empty {
+      display: none;
     }
 
     .launcher-footer {
@@ -797,8 +860,21 @@
       </a>
     </section>
 
+    <section class="data-card" aria-labelledby="data-title">
+      <div class="data-copy">
+        <h2 id="data-title">Your records</h2>
+        <p>No accounts, ads or tracking: scores and settings stay on this device. Back them up to move them to another browser or phone.</p>
+      </div>
+      <div class="data-actions">
+        <button type="button" class="data-btn" id="backup-btn">Back up records</button>
+        <button type="button" class="data-btn" id="restore-btn">Restore…</button>
+        <input type="file" id="restore-file" accept="application/json,.json" hidden>
+      </div>
+      <p class="data-status" id="data-status" role="status" aria-live="polite"></p>
+    </section>
+
     <footer class="launcher-footer">
-      <span>CLASSIC 5-IN-1 • ZERO-DEPENDENCY LOCAL SAVE</span>
+      <span>CLASSIC 5-IN-1 • OPEN SOURCE (MIT) • ZERO-DEPENDENCY LOCAL SAVE</span>
       <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>5</kbd></span>
     </footer>
   </main>
@@ -808,6 +884,8 @@
     import { audio } from './shared/audio.js';
     import { initDeviceProfile } from './shared/device.js';
     import { initUpdates } from './shared/update.js';
+    import { saveBackupFile, parseBackup, applyBackup } from './shared/backup.js';
+    import { attachSoundControl } from './shared/sound-control.js';
 
     initDeviceProfile();
 
@@ -820,28 +898,15 @@
     const muteBtn = document.getElementById('menu-mute-btn');
     const crtBtn = document.getElementById('menu-crt-btn');
 
-    function renderMuteButton() {
-      const isMuted = audio.isMuted();
-      muteBtn.setAttribute('aria-pressed', String(!isMuted));
-      muteBtn.innerHTML = isMuted
-        ? '<span aria-hidden="true">🔇</span><span class="shell-btn-label">Muted</span>'
-        : '<span aria-hidden="true">🔊</span><span class="shell-btn-label">SFX</span>';
-    }
+    // Sound button opens a volume slider + mute switch
+    const soundControl = attachSoundControl(muteBtn);
 
     function renderCrtButton() {
       const crtOn = storage.getSettings().crt;
       crtBtn.setAttribute('aria-pressed', String(crtOn));
     }
 
-    renderMuteButton();
     renderCrtButton();
-
-    muteBtn.addEventListener('click', () => {
-      audio.unlock();
-      const nowMuted = audio.toggleMute();
-      renderMuteButton();
-      if (!nowMuted) audio.play('toggle');
-    });
 
     crtBtn.addEventListener('click', () => {
       audio.unlock();
@@ -915,6 +980,56 @@
 
     hydrateStats();
     window.addEventListener('pageshow', hydrateStats);
+
+    // ---------- Back up / restore records ----------
+    const dataStatus = document.getElementById('data-status');
+    const restoreInput = document.getElementById('restore-file');
+
+    document.getElementById('backup-btn').addEventListener('click', async () => {
+      audio.play('uiClick');
+      try {
+        const res = await saveBackupFile();
+        if (res.cancelled) return;
+        dataStatus.textContent = res.count
+          ? `Backup saved (${res.count} item${res.count === 1 ? '' : 's'}).`
+          : 'Backup saved. There are no records yet, so it is empty.';
+      } catch {
+        dataStatus.textContent = 'Could not save the backup in this browser.';
+      }
+    });
+
+    document.getElementById('restore-btn').addEventListener('click', () => {
+      audio.play('uiClick');
+      restoreInput.value = '';
+      restoreInput.click();
+    });
+
+    restoreInput.addEventListener('change', async () => {
+      const file = restoreInput.files && restoreInput.files[0];
+      if (!file) return;
+      const parsed = parseBackup(await file.text());
+      if (!parsed.ok) {
+        dataStatus.textContent = parsed.error;
+        return;
+      }
+      const when = parsed.exportedAt ? ` from ${new Date(parsed.exportedAt).toLocaleDateString()}` : '';
+      if (!window.confirm(`Restore the backup${when}? Records saved in it will replace the ones on this device.`)) {
+        dataStatus.textContent = 'Restore cancelled.';
+        return;
+      }
+      try {
+        const n = applyBackup(parsed);
+        const settings = storage.applySettings();
+        audio.setMuted(settings.muted);
+        audio.setVolume(settings.volume);
+        soundControl.render();
+        renderCrtButton();
+        hydrateStats();
+        dataStatus.textContent = `Restored ${n} item${n === 1 ? '' : 's'}.`;
+      } catch {
+        dataStatus.textContent = 'Could not restore: storage is not available in this browser.';
+      }
+    });
 
     // Tactile sound feedback on cards
     const cards = Array.from(document.querySelectorAll('.cartridge-card'));
