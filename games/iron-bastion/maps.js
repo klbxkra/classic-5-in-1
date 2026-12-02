@@ -1,4 +1,4 @@
-// Iron Bastion - 10 Handcrafted Stages
+// Iron Bastion - 20 Handcrafted Sectors (11-20 add conveyors and mines; 20 is the boss)
 // 13x13 tile grid -> expanded to 26x26 sub-tile grid (each tile = 2x2 sub-tiles)
 //
 // Legend for 13x13 tile strings:
@@ -13,6 +13,8 @@
 //   'l' = Left half Brick (col 0 of tile)
 //   'r' = Right half Brick (col 1 of tile)
 //   'E' = Power Core (col 6, row 12 -> sub-tiles 12..13, 24..25)
+//   '<' '>' '^' 'v' = Conveyor belt pushing tanks that way (full 2x2 sub-tiles)
+//   'X' = Land mine: blows up the first tank that drives onto it (full 2x2 sub-tiles)
 //
 // Spawn points kept clear:
 //   Enemy spawns: (0,0), (6,0), (12,0)
@@ -27,6 +29,22 @@ export const TILE_FOREST = 4;
 export const TILE_ICE = 5;
 export const TILE_CORE = 6;
 export const TILE_CORE_DEAD = 7;
+export const TILE_CONVEYOR_LEFT = 8;
+export const TILE_CONVEYOR_RIGHT = 9;
+export const TILE_CONVEYOR_UP = 10;
+export const TILE_CONVEYOR_DOWN = 11;
+export const TILE_MINE = 12;
+
+/** Conveyor tile -> direction it pushes. */
+export const CONVEYOR_DIRS = {
+  [TILE_CONVEYOR_LEFT]: 'left',
+  [TILE_CONVEYOR_RIGHT]: 'right',
+  [TILE_CONVEYOR_UP]: 'up',
+  [TILE_CONVEYOR_DOWN]: 'down',
+};
+
+/** Characters a sector layout may use (also the alphabet of editor share codes). */
+export const TILE_CHARS = '.BSWFI<>^vXtblr';
 
 export const TILE_GRID_SIZE = 13;
 export const SUB_GRID_SIZE = 26;
@@ -269,6 +287,207 @@ export const STAGES = [
     ],
     wave: buildWave({ scout: 2, raider: 5, gunner: 4, heavy: 5 }),
   },
+  {
+    id: 11,
+    name: "Conveyor Yard",
+    grid: [
+      '.............',
+      '.BB.>>>>>.BB.',
+      '.BB.......BB.',
+      '....S...S....',
+      '.<<<<...>>>>.',
+      '.....BBB.....',
+      '.SS..B.B..SS.',
+      '.....B.B.....',
+      '.>>>>...<<<<.',
+      '..B.......B..',
+      '..B.BB.BB.B..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 4, raider: 5, gunner: 4, heavy: 3 }),
+  },
+  {
+    id: 12,
+    name: "Minefield",
+    grid: [
+      '.............',
+      '..X...X...X..',
+      '.B.B.B.B.B.B.',
+      '.....X.X.....',
+      '.SS.......SS.',
+      '..X.BBBBB.X..',
+      '.....X.X.....',
+      '.B.B.....B.B.',
+      '.B.B.X.X.B.B.',
+      '..X.......X..',
+      '..B.BB.BB.B..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 4, raider: 5, gunner: 4, heavy: 3 }),
+  },
+  {
+    id: 13,
+    name: "Frozen Belts",
+    grid: [
+      '.............',
+      '.III.SSS.III.',
+      '.III.....III.',
+      '..vv.BBB.vv..',
+      '..vv.B.B.vv..',
+      '.....III.....',
+      '.>>>.III.<<<.',
+      '.B.........B.',
+      '.B.SS.X.SS.B.',
+      '..I.......I..',
+      '..IIBB.BBII..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 3, raider: 6, gunner: 4, heavy: 3 }),
+  },
+  {
+    id: 14,
+    name: "River Mines",
+    grid: [
+      '.............',
+      '.B.B.WWW.B.B.',
+      '.B.B.WWW.B.B.',
+      '.....X.X.....',
+      'WW.SS...SS.WW',
+      'WW....F....WW',
+      '...BB.F.BB...',
+      '.X..B.F.B..X.',
+      '.WW.......WW.',
+      '.WW.BB.BB.WW.',
+      '..X.......X..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 3, raider: 5, gunner: 5, heavy: 3 }),
+  },
+  {
+    id: 15,
+    name: "Assembly Line",
+    grid: [
+      '.............',
+      '.>>>>>.<<<<<.',
+      '.SBBBS.SBBBS.',
+      '.............',
+      '.<<<<<.>>>>>.',
+      '.B...B.B...B.',
+      '.B.X.B.B.X.B.',
+      '.B...B.B...B.',
+      '.>>>>...<<<<.',
+      '..SS.....SS..',
+      '..B.BB.BB.B..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 2, raider: 6, gunner: 5, heavy: 3 }),
+  },
+  {
+    id: 16,
+    name: "Steel Maze",
+    grid: [
+      '.............',
+      '.S.SSSSSSS.S.',
+      '.S.........S.',
+      '.S.SSS.SSS.S.',
+      '...S.....S...',
+      '.B.S.BXB.S.B.',
+      '.B...B.B...B.',
+      '.BSS.....SSB.',
+      '.....S.S.....',
+      '.BB.SS.SS.BB.',
+      '..B.......B..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 2, raider: 5, gunner: 5, heavy: 4 }),
+  },
+  {
+    id: 17,
+    name: "Forest Traps",
+    grid: [
+      '.............',
+      '.FFF.FFF.FFF.',
+      '.FXF.FBF.FXF.',
+      '.FFF.....FFF.',
+      '.....FXF.....',
+      '.BB..FFF..BB.',
+      '..B.......B..',
+      '.FF.BB.BB.FF.',
+      '.FX.......XF.',
+      '.FF.SS.SS.FF.',
+      '..B.......B..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 2, raider: 5, gunner: 4, heavy: 5 }),
+  },
+  {
+    id: 18,
+    name: "Twin Rivers",
+    grid: [
+      '.............',
+      '.B.WW...WW.B.',
+      '.B.WW.S.WW.B.',
+      '...vv...vv...',
+      '.S.vv.B.vv.S.',
+      '...WW.B.WW...',
+      '.X.WW...WW.X.',
+      '.....>.<.....',
+      '.BB.BB.BB.BB.',
+      '..X.......X..',
+      '..B.BB.BB.B..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 1, raider: 5, gunner: 5, heavy: 5 }),
+  },
+  {
+    id: 19,
+    name: "Gauntlet",
+    grid: [
+      '.............',
+      '.>>>>>>>>>>>.',
+      '.B.B.B.B.B.B.',
+      '.X.........X.',
+      '.S.SBBSBBS.S.',
+      '.....X.X.....',
+      '.<<<<<.<<<<<.',
+      '.B.B.S.S.B.B.',
+      '..X.......X..',
+      '.SS.BB.BB.SS.',
+      '..B.......B..',
+      '.............',
+      '......E......',
+    ],
+    wave: buildWave({ scout: 1, raider: 4, gunner: 6, heavy: 5 }),
+  },
+  {
+    id: 20,
+    name: "Titan's Keep",
+    boss: true,
+    grid: [
+      '.............',
+      '.S.S.....S.S.',
+      '.S.S.BBB.S.S.',
+      '.....B.B.....',
+      '.SSS.....SSS.',
+      '.B.........B.',
+      '.B.X.SSS.X.B.',
+      '.B.........B.',
+      '.>>>.....<<<.',
+      '..BB.S.S.BB..',
+      '..B.BB.BB.B..',
+      '.............',
+      '......E......',
+    ],
+    wave: [...buildWave({ scout: 2, raider: 4, gunner: 4, heavy: 5 }), 'titan'],
+  },
 ];
 
 /**
@@ -277,7 +496,16 @@ export const STAGES = [
  */
 export function buildStageGrid(stageNumber) {
   const idx = ((stageNumber - 1) % STAGES.length + STAGES.length) % STAGES.length;
-  const stage = STAGES[idx];
+  return buildGridFromLayout(STAGES[idx].grid);
+}
+
+/**
+ * Builds the 26x26 sub-tile grid for any 13-row layout (built-in sectors and
+ * editor-made ones). Spawn points, the Power Core and its fortress are always
+ * forced into place, so no layout can block them.
+ */
+export function buildGridFromLayout(layout) {
+  const stage = { grid: layout };
   const grid = new Uint8Array(SUB_GRID_SIZE * SUB_GRID_SIZE);
 
   const setSub = (sx, sy, val) => {
@@ -305,6 +533,11 @@ export function buildStageGrid(stageNumber) {
         case 'W': setTile(tx, ty, TILE_WATER); break;
         case 'F': setTile(tx, ty, TILE_FOREST); break;
         case 'I': setTile(tx, ty, TILE_ICE); break;
+        case '<': setTile(tx, ty, TILE_CONVEYOR_LEFT); break;
+        case '>': setTile(tx, ty, TILE_CONVEYOR_RIGHT); break;
+        case '^': setTile(tx, ty, TILE_CONVEYOR_UP); break;
+        case 'v': setTile(tx, ty, TILE_CONVEYOR_DOWN); break;
+        case 'X': setTile(tx, ty, TILE_MINE); break;
         case 't':
           setSub(tx * 2, ty * 2, TILE_BRICK);
           setSub(tx * 2 + 1, ty * 2, TILE_BRICK);
@@ -348,4 +581,89 @@ export function buildStageGrid(stageNumber) {
 export function getStageMeta(stageNumber) {
   const idx = ((stageNumber - 1) % STAGES.length + STAGES.length) % STAGES.length;
   return STAGES[idx];
+}
+
+/* ---------------- Sector editor share codes ----------------
+ * A code is "IB1-" + base64url of the 169 tile characters, 4 bits each
+ * (index into TILE_CHARS). 85 bytes -> 114 characters. Cells the game always
+ * overrides (spawns, Power Core, fortress) are stored as '.'.
+ */
+const CODE_PREFIX = 'IB1-';
+
+/** Tile positions the editor may not change: enemy spawns, player spawn, the core row block. */
+export function isLockedTile(tx, ty) {
+  if (ty === 0 && (tx === 0 || tx === 6 || tx === 12)) return true;
+  if (ty === 12 && (tx === 4 || tx === 5 || tx === 6 || tx === 7)) return true;
+  if (ty === 11 && (tx === 5 || tx === 6 || tx === 7)) return true;
+  return false;
+}
+
+/** An empty 13x13 layout with only the Power Core marker. */
+export function emptyLayout() {
+  return Array.from({ length: TILE_GRID_SIZE }, (_, ty) =>
+    ty === 12 ? '......E......' : '.'.repeat(TILE_GRID_SIZE)
+  );
+}
+
+function toBase64Url(bytes) {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64 = typeof btoa === 'function' ? btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(text) {
+  const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  const bin = typeof atob === 'function' ? atob(padded) : Buffer.from(padded, 'base64').toString('binary');
+  return Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+}
+
+/** Layout (13 strings of 13 chars) -> share code. */
+export function encodeSectorCode(layout) {
+  const nibbles = [];
+  for (let ty = 0; ty < TILE_GRID_SIZE; ty++) {
+    for (let tx = 0; tx < TILE_GRID_SIZE; tx++) {
+      const ch = isLockedTile(tx, ty) ? '.' : (layout[ty] || '')[tx] || '.';
+      const v = TILE_CHARS.indexOf(ch);
+      nibbles.push(v < 0 ? 0 : v);
+    }
+  }
+  const bytes = new Uint8Array(Math.ceil(nibbles.length / 2));
+  for (let i = 0; i < nibbles.length; i += 2) {
+    bytes[i / 2] = (nibbles[i] << 4) | (nibbles[i + 1] || 0);
+  }
+  return CODE_PREFIX + toBase64Url(bytes);
+}
+
+/** Share code -> layout, or null when the code is not valid. */
+export function decodeSectorCode(code) {
+  const text = String(code || '').trim();
+  if (!text.startsWith(CODE_PREFIX)) return null;
+  let bytes;
+  try {
+    bytes = fromBase64Url(text.slice(CODE_PREFIX.length));
+  } catch {
+    return null;
+  }
+  const cells = TILE_GRID_SIZE * TILE_GRID_SIZE;
+  if (bytes.length !== Math.ceil(cells / 2)) return null;
+  const chars = [];
+  for (let i = 0; i < cells; i++) {
+    const b = bytes[i >> 1];
+    const v = i % 2 === 0 ? b >> 4 : b & 0x0f;
+    if (v >= TILE_CHARS.length) return null;
+    chars.push(TILE_CHARS[v]);
+  }
+  const layout = [];
+  for (let ty = 0; ty < TILE_GRID_SIZE; ty++) {
+    layout.push(chars.slice(ty * TILE_GRID_SIZE, (ty + 1) * TILE_GRID_SIZE).join(''));
+  }
+  layout[12] = layout[12].slice(0, 6) + 'E' + layout[12].slice(7);
+  return layout;
+}
+
+/** Enemy wave used for editor-made sectors. */
+export function customWave() {
+  return buildWave({ scout: 5, raider: 4, gunner: 4, heavy: 3 });
 }

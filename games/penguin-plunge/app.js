@@ -8,6 +8,10 @@ import {
   nextRound,
   getBoardWords,
   normalizeLetter,
+  solvePhrase,
+  sanitizeCustomPhrase,
+  sanitizeCustomClue,
+  SOLVE_BONUS,
 } from './engine.js';
 
 const HELP_HTML = `
@@ -17,6 +21,8 @@ const HELP_HTML = `
     <li><strong>Auto-Revealed Punctuation:</strong> Spaces, apostrophes, hyphens, and punctuation are shown automatically — only guess letters <strong>A–Z</strong>.</li>
     <li><strong>10-Round Arcade:</strong> Clear 10 progressively trickier rounds to win the <strong>Penguin Champion Trophy</strong> (+1,000 bonus).</li>
     <li><strong>Endless Streak:</strong> Keep solving phrases as long as you can to push your high score and streak multiplier.</li>
+    <li><strong>Solve it:</strong> Know the answer? Tap <strong>Solve it</strong> and type the whole phrase. Right = every hidden letter scores plus <strong>+${SOLVE_BONUS}</strong>; wrong = one miss.</li>
+    <li><strong>2 Players:</strong> One player types a secret phrase (and an optional clue), then hands the device over to guess.</li>
     <li><strong>Scoring:</strong> Earn points per revealed letter × streak multiplier, plus a <strong>+250</strong> round bonus and <strong>+300</strong> flawless bonus for clears with no misses!</li>
   </ul>
 `;
@@ -26,13 +32,26 @@ initGameShell({
   id: 'penguin-plunge',
   title: 'Penguin Plunge',
   subtitle: '4-Miss Phrase Puzzle',
-  accent: '#22c55e',
+  accent: '#0ea5e9',
   helpHtml: HELP_HTML,
 });
 
 // DOM references
 const modeClassicBtn = document.getElementById('modeClassicBtn');
 const modeEndlessBtn = document.getElementById('modeEndlessBtn');
+const modeDuoBtn = document.getElementById('modeDuoBtn');
+const appEl = document.getElementById('ppApp');
+const duoSetupEl = document.getElementById('duoSetup');
+const duoFormEl = document.getElementById('duoForm');
+const duoPhraseEl = document.getElementById('duoPhrase');
+const duoToggleEl = document.getElementById('duoToggle');
+const duoClueEl = document.getElementById('duoClue');
+const duoErrorEl = document.getElementById('duoError');
+const duoCancelEl = document.getElementById('duoCancel');
+const solveBtn = document.getElementById('solveBtn');
+const solveFormEl = document.getElementById('solveForm');
+const solveInputEl = document.getElementById('solveInput');
+const solveCancelEl = document.getElementById('solveCancel');
 const roundValueEl = document.getElementById('roundValue');
 const scoreValueEl = document.getElementById('scoreValue');
 const streakValueEl = document.getElementById('streakValue');
@@ -105,6 +124,8 @@ function triggerMascotHop() {
 }
 
 function persistStats({ finishedRun = false, wonRound = false } = {}) {
+  // 2-player phrases are typed by a friend, so they don't count toward records
+  if (state.mode === 'duo') return;
   const highScore = Math.max(savedStats.highScore || 0, state.score);
   const bestStreak = Math.max(savedStats.bestStreak || 0, state.bestStreak);
   const gamesPlayed = (savedStats.gamesPlayed || 0) + (finishedRun ? 1 : 0);
@@ -144,6 +165,14 @@ function renderHud() {
   modeClassicBtn.setAttribute('aria-selected', String(state.mode === 'classic'));
   modeEndlessBtn.classList.toggle('is-active', state.mode === 'endless');
   modeEndlessBtn.setAttribute('aria-selected', String(state.mode === 'endless'));
+  const duoActive = state.mode === 'duo' || isSetupOpen();
+  modeDuoBtn.classList.toggle('is-active', duoActive);
+  modeDuoBtn.setAttribute('aria-selected', String(duoActive));
+  if (duoActive) {
+    modeClassicBtn.classList.remove('is-active');
+    modeEndlessBtn.classList.remove('is-active');
+  }
+  categorySelectEl.disabled = state.mode === 'duo';
 
   roundValueEl.textContent =
     state.mode === 'classic' ? `${state.round} / ${state.totalRounds}` : `#${state.round}`;
@@ -244,6 +273,17 @@ function renderResultBanner() {
 
   const action = state.lastAction || {};
 
+  if (state.mode === 'duo') {
+    const won = state.status !== 'lost';
+    resultBannerEl.classList.toggle('is-loss', !won);
+    resultBadgeEl.textContent = won ? '🎉 PLAYER 2 SOLVED IT!' : '💦 THE ICE BROKE!';
+    resultDetailEl.textContent = won
+      ? `Solved with ${state.strikes} miss${state.strikes === 1 ? '' : 'es'} • ${state.score.toLocaleString()} pts`
+      : 'The phrase is shown above. Swap roles and go again!';
+    resultActionBtn.textContent = 'New Phrase';
+    return;
+  }
+
   if (state.status === 'round_won') {
     const totalRoundBonus = (action.pointsEarned || 0) + (action.bonusEarned || 0);
     resultBadgeEl.textContent = action.flawless ? '✨ FLAWLESS ROUND!' : '🎉 ROUND CLEAR!';
@@ -262,16 +302,70 @@ function renderResultBanner() {
   }
 }
 
+function renderSolve() {
+  const isPlaying = state.status === 'playing';
+  solveBtn.disabled = !isPlaying;
+  if (!isPlaying) closeSolveForm();
+}
+
 function renderAll() {
   renderHud();
   renderStage();
   renderBoard();
   renderKeyboard();
   renderResultBanner();
+  renderSolve();
+}
+
+// ---------- Solve it ----------
+function openSolveForm() {
+  if (state.status !== 'playing') return;
+  audio.play('uiClick');
+  solveFormEl.hidden = false;
+  appEl.classList.add('is-solving');
+  solveInputEl.value = '';
+  solveInputEl.focus();
+}
+
+function closeSolveForm() {
+  solveFormEl.hidden = true;
+  appEl.classList.remove('is-solving');
+  if (document.activeElement === solveInputEl) solveInputEl.blur();
+}
+
+// ---------- 2-player setup ----------
+function isSetupOpen() {
+  return !duoSetupEl.hidden;
+}
+
+function setPhraseVisible(visible) {
+  duoPhraseEl.type = visible ? 'text' : 'password';
+  duoToggleEl.textContent = visible ? 'Hide' : 'Show';
+  duoToggleEl.setAttribute('aria-pressed', String(visible));
+}
+
+function showDuoSetup() {
+  closeSolveForm();
+  duoSetupEl.hidden = false;
+  appEl.classList.add('is-setup');
+  duoPhraseEl.value = '';
+  duoClueEl.value = '';
+  duoErrorEl.textContent = '';
+  setPhraseVisible(false);
+  renderHud();
+  duoPhraseEl.focus();
+}
+
+function hideDuoSetup() {
+  duoSetupEl.hidden = true;
+  appEl.classList.remove('is-setup');
 }
 
 function startNewGame(mode = state.mode, category = state.categoryFilter) {
+  hideDuoSetup();
+  closeSolveForm();
   lastRevealedLetter = null;
+  if (mode === 'duo') mode = 'classic';
   state = createGame({ mode, phrases: PHRASES, category });
   setSpeech(pickQuip('start'));
   renderAll();
@@ -286,9 +380,21 @@ function handleGuess(rawLetter) {
   if (!result.valid) return;
 
   state = nextState;
+  reactToResult(result, result.hit ? result.letter : null);
+}
 
+function handleSolve(attempt) {
+  const { state: nextState, result } = solvePhrase(state, attempt);
+  if (!result.valid) return;
+  state = nextState;
+  closeSolveForm();
+  reactToResult(result, null);
+}
+
+/** Sound, speech and stats after a letter guess or a solve attempt. */
+function reactToResult(result, revealedLetter) {
   if (result.hit) {
-    lastRevealedLetter = result.letter;
+    lastRevealedLetter = revealedLetter;
 
     if (result.status === 'arcade_won') {
       audio.play('phraseWin');
@@ -323,6 +429,10 @@ function handleGuess(rawLetter) {
 
 function handleResultAction() {
   audio.play('uiClick');
+  if (state.mode === 'duo') {
+    showDuoSetup();
+    return;
+  }
   if (state.status === 'round_won') {
     lastRevealedLetter = null;
     state = nextRound(state, { phrases: PHRASES });
@@ -354,6 +464,58 @@ modeEndlessBtn.addEventListener('click', () => {
   startNewGame('endless', state.categoryFilter);
 });
 
+modeDuoBtn.addEventListener('click', () => {
+  if (isSetupOpen()) return;
+  audio.play('uiClick');
+  showDuoSetup();
+});
+
+duoToggleEl.addEventListener('click', () => {
+  setPhraseVisible(duoPhraseEl.type === 'password');
+});
+
+duoCancelEl.addEventListener('click', () => {
+  audio.play('uiClick');
+  startNewGame('classic', state.categoryFilter === 'All' ? 'All' : state.categoryFilter);
+});
+
+duoFormEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const check = sanitizeCustomPhrase(duoPhraseEl.value);
+  if (!check.valid) {
+    audio.play('phraseMiss');
+    duoErrorEl.textContent = check.error;
+    duoPhraseEl.focus();
+    return;
+  }
+  audio.play('uiClick');
+  hideDuoSetup();
+  lastRevealedLetter = null;
+  state = createGame({
+    mode: 'duo',
+    fixedPhrase: { phrase: check.phrase, category: sanitizeCustomClue(duoClueEl.value), difficulty: 1 },
+  });
+  duoPhraseEl.value = '';
+  setSpeech('Player 2, your turn! Keep me dry!');
+  renderAll();
+});
+
+solveBtn.addEventListener('click', openSolveForm);
+solveCancelEl.addEventListener('click', () => {
+  audio.play('uiClick');
+  closeSolveForm();
+});
+solveFormEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  handleSolve(solveInputEl.value);
+});
+solveInputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeSolveForm();
+  }
+});
+
 categorySelectEl.addEventListener('change', () => {
   audio.play('uiClick');
   startNewGame(state.mode, categorySelectEl.value);
@@ -362,7 +524,7 @@ categorySelectEl.addEventListener('change', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen()) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen() || isSetupOpen()) return;
   const activeTag = document.activeElement?.tagName;
   if (activeTag === 'SELECT' || activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
     return;

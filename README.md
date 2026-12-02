@@ -4,11 +4,11 @@ A retro-style arcade and word game collection that runs entirely in the browser.
 
 | # | Game | Genre | What you do |
 |---|------|-------|-------------|
-| 1 | **Word Twister** | Word | Unscramble 6- and 7-letter racks. Find the full-length word to qualify for the next round. Classic (timed/untimed), Rush, and 7-Letter Master modes. |
-| 2 | **Penguin Plunge** | Phrase | Guess the hidden phrase letter by letter. Every miss cracks the ice; four misses and the penguin goes for a swim. 10-round arcade or endless streak. |
-| 3 | **Hangman** | Word | Classic six-strike word guessing with categories, difficulty levels, hints, and 2-player pass-and-play. |
-| 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, safe first click, chording, flag mode, and zoom. |
-| 5 | **Iron Bastion** | Arcade | Top-down tank defense. Protect the Power Core through 10 sectors of destructible walls, water, ice, and forest, with six power-ups. |
+| 1 | **Word Twister** | Word | Unscramble 6- and 7-letter racks (1,375 of them, about 6,000 common words). Find the full-length word to qualify. Bonus points for less common words, a Hint button, and Classic (timed/untimed), Rush, and 7-Letter Master modes. |
+| 2 | **Penguin Plunge** | Phrase | Guess the hidden phrase letter by letter (415 phrases, 11 categories). Every miss cracks the ice; four misses and the penguin goes for a swim. Solve-it guesses, 10-round arcade, endless streak, and 2-player pass-and-play. |
+| 3 | **Hangman** | Word | Classic six-strike word guessing: 675 words and phrases in 10 categories, difficulty levels, hints, and 2-player pass-and-play. |
+| 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, optional no-guess boards (always solvable by logic), per-board stats, safe first click, chording, flag mode, and zoom. |
+| 5 | **Iron Bastion** | Arcade | Top-down tank defense. Protect the Power Core through 20 sectors (conveyor belts and land mines from sector 11, a boss in sector 20), three difficulty levels, continue, game controller support, and a sector editor with shareable codes. |
 
 Scores, streaks, best times, and the Sound/CRT settings are saved in `localStorage`.
 
@@ -17,7 +17,7 @@ Scores, streaks, best times, and the Sound/CRT settings are saved in `localStora
 - **Launcher:** press <kbd>1</kbd>–<kbd>5</kbd> to jump into a game.
 - **Word games:** type letters on a physical keyboard or tap the on-screen keys.
 - **Minesweeper:** left-click/tap to dig, right-click or long-press (touch) to flag, <kbd>F</kbd> toggles flag mode, <kbd>R</kbd> restarts.
-- **Iron Bastion:** arrows/WASD to move, <kbd>Space</kbd>/<kbd>Z</kbd> to fire, <kbd>P</kbd>/<kbd>Esc</kbd> to pause. Touch devices get a D-pad and fire button.
+- **Iron Bastion:** arrows/WASD to move, <kbd>Space</kbd>/<kbd>Z</kbd> to fire, <kbd>P</kbd>/<kbd>Esc</kbd> to pause. Touch devices get a D-pad and fire button; game controllers work too (D-pad/stick, A/B/triggers, Start).
 
 Every game has a **?** button with full rules.
 
@@ -32,6 +32,14 @@ python -m http.server 8000
 ```
 
 Then open `http://localhost:8000` (or the port `serve` prints).
+
+## Word list
+
+Word Twister's list is generated from [SCOWL](http://wordlist.aspell.net/) (see [CREDITS.md](CREDITS.md)). To rebuild it, download and unpack a SCOWL release, then run:
+
+```bash
+node tools/build-wordlist.mjs <path-to-scowl>/final
+```
 
 ## Tests
 

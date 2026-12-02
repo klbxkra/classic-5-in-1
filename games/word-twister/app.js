@@ -16,6 +16,8 @@ import {
   endRound,
   nextRound,
   getWordColumns,
+  useHint,
+  HINT_COST,
 } from './engine.js';
 
 const HELP_HTML = `
@@ -25,7 +27,9 @@ const HELP_HTML = `
     <li><strong>Rush Mode:</strong> 3:00 continuous clock — every pangram awards <strong>+30s</strong> and immediately jumps to the next rack!</li>
     <li><strong>7-Letter Master:</strong> 7-letter racks with massive +1,500 pangram bonuses.</li>
     <li><strong>Scoring:</strong> 3-letter = 100 • 4-letter = 200 • 5-letter = 350 • 6-letter = 600 (+1,000 pangram) • 7-letter = 1,000 (+1,500 pangram) • Clear All = +500.</li>
-    <li><strong>Desktop Controls:</strong> Type <strong>A–Z</strong>, <strong>Backspace</strong>, <strong>Enter</strong> to submit, <strong>Space</strong> to Twist, <strong>Esc</strong> to Clear.</li>
+    <li><strong>Bonus words:</strong> Real but less common words aren't on the board, but they still score extra points.</li>
+    <li><strong>Hint:</strong> Reveals the next letter of a word you haven't found (-${HINT_COST} pts). It aims at the qualifying word first.</li>
+    <li><strong>Desktop Controls:</strong> Type <strong>A–Z</strong>, <strong>Backspace</strong>, <strong>Enter</strong> to submit, <strong>Space</strong> to Twist, <strong>Esc</strong> to Clear, <strong>?</strong> for a Hint.</li>
   </ul>
 `;
 
@@ -68,6 +72,7 @@ const enterBtn = document.getElementById('enterBtn');
 const lastWordBtn = document.getElementById('lastWordBtn');
 const clearBtn = document.getElementById('clearBtn');
 const roundEndBtn = document.getElementById('roundEndBtn');
+const hintBtn = document.getElementById('hintBtn');
 
 let savedStats = storage.getGameStats('word-twister') || {
   highScore: 0,
@@ -189,15 +194,20 @@ function renderHud() {
 }
 
 function renderWordBoard() {
-  foundCounterEl.textContent = `${state.foundWords.length} / ${state.validWords.length} words`;
+  const bonusCount = (state.bonusFound || []).length;
+  foundCounterEl.textContent =
+    `${state.foundWords.length} / ${state.validWords.length} words` +
+    (bonusCount ? ` · +${bonusCount} bonus` : '');
 
   feedbackLineEl.className = 'feedback-line';
   if (state.lastFeedback) {
     feedbackLineEl.textContent = state.lastFeedback.message;
     if (state.lastFeedback.type === 'pangram' || state.lastFeedback.type === 'lightning_advance') {
       feedbackLineEl.classList.add('is-pangram');
-    } else if (state.lastFeedback.type === 'correct') {
+    } else if (state.lastFeedback.type === 'correct' || state.lastFeedback.type === 'bonus') {
       feedbackLineEl.classList.add('is-good');
+    } else if (state.lastFeedback.type === 'hint') {
+      feedbackLineEl.classList.add('is-hint');
     } else {
       feedbackLineEl.classList.add('is-bad');
     }
@@ -233,12 +243,14 @@ function renderWordBoard() {
       if (item.length === state.rackSize) slotEl.classList.add('is-pangram');
 
       const showLetters = item.found || item.missed;
-      for (const ch of item.word) {
+      [...item.word].forEach((ch, i) => {
         const cell = document.createElement('span');
         cell.className = 'slot-cell';
-        cell.textContent = showLetters ? ch : '\u00A0';
+        const hinted = !showLetters && i < item.hintLetters;
+        if (hinted) cell.classList.add('is-hint');
+        cell.textContent = showLetters || hinted ? ch : '\u00A0';
         slotEl.appendChild(cell);
-      }
+      });
       listEl.appendChild(slotEl);
     }
 
@@ -325,6 +337,7 @@ function renderTraysAndControls() {
   enterBtn.disabled = !isPlaying || state.guessTileIds.length < 3;
   lastWordBtn.disabled = !isPlaying || !state.lastSubmittedWord;
   clearBtn.disabled = !isPlaying || state.guessTileIds.length === 0;
+  hintBtn.disabled = !isPlaying;
   roundEndBtn.disabled = !isPlaying;
   roundEndBtn.classList.toggle('is-qualified', isPlaying && state.qualified);
   roundEndBtn.textContent = state.qualified && state.mode !== 'lightning' ? 'NEXT RND' : 'GIVE UP';
@@ -347,6 +360,20 @@ function handleTwist() {
   setTimeout(() => {
     twistAnimActive = false;
   }, 260);
+}
+
+function handleHint() {
+  if (!state || state.status !== 'playing') return;
+  const { state: nextState, result } = useHint(state);
+  state = nextState;
+  if (!result.ok) {
+    audio.play('wrong');
+    renderWordBoard();
+    return;
+  }
+  audio.play('hint');
+  renderHud();
+  renderWordBoard();
 }
 
 function handleSubmit() {
@@ -456,6 +483,7 @@ clearBtn.addEventListener('click', () => {
 });
 
 roundEndBtn.addEventListener('click', handleRoundEndBtn);
+hintBtn.addEventListener('click', handleHint);
 
 // Desktop Physical Keyboard Support
 window.addEventListener('keydown', (e) => {
@@ -482,6 +510,9 @@ window.addEventListener('keydown', (e) => {
       state = removeLastTile(state);
       renderTraysAndControls();
     }
+  } else if (e.key === '?') {
+    e.preventDefault();
+    handleHint();
   } else if (e.key === 'Escape') {
     e.preventDefault();
     if (state.guessTileIds.length > 0) {

@@ -3,9 +3,9 @@
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
-import { BastionEngine, ENEMY_SPECS, STAGES } from './engine.js';
+import { BastionEngine, ENEMY_SPECS, STAGES, DIFFICULTY } from './engine.js';
 import { BastionRenderer } from './renderer.js';
-import { getStageMeta, ENEMIES_PER_STAGE } from './maps.js';
+import { getStageMeta, ENEMIES_PER_STAGE, decodeSectorCode } from './maps.js';
 
 const HELP_HTML = `
   <div class="bc-help">
@@ -15,6 +15,7 @@ const HELP_HTML = `
       <li><strong>Move:</strong> Arrow Keys / WASD, or slide your thumb on the virtual <strong>D-Pad</strong></li>
       <li><strong>Fire:</strong> Space / Z, or hold the red <strong>FIRE</strong> button</li>
       <li><strong>Pause:</strong> P key or <strong>PAUSE</strong> button</li>
+      <li><strong>Game controller:</strong> D-pad or left stick to move, A / B / triggers to fire, Start to pause</li>
     </ul>
     <h4>Terrain</h4>
     <ul>
@@ -23,6 +24,15 @@ const HELP_HTML = `
       <li><strong>Water:</strong> Blocks tanks; shells fly over</li>
       <li><strong>Forest:</strong> Hides tanks beneath canopy</li>
       <li><strong>Ice:</strong> Slippery momentum</li>
+      <li><strong>Conveyor belts</strong> (sectors 11+): push tanks the way the arrows point</li>
+      <li><strong>Land mines</strong> (sectors 11+): blow up the first tank that drives over them; shells pass over</li>
+    </ul>
+    <h4>Campaign</h4>
+    <ul>
+      <li>Sectors 1–10 are open from the start; 11–20 unlock as you reach them. Sector 20 ends with a boss.</li>
+      <li><strong>Continue</strong> starts from the furthest sector you've reached; <strong>Retry Sector</strong> replays the one you lost.</li>
+      <li><strong>Difficulty:</strong> Easy = 5 lives and calmer enemies, Hard = 2 lives and faster, sharper enemies.</li>
+      <li><strong>Sector editor:</strong> draw your own sector and share it as a link or code.</li>
     </ul>
     <h4>Power-Ups (shoot tanks with a blinking gold beacon)</h4>
     <ul>
@@ -36,7 +46,7 @@ const HELP_HTML = `
   </div>
 `;
 
-initGameShell({
+const shell = initGameShell({
   id: 'iron-bastion',
   title: 'Iron Bastion',
   subtitle: 'Tank Defense Arcade',
@@ -45,7 +55,32 @@ initGameShell({
 });
 
 const savedStats = storage.getGameStats('iron-bastion');
-const engine = new BastionEngine({ highScore: savedStats.highScore || 0 });
+const DIFFICULTY_KEY = 'iron-bastion:difficulty';
+const engine = new BastionEngine({
+  highScore: savedStats.highScore || 0,
+  difficulty: storage.get(DIFFICULTY_KEY, 'normal'),
+});
+
+// An editor-made sector arrives as ?sector=IB1-... in the link
+const sharedCode = new URLSearchParams(window.location.search).get('sector');
+let customLayout = sharedCode ? decodeSectorCode(sharedCode) : null;
+
+/** Furthest sector reached in the campaign (sectors 1-10 are always open). */
+function highestSector() {
+  const s = storage.getGameStats('iron-bastion');
+  return Math.max(1, Math.min(STAGES.length, Number(s.extra?.highestSector) || 1));
+}
+
+function unlockedSectors() {
+  return Math.min(STAGES.length, Math.max(10, highestSector()));
+}
+
+function noteSectorReached() {
+  if (engine.customLayout) return;
+  if (engine.stage > highestSector()) {
+    storage.updateGameStats('iron-bastion', { extra: { highestSector: engine.stage } });
+  }
+}
 const canvas = document.getElementById('bc-canvas');
 const renderer = new BastionRenderer(canvas);
 
@@ -72,6 +107,14 @@ const els = {
   titleStageName: document.getElementById('title-stage-name'),
   titleHi: document.getElementById('title-hi'),
   titleBestStreak: document.getElementById('title-best-streak'),
+  titleNote: document.getElementById('title-note'),
+  btnContinue: document.getElementById('btn-continue'),
+  btnRetrySector: document.getElementById('btn-retry-sector'),
+  btnNextStage: document.getElementById('btn-next-stage'),
+  btnEditSector: document.getElementById('btn-edit-sector'),
+  btnStagePrev: document.getElementById('btn-stage-prev'),
+  btnStageNext: document.getElementById('btn-stage-next'),
+  diffButtons: [...document.querySelectorAll('[data-diff]')],
 
   clearStageLabel: document.getElementById('clear-stage-label'),
   tallyScout: document.getElementById('tally-scout'),
@@ -110,6 +153,8 @@ function playEvents(events) {
 }
 
 function persistStats(wonStage = false) {
+  // Editor-made sectors can be made trivially easy, so they don't count toward records
+  if (engine.customLayout) return;
   const current = storage.getGameStats('iron-bastion');
   storage.updateGameStats('iron-bastion', {
     highScore: Math.max(current.highScore || 0, engine.highScore, engine.score),
@@ -119,6 +164,7 @@ function persistStats(wonStage = false) {
 }
 
 function recordGamePlayed() {
+  if (customLayout) return;
   const current = storage.getGameStats('iron-bastion');
   storage.updateGameStats('iron-bastion', {
     gamesPlayed: (current.gamesPlayed || 0) + 1,
@@ -126,9 +172,28 @@ function recordGamePlayed() {
 }
 
 function updateTitleMeta() {
-  const meta = getStageMeta(engine.selectedStage);
-  els.titleStageNum.textContent = `SECTOR ${String(engine.selectedStage).padStart(2, '0')}`;
-  els.titleStageName.textContent = meta.name;
+  if (customLayout) {
+    els.titleStageNum.textContent = 'CUSTOM';
+    els.titleStageName.textContent = 'Shared sector';
+    els.titleNote.hidden = false;
+    els.titleNote.textContent = '◀ ▶ returns to the campaign';
+    els.btnContinue.hidden = true;
+  } else {
+    const meta = getStageMeta(engine.selectedStage);
+    els.titleStageNum.textContent = `SECTOR ${String(engine.selectedStage).padStart(2, '0')}`;
+    els.titleStageName.textContent = meta.name + (meta.boss ? ' · BOSS' : '');
+    const unlocked = unlockedSectors();
+    els.titleNote.hidden = unlocked >= STAGES.length;
+    els.titleNote.textContent = `Sectors ${unlocked + 1}–${STAGES.length} unlock as you reach them`;
+    const furthest = highestSector();
+    els.btnContinue.hidden = furthest <= 1;
+    els.btnContinue.textContent = `CONTINUE · SECTOR ${String(furthest).padStart(2, '0')}`;
+  }
+  for (const btn of els.diffButtons) {
+    const on = btn.dataset.diff === engine.difficulty;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  }
   const stats = storage.getGameStats('iron-bastion');
   els.titleHi.textContent = String(Math.max(stats.highScore || 0, engine.highScore));
   els.titleBestStreak.textContent = String(stats.bestStreak || 0);
@@ -144,18 +209,27 @@ function syncOverlays(phase) {
     updateTitleMeta();
   } else if (phase === 'stage_clear') {
     const k = engine.stageKills;
-    els.clearStageLabel.textContent = `SECTOR ${String(engine.stage).padStart(2, '0')} — ${getStageMeta(engine.stage).name.toUpperCase()}`;
+    const finale = !engine.customLayout && engine.stage >= STAGES.length;
+    els.clearStageLabel.textContent = engine.customLayout
+      ? 'CUSTOM SECTOR'
+      : `SECTOR ${String(engine.stage).padStart(2, '0')} — ${getStageMeta(engine.stage).name.toUpperCase()}${finale ? ' · CAMPAIGN COMPLETE!' : ''}`;
+    els.btnNextStage.textContent = engine.customLayout ? 'PLAY AGAIN ▶' : finale ? 'BACK TO SECTOR 01 ▶' : 'NEXT SECTOR ▶';
+    els.btnEditSector.hidden = !engine.customLayout;
+    if (engine.customLayout && sharedCode) els.btnEditSector.href = `./editor.html?sector=${encodeURIComponent(sharedCode)}`;
     els.tallyScout.textContent = `${k.scout} × ${ENEMY_SPECS.scout.points} = ${k.scout * ENEMY_SPECS.scout.points}`;
     els.tallyRaider.textContent = `${k.raider} × ${ENEMY_SPECS.raider.points} = ${k.raider * ENEMY_SPECS.raider.points}`;
     els.tallyGunner.textContent = `${k.gunner} × ${ENEMY_SPECS.gunner.points} = ${k.gunner * ENEMY_SPECS.gunner.points}`;
     els.tallyHeavy.textContent = `${k.heavy} × ${ENEMY_SPECS.heavy.points} = ${k.heavy * ENEMY_SPECS.heavy.points}`;
-    els.tallyTotal.textContent = String(k.scout + k.raider + k.gunner + k.heavy);
+    els.tallyTotal.textContent = String(k.scout + k.raider + k.gunner + k.heavy + (k.titan || 0));
     persistStats(true);
   } else if (phase === 'game_over') {
     els.goReason.textContent = engine.baseDestroyed ? 'POWER CORE DESTROYED' : 'ALL TANKS LOST';
     els.goScore.textContent = String(engine.score);
     els.goHi.textContent = String(engine.highScore);
     els.goCleared.textContent = String(engine.stagesCleared);
+    els.btnRetrySector.textContent = engine.customLayout
+      ? 'RETRY CUSTOM SECTOR'
+      : `RETRY SECTOR ${String(engine.stage).padStart(2, '0')}`;
     if (!statsSavedForRun) {
       statsSavedForRun = true;
       persistStats(false);
@@ -170,7 +244,7 @@ function syncHud() {
   els.hudLives.textContent = String(Math.max(0, snap.lives));
   const stars = '★'.repeat(snap.playerTier);
   els.hudTier.textContent = stars;
-  const stgStr = String(snap.stage).padStart(2, '0');
+  const stgStr = snap.custom ? 'C' : String(snap.stage).padStart(2, '0');
   els.hudStage.textContent = stgStr;
   // On the title screen show the full wave that is about to arrive
   const foes = snap.phase === 'title' ? ENEMIES_PER_STAGE : snap.remainingEnemies;
@@ -201,15 +275,20 @@ function syncHud() {
 }
 
 // Actions
-function startBattle() {
+function startBattle(fromStage = engine.selectedStage) {
   audio.unlock();
   audio.play('uiClick');
   statsSavedForRun = false;
   recordGamePlayed();
-  const events = engine.startGame(engine.selectedStage);
+  const events = customLayout ? engine.startCustom(customLayout) : engine.startGame(fromStage);
+  noteSectorReached();
   playEvents(events);
   syncOverlays(engine.phase);
   syncHud();
+}
+
+function retrySector() {
+  startBattle(engine.stage);
 }
 
 function restartCurrentStage() {
@@ -223,6 +302,7 @@ function restartCurrentStage() {
 function advanceNextStage() {
   audio.play('uiClick');
   const events = engine.nextStage();
+  noteSectorReached();
   playEvents(events);
   syncOverlays(engine.phase);
   syncHud();
@@ -230,7 +310,7 @@ function advanceNextStage() {
 
 function returnToTitle() {
   audio.play('uiClick');
-  engine.resetToTitle(engine.stage);
+  engine.resetToTitle(engine.customLayout ? engine.selectedStage : Math.min(engine.stage || 1, unlockedSectors()));
   syncOverlays(engine.phase);
   syncHud();
 }
@@ -243,26 +323,43 @@ function handleTogglePause() {
 }
 
 // Title / Overlay Buttons
-document.getElementById('btn-stage-prev').addEventListener('click', () => {
+function stepSector(delta) {
   audio.play('uiClick');
-  engine.selectedStage = engine.selectedStage <= 1 ? STAGES.length : engine.selectedStage - 1;
+  if (customLayout) {
+    customLayout = null; // leave the shared sector, back to the campaign list
+  } else {
+    const max = unlockedSectors();
+    engine.selectedStage = ((engine.selectedStage - 1 + delta + max) % max) + 1;
+  }
   engine.resetToTitle(engine.selectedStage);
   updateTitleMeta();
-});
+}
 
-document.getElementById('btn-stage-next').addEventListener('click', () => {
-  audio.play('uiClick');
-  engine.selectedStage = engine.selectedStage >= STAGES.length ? 1 : engine.selectedStage + 1;
-  engine.resetToTitle(engine.selectedStage);
-  updateTitleMeta();
-});
+els.btnStagePrev.addEventListener('click', () => stepSector(-1));
+els.btnStageNext.addEventListener('click', () => stepSector(1));
 
-document.getElementById('btn-start').addEventListener('click', startBattle);
+for (const btn of els.diffButtons) {
+  btn.addEventListener('click', () => {
+    audio.play('toggle');
+    engine.setDifficulty(btn.dataset.diff);
+    storage.set(DIFFICULTY_KEY, engine.difficulty);
+    updateTitleMeta();
+    syncHud();
+  });
+}
+
+els.btnContinue.addEventListener('click', () => {
+  engine.selectedStage = highestSector();
+  startBattle(engine.selectedStage);
+});
+els.btnRetrySector.addEventListener('click', retrySector);
+
+document.getElementById('btn-start').addEventListener('click', () => startBattle());
 document.getElementById('btn-resume').addEventListener('click', handleTogglePause);
 document.getElementById('btn-restart-stage').addEventListener('click', restartCurrentStage);
 document.getElementById('btn-quit-title').addEventListener('click', returnToTitle);
 document.getElementById('btn-next-stage').addEventListener('click', advanceNextStage);
-document.getElementById('btn-retry').addEventListener('click', startBattle);
+document.getElementById('btn-retry').addEventListener('click', () => startBattle());
 document.getElementById('btn-go-title').addEventListener('click', returnToTitle);
 
 for (const id of ['btn-pause', 'btn-pause-portrait', 'btn-side-pause']) {
@@ -289,16 +386,7 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'Enter') {
-    if (engine.phase === 'title') {
-      e.preventDefault();
-      startBattle();
-    } else if (engine.phase === 'stage_clear') {
-      e.preventDefault();
-      advanceNextStage();
-    } else if (engine.phase === 'game_over') {
-      e.preventDefault();
-      startBattle();
-    }
+    if (primaryAction()) e.preventDefault();
     return;
   }
 
@@ -442,6 +530,62 @@ for (const btn of fireButtons) {
   btn.addEventListener('pointercancel', releaseFire);
 }
 
+/** Enter / controller A or Start on a menu screen: the screen's main button. */
+function primaryAction() {
+  if (engine.phase === 'title') {
+    startBattle();
+  } else if (engine.phase === 'stage_clear') {
+    advanceNextStage();
+  } else if (engine.phase === 'game_over') {
+    retrySector();
+  } else {
+    return false;
+  }
+  return true;
+}
+
+// ---------- Game controllers (Gamepad API, standard mapping) ----------
+let padPrevious = [];
+
+function readGamepad() {
+  const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+  for (const pad of pads) {
+    if (!pad || !pad.connected) continue;
+    const pressed = (i) => Boolean(pad.buttons[i] && pad.buttons[i].pressed);
+    const justPressed = (i) => pressed(i) && !padPrevious[i];
+
+    let dir = null;
+    if (pressed(12)) dir = 'up';
+    else if (pressed(13)) dir = 'down';
+    else if (pressed(14)) dir = 'left';
+    else if (pressed(15)) dir = 'right';
+    else {
+      const ax = pad.axes[0] || 0;
+      const ay = pad.axes[1] || 0;
+      if (Math.max(Math.abs(ax), Math.abs(ay)) > 0.5) {
+        dir = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up';
+      }
+    }
+    const fire = [0, 1, 2, 3, 5, 7].some(pressed);
+
+    if (justPressed(9)) {
+      if (engine.phase === 'playing' || engine.phase === 'paused') handleTogglePause();
+      else primaryAction();
+    } else if (justPressed(0) && engine.phase !== 'playing' && engine.phase !== 'stage_intro') {
+      if (engine.phase === 'paused') handleTogglePause();
+      else primaryAction();
+    }
+
+    padPrevious = pad.buttons.map((b) => b.pressed);
+    return { dir, fire: fire && engine.phase === 'playing' };
+  }
+  padPrevious = [];
+  return { dir: null, fire: false };
+}
+
+window.addEventListener('gamepadconnected', () => shell.setStatusText('🎮 Controller'));
+window.addEventListener('gamepaddisconnected', () => shell.setStatusText(''));
+
 // Initial UI Sync
 updateTitleMeta();
 syncOverlays(engine.phase);
@@ -462,7 +606,8 @@ function frame(now) {
     handleTogglePause();
   }
 
-  const activeDir = touchDir || (keyDirStack.length > 0 ? keyDirStack[keyDirStack.length - 1] : null);
+  const pad = readGamepad();
+  const activeDir = touchDir || pad.dir || (keyDirStack.length > 0 ? keyDirStack[keyDirStack.length - 1] : null);
   const { events, phase } = engine.step(dt, {
     dir: activeDir,
     fire: touchFire || keyFire,

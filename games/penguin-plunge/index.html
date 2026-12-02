@@ -34,6 +34,16 @@
         >
           Endless Streak
         </button>
+        <button
+          type="button"
+          class="mode-tab"
+          id="modeDuoBtn"
+          role="tab"
+          aria-selected="false"
+          data-mode="duo"
+        >
+          2 Players
+        </button>
       </div>
 
       <div class="hud-stats">
@@ -71,6 +81,27 @@
           <option value="All">All Categories</option>
         </select>
       </label>
+    </section>
+
+    <!-- 2-Player setup (Player 1 types a secret phrase) -->
+    <section class="duo-setup" id="duoSetup" hidden aria-label="2-Player setup">
+      <span class="duo-badge">Pass &amp; Play</span>
+      <h2 class="duo-title">Player 1: type a secret phrase</h2>
+      <p class="duo-desc">Up to 40 characters (letters, spaces and simple punctuation), then pass the device to Player 2.</p>
+      <form id="duoForm" class="duo-form" novalidate autocomplete="off">
+        <label class="duo-label" for="duoPhrase">Secret phrase</label>
+        <div class="duo-input-row">
+          <input id="duoPhrase" class="duo-input" type="password" maxlength="40" placeholder="e.g. HAPPY BIRTHDAY" autocapitalize="characters" spellcheck="false" />
+          <button type="button" class="duo-toggle" id="duoToggle" aria-pressed="false">Show</button>
+        </div>
+        <label class="duo-label" for="duoClue">Clue <span class="duo-optional">(optional)</span></label>
+        <input id="duoClue" class="duo-input" type="text" maxlength="24" placeholder="e.g. Party, Movie, Food" />
+        <p class="duo-error" id="duoError" role="alert" aria-live="polite"></p>
+        <div class="duo-actions">
+          <button type="submit" class="btn-pp-primary">Start &amp; Pass Device</button>
+          <button type="button" class="duo-cancel" id="duoCancel">Back to Arcade</button>
+        </div>
+      </form>
     </section>
 
     <!-- Mascot Stage + Speech Bubble + 4-Miss Boxes -->
@@ -254,6 +285,7 @@
           <div class="strikes-header">
             <span class="strikes-label">MISSES</span>
             <span class="strikes-count" id="strikesCount">0 / 4</span>
+            <button type="button" class="solve-btn" id="solveBtn">Solve it</button>
           </div>
           <div class="strike-boxes" id="strikeBoxes" role="status" aria-live="polite">
             <div class="strike-box" data-strike="1" aria-label="Strike 1"><span class="strike-x">X</span></div>
@@ -282,6 +314,15 @@
     </section>
 
     <!-- Responsive QWERTY On-Screen Keyboard -->
+    <!-- Solve it: type the whole phrase -->
+    <section class="solve-bar" aria-label="Solve the whole phrase">
+      <form class="solve-form" id="solveForm" hidden novalidate autocomplete="off">
+        <input id="solveInput" class="solve-input" type="text" placeholder="Whole phrase" autocapitalize="characters" spellcheck="false" aria-label="Your answer" />
+        <button type="submit" class="solve-submit">Solve</button>
+        <button type="button" class="solve-cancel" id="solveCancel">Cancel</button>
+      </form>
+    </section>
+
     <section class="keyboard" id="keyboard" aria-label="Letter keyboard">
       <div class="kb-row">
         <button type="button" class="kb-key" data-key="Q">Q</button>

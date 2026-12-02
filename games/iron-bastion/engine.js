@@ -10,11 +10,15 @@ import {
   TILE_ICE,
   TILE_CORE,
   TILE_CORE_DEAD,
+  TILE_MINE,
+  CONVEYOR_DIRS,
   SUB_GRID_SIZE,
   BASE_FORTRESS_CELLS,
   BASE_CORE_CELLS,
   STAGES,
   buildStageGrid,
+  buildGridFromLayout,
+  customWave,
   getStageMeta,
 } from './maps.js';
 
@@ -27,6 +31,7 @@ export {
   TILE_ICE,
   TILE_CORE,
   TILE_CORE_DEAD,
+  TILE_MINE,
   SUB_GRID_SIZE,
   BASE_FORTRESS_CELLS,
   BASE_CORE_CELLS,
@@ -53,7 +58,29 @@ export const ENEMY_SPECS = {
   raider:  { hp: 1, speed: 62, bulletSpeed: 135, points: 200, fireMin: 0.9, fireMax: 1.9 },
   gunner: { hp: 1, speed: 40, bulletSpeed: 192, points: 300, fireMin: 0.8, fireMax: 1.6 },
   heavy: { hp: 4, speed: 36, bulletSpeed: 130, points: 400, fireMin: 1.0, fireMax: 2.0 },
+  // Sector 20 boss: slow, heavily armoured, two shells in flight, shrugs off EMP and mines
+  titan: { hp: 16, speed: 28, bulletSpeed: 175, points: 3000, fireMin: 0.45, fireMax: 0.9, maxBullets: 2, boss: true },
 };
+
+/** Damage an EMP or a mine deals to a boss instead of destroying it outright. */
+export const BOSS_BLAST_DAMAGE = 4;
+
+/**
+ * Difficulty settings. enemyFire multiplies the time between enemy shots
+ * (higher = slower fire); enemySpeed multiplies enemy movement speed.
+ */
+export const DIFFICULTY = {
+  easy: { id: 'easy', label: 'Easy', lives: 5, enemySpeed: 0.85, enemyFire: 1.4 },
+  normal: { id: 'normal', label: 'Normal', lives: 3, enemySpeed: 1, enemyFire: 1 },
+  hard: { id: 'hard', label: 'Hard', lives: 2, enemySpeed: 1.15, enemyFire: 0.75 },
+};
+
+/** Conveyor belts push tanks at this speed (logical px per second). */
+export const CONVEYOR_SPEED = 26;
+
+function emptyKills() {
+  return { scout: 0, raider: 0, gunner: 0, heavy: 0, titan: 0 };
+}
 
 export const POWERUP_TYPES = ['upgrade', 'shield', 'fortify', 'freeze', 'emp', 'life'];
 export const BONUS_ENEMY_INDICES = new Set([4, 9, 14]); // every 5th enemy carries a power-up
@@ -87,15 +114,34 @@ export class BastionEngine {
     this.rng = typeof options.rng === 'function' ? options.rng : Math.random;
     this.nextId = 1;
     this.highScore = options.highScore || 0;
+    this.difficulty = DIFFICULTY[options.difficulty] ? options.difficulty : 'normal';
+    this.customLayout = null;
     this.resetToTitle(1);
+  }
+
+  get difficultySpec() {
+    return DIFFICULTY[this.difficulty] || DIFFICULTY.normal;
+  }
+
+  setDifficulty(id) {
+    if (DIFFICULTY[id]) this.difficulty = id;
+    if (this.phase === 'title') this.lives = this.difficultySpec.lives;
+    return this.difficulty;
+  }
+
+  /** Name and wave of the current sector (built-in or editor-made). */
+  stageMeta() {
+    if (this.customLayout) return { name: 'Custom Sector', wave: customWave(), custom: true };
+    return getStageMeta(this.stage);
   }
 
   resetToTitle(selectedStage = 1) {
     this.phase = 'title'; // 'title' | 'stage_intro' | 'playing' | 'paused' | 'stage_clear' | 'game_over'
     this.selectedStage = clamp(selectedStage, 1, STAGES.length);
     this.stage = this.selectedStage;
+    this.customLayout = null;
     this.score = 0;
-    this.lives = 3;
+    this.lives = this.difficultySpec.lives;
     this.nextExtraLifeScore = EXTRA_LIFE_EVERY;
     this.playerTier = 1;
     this.stagesCleared = 0;
@@ -119,13 +165,14 @@ export class BastionEngine {
     this.gameOverDelay = 0;
     this.gameOverBannerY = WORLD_SIZE;
     this.time = 0;
-    this.stageKills = { scout: 0, raider: 0, gunner: 0, heavy: 0 };
+    this.stageKills = emptyKills();
     this.totalKills = 0;
   }
 
   startGame(stageNumber = this.selectedStage, options = {}) {
+    this.customLayout = null;
     this.score = 0;
-    this.lives = 3;
+    this.lives = this.difficultySpec.lives;
     this.nextExtraLifeScore = EXTRA_LIFE_EVERY;
     this.playerTier = 1;
     this.stagesCleared = 0;
@@ -134,10 +181,22 @@ export class BastionEngine {
     return this.startStage(this.selectedStage, options);
   }
 
+  /** Play an editor-made sector (13 layout rows). Replaying it keeps the layout. */
+  startCustom(layout, options = {}) {
+    this.score = 0;
+    this.lives = this.difficultySpec.lives;
+    this.nextExtraLifeScore = EXTRA_LIFE_EVERY;
+    this.playerTier = 1;
+    this.stagesCleared = 0;
+    this.totalKills = 0;
+    this.customLayout = layout.slice();
+    return this.startStage(0, options);
+  }
+
   startStage(stageNumber, options = {}) {
     const events = [];
     this.stage = stageNumber;
-    this.grid = buildStageGrid(stageNumber);
+    this.grid = this.customLayout ? buildGridFromLayout(this.customLayout) : buildStageGrid(stageNumber);
     this.baseDestroyed = false;
     this.enemies = [];
     this.bullets = [];
@@ -150,9 +209,9 @@ export class BastionEngine {
     this.stageClearDelay = 0;
     this.gameOverDelay = 0;
     this.gameOverBannerY = WORLD_SIZE;
-    this.stageKills = { scout: 0, raider: 0, gunner: 0, heavy: 0 };
+    this.stageKills = emptyKills();
 
-    const meta = getStageMeta(stageNumber);
+    const meta = this.stageMeta();
     this.enemyQueue = [...meta.wave];
     this.enemiesSpawnedCount = 0;
     this.spawnPointIndex = 0;
@@ -173,6 +232,7 @@ export class BastionEngine {
   }
 
   nextStage(options = {}) {
+    if (this.customLayout) return this.startStage(0, options);
     const next = this.stage >= STAGES.length ? 1 : this.stage + 1;
     return this.startStage(next, options);
   }
@@ -397,8 +457,17 @@ export class BastionEngine {
         break;
       }
       case 'emp': {
-        const toDestroy = [...this.enemies];
-        this.enemies = [];
+        // Bosses survive an EMP with heavy damage; everything else is destroyed
+        const survivors = [];
+        for (const enemy of this.enemies) {
+          if (ENEMY_SPECS[enemy.type].boss) {
+            enemy.hp -= BOSS_BLAST_DAMAGE;
+            this.addExplosion(enemy.x + TANK_SIZE / 2, enemy.y + TANK_SIZE / 2, 'small');
+            if (enemy.hp > 0) survivors.push(enemy);
+          }
+        }
+        const toDestroy = this.enemies.filter((e) => !survivors.includes(e));
+        this.enemies = survivors;
         for (const enemy of toDestroy) {
           const spec = ENEMY_SPECS[enemy.type];
           this.stageKills[enemy.type] = (this.stageKills[enemy.type] || 0) + 1;
@@ -443,8 +512,8 @@ export class BastionEngine {
       events.push('tankShoot');
       return true;
     } else {
-      if (activeByOwner >= 1) return false;
       const spec = ENEMY_SPECS[tank.type];
+      if (activeByOwner >= (spec.maxBullets || 1)) return false;
       const vec = DIR_VEC[tank.dir];
       const bx = tank.x + TANK_SIZE / 2 + vec.x * (TANK_SIZE / 2) - BULLET_SIZE / 2;
       const by = tank.y + TANK_SIZE / 2 + vec.y * (TANK_SIZE / 2) - BULLET_SIZE / 2;
@@ -652,8 +721,82 @@ export class BastionEngine {
       p.slideTimer = 0;
     }
 
+    this.applyConveyor(p, dt);
+    if (this.checkMine(p, events)) return;
+
     if (input.fire) {
       this.fireTankBullet(p, 'player', events);
+    }
+  }
+
+  /** Conveyor under the tank's centre pushes it along, without turning it. */
+  applyConveyor(tank, dt) {
+    const sx = Math.floor((tank.x + TANK_SIZE / 2) / SUB_SIZE);
+    const sy = Math.floor((tank.y + TANK_SIZE / 2) / SUB_SIZE);
+    const dir = CONVEYOR_DIRS[this.getSubTile(sx, sy)];
+    if (!dir) return false;
+    const vec = DIR_VEC[dir];
+    const dist = CONVEYOR_SPEED * dt;
+    const nx = tank.x + vec.x * dist;
+    const ny = tank.y + vec.y * dist;
+    if (this.canTankOccupy(nx, ny, tank.id, tank)) {
+      tank.x = nx;
+      tank.y = ny;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Land mines: the first tank whose body touches one sets it off. The mine's
+   * whole tile is cleared. Returns true when the tank was destroyed.
+   */
+  checkMine(tank, events) {
+    const eps = 2;
+    const minSx = Math.floor((tank.x + eps) / SUB_SIZE);
+    const maxSx = Math.floor((tank.x + TANK_SIZE - eps) / SUB_SIZE);
+    const minSy = Math.floor((tank.y + eps) / SUB_SIZE);
+    const maxSy = Math.floor((tank.y + TANK_SIZE - eps) / SUB_SIZE);
+    for (let sy = minSy; sy <= maxSy; sy++) {
+      for (let sx = minSx; sx <= maxSx; sx++) {
+        if (this.getSubTile(sx, sy) !== TILE_MINE) continue;
+        const tx = Math.floor(sx / 2) * 2;
+        const ty = Math.floor(sy / 2) * 2;
+        for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          if (this.getSubTile(tx + ox, ty + oy) === TILE_MINE) this.setSubTile(tx + ox, ty + oy, TILE_EMPTY);
+        }
+        this.addExplosion((tx + 1) * SUB_SIZE, (ty + 1) * SUB_SIZE, 'big');
+        events.push('tankBoom');
+        if (tank === this.player) {
+          if (tank.shieldTimer > 0) return false;
+          this.killPlayer(events);
+          return true;
+        }
+        // Enemies: bosses take damage, others are destroyed (no points for the player)
+        if (ENEMY_SPECS[tank.type].boss) {
+          tank.hp -= BOSS_BLAST_DAMAGE;
+          if (tank.hp > 0) return false;
+        }
+        this.enemies = this.enemies.filter((e) => e !== tank);
+        this.addExplosion(tank.x + TANK_SIZE / 2, tank.y + TANK_SIZE / 2, 'big');
+        return true;
+      }
+    }
+    return false;
+  }
+
+  killPlayer(events) {
+    const p = this.player;
+    if (!p || !p.alive) return;
+    p.alive = false;
+    this.addExplosion(p.x + TANK_SIZE / 2, p.y + TANK_SIZE / 2, 'big');
+    events.push('tankBoom');
+    this.lives -= 1;
+    this.playerTier = 1;
+    if (this.lives <= 0) {
+      this.triggerGameOver(events);
+    } else {
+      p.respawnTimer = 1.0;
     }
   }
 
@@ -681,7 +824,7 @@ export class BastionEngine {
         isBonus: sp.isBonus,
         treadFrame: 0,
         aiTurnTimer: 1.0 + this.rng() * 1.8,
-        fireTimer: spec.fireMin + this.rng() * (spec.fireMax - spec.fireMin),
+        fireTimer: (spec.fireMin + this.rng() * (spec.fireMax - spec.fireMin)) * this.difficultySpec.enemyFire,
       });
     }
 
@@ -751,9 +894,11 @@ export class BastionEngine {
   updateEnemies(dt, events) {
     if (this.freezeTimer > 0) return;
 
-    for (const enemy of this.enemies) {
+    for (const enemy of this.enemies.slice()) {
       const spec = ENEMY_SPECS[enemy.type];
-      const moved = this.moveTank(enemy, enemy.dir, spec.speed, dt);
+      const moved = this.moveTank(enemy, enemy.dir, spec.speed * this.difficultySpec.enemySpeed, dt);
+      this.applyConveyor(enemy, dt);
+      if (this.checkMine(enemy, events)) continue;
 
       enemy.aiTurnTimer -= dt;
       if (!moved || enemy.aiTurnTimer <= 0) {
@@ -764,7 +909,7 @@ export class BastionEngine {
       enemy.fireTimer -= dt;
       if (enemy.fireTimer <= 0) {
         this.fireTankBullet(enemy, 'enemy', events);
-        enemy.fireTimer = spec.fireMin + this.rng() * (spec.fireMax - spec.fireMin);
+        enemy.fireTimer = (spec.fireMin + this.rng() * (spec.fireMax - spec.fireMin)) * this.difficultySpec.enemyFire;
       }
     }
   }
@@ -951,16 +1096,7 @@ export class BastionEngine {
             this.addExplosion(b.x + 2, b.y + 2, 'small');
             events.push('steelHit');
           } else {
-            p.alive = false;
-            this.addExplosion(p.x + TANK_SIZE / 2, p.y + TANK_SIZE / 2, 'big');
-            events.push('tankBoom');
-            this.lives -= 1;
-            this.playerTier = 1;
-            if (this.lives <= 0) {
-              this.triggerGameOver(events);
-            } else {
-              p.respawnTimer = 1.0;
-            }
+            this.killPlayer(events);
           }
         }
       }
@@ -1008,7 +1144,13 @@ export class BastionEngine {
       phase: this.phase,
       stage: this.stage,
       selectedStage: this.selectedStage,
-      stageName: getStageMeta(this.stage).name,
+      stageName: this.stageMeta().name,
+      custom: Boolean(this.customLayout),
+      difficulty: this.difficulty,
+      boss: (() => {
+        const b = this.enemies.find((e) => ENEMY_SPECS[e.type].boss);
+        return b ? { hp: b.hp, maxHp: b.maxHp } : null;
+      })(),
       score: this.score,
       highScore: this.highScore,
       lives: this.lives,

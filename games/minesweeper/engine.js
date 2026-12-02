@@ -1,6 +1,11 @@
 /**
  * Pure Minesweeper game engine (zero DOM dependencies).
  */
+import { isSolvableWithoutGuessing } from './solver.js';
+
+/** No-guess dealing: stop re-dealing after this long or this many boards. */
+export const NO_GUESS_TIME_BUDGET_MS = 400;
+export const NO_GUESS_MAX_ATTEMPTS = 5000;
 
 export const GAME_STATUS = Object.freeze({
   READY: 'ready',
@@ -63,12 +68,16 @@ function createCell(row, col) {
 }
 
 export class MinesweeperEngine {
-  constructor({ rows = 9, cols = 9, mines = 10, rng = Math.random } = {}) {
+  constructor({ rows = 9, cols = 9, mines = 10, rng = Math.random, noGuess = false } = {}) {
     this.rng = rng;
+    this.noGuess = Boolean(noGuess);
+    this.lastDealNoGuess = false;
     this.reset({ rows, cols, mines });
   }
 
-  reset({ rows = this.rows, cols = this.cols, mines = this.mineCount } = {}) {
+  reset({ rows = this.rows, cols = this.cols, mines = this.mineCount, noGuess = this.noGuess } = {}) {
+    this.noGuess = Boolean(noGuess);
+    this.lastDealNoGuess = false;
     const clamped = clampCustomConfig({ rows, cols, mines });
     this.rows = clamped.rows;
     this.cols = clamped.cols;
@@ -139,22 +148,44 @@ export class MinesweeperEngine {
       for (let c = 0; c < this.cols; c++) {
         const inSafeZone = Math.abs(r - safeRow) <= 1 && Math.abs(c - safeCol) <= 1;
         if (!inSafeZone) {
-          candidates.push(this.grid[r][c]);
+          candidates.push(r * this.cols + c);
         }
       }
     }
+    const toPlace = Math.min(this.mineCount, candidates.length);
 
-    // Fisher-Yates shuffle using injected rng
-    for (let i = candidates.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
-      const tmp = candidates[i];
-      candidates[i] = candidates[j];
-      candidates[j] = tmp;
+    // Fisher-Yates shuffle using injected rng; returns a row-major mine map
+    const deal = () => {
+      const order = candidates.slice();
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        const tmp = order[i];
+        order[i] = order[j];
+        order[j] = tmp;
+      }
+      const map = new Uint8Array(this.rows * this.cols);
+      for (let i = 0; i < toPlace; i++) map[order[i]] = 1;
+      return map;
+    };
+
+    // No-guess mode: re-deal until logic alone can clear the board. Dense custom
+    // boards may have no such layout, so give up after a short time budget.
+    let map = deal();
+    this.lastDealNoGuess = false;
+    if (this.noGuess) {
+      const deadline = Date.now() + NO_GUESS_TIME_BUDGET_MS;
+      for (let attempt = 0; attempt < NO_GUESS_MAX_ATTEMPTS; attempt++) {
+        if (isSolvableWithoutGuessing(this.rows, this.cols, map, safeRow, safeCol)) {
+          this.lastDealNoGuess = true;
+          break;
+        }
+        if (Date.now() > deadline) break;
+        map = deal();
+      }
     }
 
-    const toPlace = Math.min(this.mineCount, candidates.length);
-    for (let i = 0; i < toPlace; i++) {
-      candidates[i].isMine = true;
+    for (let i = 0; i < map.length; i++) {
+      if (map[i]) this.grid[Math.floor(i / this.cols)][i % this.cols].isMine = true;
     }
 
     this.mineCount = toPlace;

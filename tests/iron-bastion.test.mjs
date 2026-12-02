@@ -25,7 +25,12 @@ import {
   MAX_ACTIVE_ENEMIES,
   ENEMY_SPECS,
   ENEMY_SPAWN_POINTS,
+  DIFFICULTY,
+  BOSS_BLAST_DAMAGE,
+  CONVEYOR_SPEED,
+  TILE_MINE,
 } from '../games/iron-bastion/engine.js';
+import { encodeSectorCode, decodeSectorCode, emptyLayout, isLockedTile } from '../games/iron-bastion/maps.js';
 
 function createDeterministicRng(seed = 42) {
   let s = seed >>> 0;
@@ -45,9 +50,9 @@ function stepSeconds(engine, seconds, input = {}, dt = 1 / 60) {
   return allEvents;
 }
 
-test('10 handcrafted stages have valid 26x26 grids, 16 enemies, clear spawns, and Power Core fortress', () => {
-  assert.equal(STAGES.length, 10);
-  for (let s = 1; s <= 10; s++) {
+test('20 handcrafted sectors have valid 26x26 grids, 16 enemies, clear spawns, and Power Core fortress', () => {
+  assert.equal(STAGES.length, 20);
+  for (let s = 1; s <= STAGES.length; s++) {
     const stage = STAGES[s - 1];
     assert.equal(stage.wave.length, ENEMIES_PER_STAGE, `Stage ${s} should have ${ENEMIES_PER_STAGE} enemies`);
     const grid = buildStageGrid(s);
@@ -410,4 +415,88 @@ test('Tanks that spawn on top of each other can still drive apart', () => {
   // Driving back into the enemy is blocked again once separated
   stepSeconds(engine, 0.5, { dir: 'right' });
   assert.ok(engine.player.x <= engine.enemies[0].x - 15, 'cannot drive back through the enemy');
+});
+
+function quietEngine(seed, options = {}) {
+  const engine = new BastionEngine({ rng: createDeterministicRng(seed), ...options });
+  return engine;
+}
+
+function layoutWith(cells) {
+  const rows = emptyLayout().map((r) => r.split(''));
+  for (const [tx, ty, ch] of cells) rows[ty][tx] = ch;
+  return rows.map((r) => r.join(''));
+}
+
+test('difficulty sets lives, enemy speed and fire rate', () => {
+  for (const id of ['easy', 'normal', 'hard']) {
+    const engine = quietEngine(11, { difficulty: id });
+    engine.startGame(1, { skipIntro: true });
+    assert.equal(engine.lives, DIFFICULTY[id].lives);
+  }
+  assert.ok(DIFFICULTY.easy.enemySpeed < 1 && DIFFICULTY.hard.enemySpeed > 1);
+  const engine = quietEngine(12);
+  assert.equal(engine.difficulty, 'normal');
+  engine.setDifficulty('hard');
+  assert.equal(engine.lives, DIFFICULTY.hard.lives);
+});
+
+test('conveyor belts push a standing tank without turning it', () => {
+  const engine = quietEngine(13);
+  // Player spawns at tile (4,12); put a right-moving belt under it
+  engine.startCustom(layoutWith([[4, 12, '>'], [3, 12, '>'], [2, 12, '>']]), { skipIntro: true });
+  // The spawn tile is always cleared, so start the tank one tile left, on the belt
+  engine.player.x = 2 * TILE_SIZE;
+  engine.enemyQueue = [];
+  const x0 = engine.player.x;
+  stepSeconds(engine, 0.5, {});
+  assert.ok(engine.player.x > x0 + CONVEYOR_SPEED * 0.3, 'pushed to the right');
+  assert.equal(engine.player.dir, 'up', 'facing is unchanged');
+});
+
+test('mines destroy an unshielded player and are used up', () => {
+  const engine = quietEngine(14);
+  engine.startCustom(layoutWith([[2, 12, 'X']]), { skipIntro: true });
+  engine.enemyQueue = [];
+  engine.player.shieldTimer = 0;
+  const lives = engine.lives;
+  // Drive left from the spawn (tile 4) onto the mine (tile 2)
+  stepSeconds(engine, 1.2, { dir: 'left' });
+  assert.equal(engine.lives, lives - 1);
+  assert.notEqual(engine.getSubTile(4, 24), TILE_MINE);
+  assert.notEqual(engine.getSubTile(5, 25), TILE_MINE);
+});
+
+test('the boss survives an EMP with heavy damage and is the last tank of sector 20', () => {
+  assert.equal(STAGES[19].wave.at(-1), 'titan');
+  assert.equal(STAGES[19].wave.length, ENEMIES_PER_STAGE);
+  const engine = quietEngine(15);
+  engine.startGame(20, { skipIntro: true });
+  engine.enemyQueue = [];
+  engine.enemies = [
+    { id: 501, type: 'titan', x: 0, y: 0, dir: 'down', hp: ENEMY_SPECS.titan.hp, maxHp: ENEMY_SPECS.titan.hp, isBonus: false, treadFrame: 0, aiTurnTimer: 9, fireTimer: 9 },
+    { id: 502, type: 'scout', x: 96, y: 0, dir: 'down', hp: 1, maxHp: 1, isBonus: false, treadFrame: 0, aiTurnTimer: 9, fireTimer: 9 },
+  ];
+  engine.applyPowerUp('emp', []);
+  assert.equal(engine.enemies.length, 1);
+  assert.equal(engine.enemies[0].type, 'titan');
+  assert.equal(engine.enemies[0].hp, ENEMY_SPECS.titan.hp - BOSS_BLAST_DAMAGE);
+  assert.ok(engine.getSnapshot().boss);
+});
+
+test('sector share codes round-trip and keep locked cells clear', () => {
+  for (const stage of STAGES) {
+    const code = encodeSectorCode(stage.grid);
+    assert.match(code, /^IB1-[A-Za-z0-9_-]+$/);
+    const back = decodeSectorCode(code);
+    for (let ty = 0; ty < 13; ty++) {
+      for (let tx = 0; tx < 13; tx++) {
+        if (isLockedTile(tx, ty)) continue;
+        assert.equal(back[ty][tx], stage.grid[ty][tx], `${stage.name} (${tx},${ty})`);
+      }
+    }
+  }
+  assert.equal(decodeSectorCode('IB1-!!!'), null);
+  assert.equal(decodeSectorCode('hello'), null);
+  assert.equal(decodeSectorCode('IB1-AAAA'), null);
 });

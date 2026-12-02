@@ -18,7 +18,7 @@ import {
   sanitizeCustomClue,
 } from '../games/hangman/engine.js';
 
-test('Word bank has 180+ unique clean uppercase words across all categories and difficulties', () => {
+test('Word bank has 600+ unique clean uppercase words and phrases across all categories and difficulties', () => {
   const seen = new Set();
   let total = 0;
 
@@ -35,7 +35,8 @@ test('Word bank has 180+ unique clean uppercase words across all categories and 
         `${cat}.${diff} should have at least 10 words`
       );
       for (const word of list) {
-        assert.match(word, /^[A-Z]+$/, `Word "${word}" must be uppercase A-Z`);
+        const pattern = cat === 'phrases' ? /^[A-Z]+( [A-Z]+)+$/ : /^[A-Z]+$/;
+        assert.match(word, pattern, `Word "${word}" must be uppercase A-Z (phrases: words separated by single spaces)`);
         assert.ok(!seen.has(word), `Duplicate word found: ${word}`);
         seen.add(word);
         total += 1;
@@ -43,7 +44,7 @@ test('Word bank has 180+ unique clean uppercase words across all categories and 
     }
   }
 
-  assert.ok(total >= 180, `Expected at least 180 words, got ${total}`);
+  assert.ok(total >= 600, `Expected at least 600 words, got ${total}`);
   assert.ok(getWordPool('all', 'easy').length >= 50);
   const picked = pickRandomWord('animals', 'hard', new Set(), () => 0);
   assert.equal(picked.category, 'animals');
@@ -246,5 +247,16 @@ test('2-player custom word and clue sanitization', () => {
   for (const ch of ['I', 'C', 'E', 'T', 'A']) {
     engine.guessLetter(ch);
   }
+  assert.equal(engine.status, 'won');
+});
+
+test('Phrase mode: multi-word answers keep spaces revealed and only count letters', () => {
+  const engine = new HangmanEngine();
+  const entry = pickRandomWord('phrases', 'easy', new Set(), () => 0);
+  assert.ok(entry.word.includes(' '));
+  engine.startSoloRound({ category: 'phrases', difficulty: 'easy', wordEntry: entry });
+  const masked = engine.getMaskedWord();
+  assert.ok(masked.some((s) => !s.isLetter && s.char === ' ' && s.revealed));
+  for (const ch of new Set(entry.word.replace(/ /g, ''))) engine.guessLetter(ch);
   assert.equal(engine.status, 'won');
 });

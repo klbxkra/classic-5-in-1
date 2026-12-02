@@ -32,8 +32,19 @@
       <div class="ms-meta-strip" aria-live="polite">
         <span class="ms-meta-pill" id="ms-grid-info">9×9 · 10 Mines</span>
         <span class="ms-meta-pill" id="ms-best-time">Best: --</span>
+        <button type="button" class="ms-meta-btn" id="ms-noguess-btn" aria-pressed="false" title="Only deal boards that can be solved by logic, with no 50/50 guesses">No-guess: Off</button>
+        <button type="button" class="ms-meta-btn" id="ms-stats-btn">Stats</button>
       </div>
     </section>
+
+    <!-- Stats panel -->
+    <dialog class="ms-stats-dialog" id="ms-stats-dialog" aria-labelledby="ms-stats-title">
+      <div class="ms-stats-head">
+        <h2 id="ms-stats-title">Your Minesweeper stats</h2>
+        <button type="button" class="ms-meta-btn" id="ms-stats-close">Close</button>
+      </div>
+      <div id="ms-stats-body"></div>
+    </dialog>
 
     <!-- Custom Difficulty Panel (collapsible) -->
     <section class="ms-custom-panel" id="ms-custom-panel" hidden aria-label="Custom board settings">

@@ -16,7 +16,14 @@ import {
   TANK_SIZE,
   BULLET_SIZE,
 } from './engine.js';
-import { getStageMeta } from './maps.js';
+import {
+  getStageMeta,
+  TILE_CONVEYOR_LEFT,
+  TILE_CONVEYOR_RIGHT,
+  TILE_CONVEYOR_UP,
+  TILE_CONVEYOR_DOWN,
+  TILE_MINE,
+} from './maps.js';
 
 export const RENDER_SCALE = 2;
 export const CANVAS_SIZE = WORLD_SIZE * RENDER_SCALE; // 416x416
@@ -116,6 +123,10 @@ export class BastionRenderer {
           this.drawWaterSubTile(ctx, x, y, waterFrame);
         } else if (tile === TILE_ICE) {
           this.drawIceSubTile(ctx, x, y);
+        } else if (tile >= TILE_CONVEYOR_LEFT && tile <= TILE_CONVEYOR_DOWN) {
+          this.drawConveyorSubTile(ctx, x, y, tile, t);
+        } else if (tile === TILE_MINE) {
+          this.drawMineSubTile(ctx, x, y, sx, sy, t);
         }
       }
     }
@@ -188,6 +199,48 @@ export class BastionRenderer {
     ctx.fillRect(x + 5, y + 4, 1, 1);
     ctx.fillStyle = '#64748b';
     ctx.fillRect(x + 6, y + 6, 1, 1);
+  }
+
+  drawConveyorSubTile(ctx, x, y, tile, time) {
+    // Dark belt with moving chevrons pointing the way it pushes
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(x, y, 8, 8);
+    ctx.fillStyle = '#3f3f46';
+    const phase = Math.floor(time * 8) % 4;
+    ctx.save();
+    ctx.translate(x + 4, y + 4);
+    const angle = tile === TILE_CONVEYOR_RIGHT ? 0 : tile === TILE_CONVEYOR_DOWN ? Math.PI / 2 : tile === TILE_CONVEYOR_LEFT ? Math.PI : -Math.PI / 2;
+    ctx.rotate(angle);
+    ctx.fillStyle = '#a1a1aa';
+    // Chevron ">" that slides along the belt
+    const ox = -4 + phase * 2;
+    ctx.fillRect(ox, -3, 1, 1);
+    ctx.fillRect(ox + 1, -2, 1, 1);
+    ctx.fillRect(ox + 2, -1, 1, 2);
+    ctx.fillRect(ox + 1, 1, 1, 1);
+    ctx.fillRect(ox, 2, 1, 1);
+    ctx.restore();
+    ctx.fillStyle = '#52525b';
+    ctx.fillRect(x, y, 8, 1);
+    ctx.fillRect(x, y + 7, 8, 1);
+  }
+
+  drawMineSubTile(ctx, x, y, sx, sy, time) {
+    // One mine is drawn per 2x2 tile, from its top-left sub-tile
+    if (sx % 2 !== 0 || sy % 2 !== 0) return;
+    const cx = x + 8;
+    const cy = y + 8;
+    ctx.fillStyle = '#57534e';
+    ctx.fillRect(cx - 4, cy - 3, 8, 6);
+    ctx.fillRect(cx - 3, cy - 4, 6, 8);
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(cx - 5, cy - 1, 1, 2);
+    ctx.fillRect(cx + 4, cy - 1, 1, 2);
+    ctx.fillRect(cx - 1, cy - 5, 2, 1);
+    ctx.fillRect(cx - 1, cy + 4, 2, 1);
+    // Blinking warning light
+    ctx.fillStyle = Math.floor(time * 3) % 2 === 0 ? '#ef4444' : '#f97316';
+    ctx.fillRect(cx - 1, cy - 1, 2, 2);
   }
 
   drawForestLayer(ctx, engine) {
@@ -372,7 +425,17 @@ export class BastionRenderer {
 
   drawEnemyTank(ctx, enemy, time, isFrozen) {
     let palette;
-    if (enemy.type === 'heavy') {
+    if (enemy.type === 'titan') {
+      // Boss: black armour with gold trim, pulsing when hurt
+      const hurt = enemy.hp <= enemy.maxHp / 3 && Math.floor(time * 6) % 2 === 0;
+      palette = {
+        light: hurt ? '#fca5a5' : '#fde68a',
+        mid: '#27272a',
+        dark: '#09090b',
+        tread: '#facc15',
+        accent: hurt ? '#ef4444' : '#eab308',
+      };
+    } else if (enemy.type === 'heavy') {
       // Heavy tanks fade from deep violet to pink as their plating is stripped
       const shades = {
         4: { light: '#c4b5fd', mid: '#7c3aed', dark: '#3b0764', tread: '#ddd6fe', accent: '#5b21b6' },
@@ -389,7 +452,18 @@ export class BastionRenderer {
       palette = { light: '#d6d3d1', mid: '#a8a29e', dark: '#44403c', tread: '#e7e5e4', accent: '#78716c' };
     }
 
-    this.drawTankSprite(ctx, enemy.x, enemy.y, enemy.dir, palette, enemy.treadFrame, enemy.type);
+    this.drawTankSprite(ctx, enemy.x, enemy.y, enemy.dir, palette, enemy.treadFrame, enemy.type === 'titan' ? 'heavy' : enemy.type);
+
+    // Boss health bar above the tank
+    if (enemy.type === 'titan') {
+      const bx = Math.round(enemy.x) - 2;
+      const by = Math.round(enemy.y) - 5;
+      const w = TANK_SIZE + 4;
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(bx, by, w, 3);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(bx + 1, by + 1, Math.max(0, Math.round((w - 2) * (enemy.hp / enemy.maxHp))), 1);
+    }
 
     // Power-up carriers wear a blinking gold beacon
     if (enemy.isBonus && Math.floor(time * 6) % 2 === 0) {
@@ -586,12 +660,12 @@ export class BastionRenderer {
     ctx.fillRect(0, scanY, WORLD_SIZE, 2);
 
     if (alpha > 0.6) {
-      const meta = getStageMeta(engine.stage);
+      const meta = engine.stageMeta();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#5eead4';
       ctx.font = 'bold 12px monospace';
-      ctx.fillText(`SECTOR ${String(engine.stage).padStart(2, '0')}`, WORLD_SIZE / 2, WORLD_SIZE / 2 - 6);
+      ctx.fillText(meta.custom ? 'CUSTOM' : `SECTOR ${String(engine.stage).padStart(2, '0')}`, WORLD_SIZE / 2, WORLD_SIZE / 2 - 6);
       ctx.font = 'bold 7px monospace';
       ctx.fillStyle = '#ccfbf1';
       ctx.fillText(meta.name.toUpperCase(), WORLD_SIZE / 2, WORLD_SIZE / 2 + 10);

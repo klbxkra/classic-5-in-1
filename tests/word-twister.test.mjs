@@ -7,6 +7,7 @@ import {
   RACKS_7,
   canFormFromRack,
   getValidSubwords,
+  BONUS_SET,
 } from '../games/word-twister/dictionary.js';
 import {
   WORD_POINTS,
@@ -25,6 +26,9 @@ import {
   endRound,
   nextRound,
   getWordColumns,
+  useHint,
+  BONUS_WORD_POINTS,
+  HINT_COST,
 } from '../games/word-twister/engine.js';
 
 function typeWord(state, word) {
@@ -208,11 +212,11 @@ test('Rush Mode grants +30s and auto-advances on pangram', () => {
 });
 
 test('7-Letter Master awards 7-letter pangram bonus and clear-all bonus', () => {
-  let state = createGame({ mode: 'master-7', fixedRack: 'PAINTER' });
+  let state = createGame({ mode: 'master-7', fixedRack: 'ANCIENT' });
   assert.equal(state.rackSize, 7);
   assert.equal(state.timeLeft, 150);
 
-  state = typeWord(state, 'PAINTER');
+  state = typeWord(state, 'ANCIENT');
   const res = submitGuess(state);
   state = res.state;
   assert.equal(res.result.isPangram, true);
@@ -226,7 +230,7 @@ test('7-Letter Master awards 7-letter pangram bonus and clear-all bonus', () => 
   assert.equal(cols[0].length, 3);
   assert.equal(cols[cols.length - 1].length, 7);
   const sevenCol = cols[cols.length - 1];
-  const painterEntry = sevenCol.words.find((w) => w.word === 'PAINTER');
+  const painterEntry = sevenCol.words.find((w) => w.word === 'ANCIENT');
   assert.equal(painterEntry.found, true);
   assert.equal(painterEntry.missed, false);
   const missedEntry = cols[0].words.find((w) => !w.found);
@@ -234,4 +238,61 @@ test('7-Letter Master awards 7-letter pangram bonus and clear-all bonus', () => 
 
   // Verify CLEAR_ALL_BONUS constant is wired
   assert.equal(CLEAR_ALL_BONUS, 500);
+});
+
+test('bonus words: real but uncommon words score extra, never fill slots, and cannot repeat', () => {
+  // Find a rack that can make at least one bonus word
+  let rack = null;
+  let bonusWord = null;
+  for (const r of RACKS_6) {
+    const w = [...BONUS_SET].find((b) => b.length >= 3 && b.length < 6 && canFormFromRack(b, r));
+    if (w) { rack = r; bonusWord = w; break; }
+  }
+  assert.ok(rack, 'some rack allows a bonus word');
+  let state = createGame({ mode: 'classic-untimed', fixedRack: rack });
+  assert.ok(!state.validWords.includes(bonusWord));
+
+  state = typeWord(state, bonusWord);
+  let res = submitGuess(state);
+  assert.equal(res.result.accepted, true);
+  assert.equal(res.result.bonus, true);
+  assert.equal(res.state.score, BONUS_WORD_POINTS[bonusWord.length]);
+  assert.deepEqual(res.state.bonusFound, [bonusWord]);
+  assert.equal(res.state.foundWords.length, 0, 'bonus words do not fill slots');
+
+  state = typeWord(res.state, bonusWord);
+  res = submitGuess(state);
+  assert.equal(res.result.reason, 'duplicate');
+
+  // Common words are never bonus words
+  for (const w of DICTIONARY_WORDS.slice(0, 500)) assert.ok(!BONUS_SET.has(w));
+});
+
+test('hint reveals the qualifying word letter by letter for a cost, never the last letter', () => {
+  let state = createGame({ mode: 'classic-untimed', fixedRack: 'GARDEN' });
+  // No points yet: no free hints
+  assert.equal(useHint(state).result.reason, 'not_enough_points');
+  state = typeWord(state, 'RED');
+  state = submitGuess(state).state;
+  const before = state.score;
+
+  let res = useHint(state);
+  assert.equal(res.result.ok, true);
+  assert.equal(res.result.word.length, 6, 'targets the full-length word while unqualified');
+  assert.equal(res.state.score, before - HINT_COST);
+  const target = res.result.word;
+  const col = getWordColumns(res.state).find((c) => c.length === 6);
+  assert.equal(col.words.find((w) => w.word === target).hintLetters, 1);
+
+  // Keeps going on the same word, stops before the last letter
+  state = res.state;
+  for (let i = 0; i < 10; i++) state = useHint(state).state;
+  assert.ok(state.hints[target] <= target.length - 1);
+  assert.ok(state.score >= 0, 'score never goes negative');
+
+  // Finding the word clears its hint display
+  state = typeWord({ ...state, guessTileIds: [] }, target);
+  state = submitGuess(state).state;
+  const col2 = getWordColumns(state).find((c) => c.length === 6);
+  assert.equal(col2.words.find((w) => w.word === target).hintLetters, 0);
 });

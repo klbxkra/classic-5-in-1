@@ -145,6 +145,11 @@ const bannerTextEl = document.getElementById('ms-banner-text');
 const bannerResetBtn = document.getElementById('ms-banner-reset');
 const gridInfoEl = document.getElementById('ms-grid-info');
 const bestTimeEl = document.getElementById('ms-best-time');
+const noGuessBtn = document.getElementById('ms-noguess-btn');
+const statsBtn = document.getElementById('ms-stats-btn');
+const statsDialog = document.getElementById('ms-stats-dialog');
+const statsBody = document.getElementById('ms-stats-body');
+const statsCloseBtn = document.getElementById('ms-stats-close');
 const presetButtons = Array.from(document.querySelectorAll('.ms-preset-btn'));
 const customPanelEl = document.getElementById('ms-custom-panel');
 const customFormEl = document.getElementById('ms-custom-form');
@@ -168,7 +173,9 @@ const MIN_CELL_SIZE = 16;
 const MAX_CELL_SIZE = 52;
 const ZOOM_STEP = 4;
 
-let engine = new MinesweeperEngine(getPresetConfig('beginner'));
+// No-guess boards: remembered between visits
+let noGuess = storage.get('minesweeper:noGuess', false) === true;
+let engine = new MinesweeperEngine({ ...getPresetConfig('beginner'), noGuess });
 let cellEls = []; // 2D array of button elements
 let timerInterval = null;
 let startTimestamp = null;
@@ -448,6 +455,19 @@ function recordGameResult(won) {
     currentStreak = 0;
   }
 
+  // Per-difficulty record for the Stats panel
+  const byPreset = { ...(prevExtra.byPreset || {}) };
+  const p = { played: 0, won: 0, streak: 0, bestStreak: 0, ...(byPreset[currentPreset] || {}) };
+  p.played += 1;
+  if (won) {
+    p.won += 1;
+    p.streak += 1;
+    p.bestStreak = Math.max(p.bestStreak, p.streak);
+  } else {
+    p.streak = 0;
+  }
+  byPreset[currentPreset] = p;
+
   storage.updateGameStats('minesweeper', {
     highScore,
     bestTime,
@@ -458,6 +478,7 @@ function recordGameResult(won) {
       ...prevExtra,
       bestTimes,
       currentStreak,
+      byPreset,
     },
   });
 
@@ -535,7 +556,7 @@ function startNewGame(preset = currentPreset) {
     cfg = getPresetConfig(preset, { portrait: isPortraitViewport() });
   }
 
-  engine.reset(cfg);
+  engine.reset({ ...cfg, noGuess });
   hideBanner();
   setSmiley('happy');
   buildBoardDom();
@@ -689,6 +710,59 @@ boardEl.addEventListener('contextmenu', (e) => {
   performToggleFlag(row, col);
 });
 
+// No-guess toggle
+function renderNoGuess() {
+  noGuessBtn.setAttribute('aria-pressed', String(noGuess));
+  noGuessBtn.classList.toggle('is-active', noGuess);
+  noGuessBtn.textContent = noGuess ? 'No-guess: On' : 'No-guess: Off';
+}
+
+noGuessBtn.addEventListener('click', () => {
+  audio.play('toggle');
+  noGuess = !noGuess;
+  storage.set('minesweeper:noGuess', noGuess);
+  renderNoGuess();
+  // Applies to the next deal; a board already in play keeps its mines
+  if (engine.status === GAME_STATUS.READY) startNewGame(currentPreset);
+});
+
+// Stats panel
+const PRESET_LABELS = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Expert', custom: 'Custom' };
+
+function renderStats() {
+  const stats = storage.getGameStats('minesweeper');
+  const byPreset = stats.extra?.byPreset || {};
+  const bestTimes = stats.extra?.bestTimes || {};
+  const rows = Object.keys(PRESET_LABELS).map((id) => {
+    const p = byPreset[id] || { played: 0, won: 0, streak: 0, bestStreak: 0 };
+    const rate = p.played ? Math.round((100 * p.won) / p.played) + '%' : '--';
+    const best = bestTimes[id] != null ? bestTimes[id] + 's' : '--';
+    return `<tr><th scope="row">${PRESET_LABELS[id]}</th><td>${p.played}</td><td>${p.won}</td><td>${rate}</td><td>${id === 'custom' ? '--' : best}</td><td>${p.streak} / ${p.bestStreak}</td></tr>`;
+  });
+  const totalPlayed = stats.gamesPlayed || 0;
+  const totalWon = stats.gamesWon || 0;
+  statsBody.innerHTML = `
+    <table class="ms-stats-table">
+      <thead><tr><th scope="col">Board</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Best time</th><th scope="col">Streak / best</th></tr></thead>
+      <tbody>${rows.join('')}</tbody>
+    </table>
+    <p class="ms-stats-note">All boards: ${totalPlayed} played, ${totalWon} won. Games before this update count in the totals only.</p>`;
+}
+
+statsBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  renderStats();
+  if (typeof statsDialog.showModal === 'function') statsDialog.showModal();
+  else statsDialog.setAttribute('open', '');
+});
+statsCloseBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  statsDialog.close ? statsDialog.close() : statsDialog.removeAttribute('open');
+});
+statsDialog.addEventListener('click', (e) => {
+  if (e.target === statsDialog) statsDialog.close();
+});
+
 // Smiley & Banner reset buttons
 smileyBtn.addEventListener('click', () => {
   audio.play('uiClick');
@@ -795,7 +869,7 @@ zoomFitBtn.addEventListener('click', () => {
 
 // Keyboard shortcuts (desktop)
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen()) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen() || statsDialog.open) return;
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'r' || e.key === 'R') {
     audio.play('uiClick');
@@ -826,4 +900,5 @@ window.addEventListener('layoutchange', () => {
 
 // Boot game
 setTapMode('dig');
+renderNoGuess();
 startNewGame('beginner');

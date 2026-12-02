@@ -597,7 +597,7 @@
 /* Action Controls */
 .control-bar {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
   width: 100%;
 }
@@ -835,5 +835,35 @@
   .ctrl-btn {
     padding: 7px 4px;
     font-size: 0.72rem;
+  }
+}
+
+/* ==================== Hints & bonus words ==================== */
+.slot-cell.is-hint {
+  color: var(--tt-amber-bright);
+  border-style: dashed;
+  border-color: rgba(251, 191, 36, 0.7);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.feedback-line.is-hint {
+  color: var(--tt-amber-bright);
+}
+
+.ctrl-hint {
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+/* Six buttons on narrow phones: tighter text so labels stay on one line */
+@media (max-width: 420px) {
+  .control-bar {
+    gap: 4px;
+  }
+
+  .ctrl-btn {
+    font-size: 0.66rem;
+    letter-spacing: 0;
+    padding-left: 2px;
+    padding-right: 2px;
   }
 }

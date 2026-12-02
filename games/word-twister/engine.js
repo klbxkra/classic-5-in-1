@@ -1,4 +1,4 @@
-import { RACKS_6, RACKS_7, getValidSubwords } from './dictionary.js';
+import { RACKS_6, RACKS_7, getValidSubwords, isBonusWord } from './dictionary.js';
 
 export const MODES = {
   'classic-timed': {
@@ -57,6 +57,18 @@ export const PANGRAM_BONUS = {
 };
 
 export const CLEAR_ALL_BONUS = 500;
+
+/** Real but less common words: accepted for these points, never required. */
+export const BONUS_WORD_POINTS = {
+  3: 50,
+  4: 100,
+  5: 175,
+  6: 300,
+  7: 500,
+};
+
+/** Score cost of revealing one letter with the Hint button. */
+export const HINT_COST = 50;
 
 export function getModeConfig(mode) {
   return MODES[mode] || MODES['classic-timed'];
@@ -128,6 +140,8 @@ function buildRoundFields({ rack, rng = Math.random }) {
     foundWords: [],
     qualified: false,
     lastSubmittedWord: '',
+    bonusFound: [],
+    hints: {},
   };
 }
 
@@ -302,13 +316,38 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
     lastSubmittedWord: word,
   };
 
-  if (state.foundWords.includes(word)) {
+  if (state.foundWords.includes(word) || (state.bonusFound || []).includes(word)) {
     return {
       state: {
         ...baseNext,
         lastFeedback: { type: 'duplicate', word, message: `Already found "${word}"!` },
       },
       result: { accepted: false, reason: 'duplicate', word },
+    };
+  }
+
+  // A real word that isn't one of this round's slots: extra points, nothing required
+  if (!state.validWords.includes(word) && isBonusWord(word)) {
+    const pointsEarned = BONUS_WORD_POINTS[word.length] || 50;
+    const fullLength = word.length === state.rackSize;
+    return {
+      state: {
+        ...baseNext,
+        score: state.score + pointsEarned,
+        bonusFound: [...(state.bonusFound || []), word],
+        qualified: state.qualified || fullLength,
+        lastFeedback: { type: 'bonus', word, pointsEarned, message: `Bonus word "${word}" +${pointsEarned} pts` },
+      },
+      result: {
+        accepted: true,
+        bonus: true,
+        word,
+        pointsEarned,
+        isPangram: false,
+        clearedAll: false,
+        autoAdvanced: false,
+        bonusTime: 0,
+      },
     };
   }
 
@@ -513,6 +552,7 @@ export function getWordColumns(state) {
       length: len,
       found,
       missed: !found && revealMissed,
+      hintLetters: found ? 0 : (state.hints && state.hints[word]) || 0,
     });
   }
 
@@ -522,4 +562,55 @@ export function getWordColumns(state) {
       length,
       words: words.sort((a, b) => a.word.localeCompare(b.word)),
     }));
+}
+
+/**
+ * HINT: reveal the next letter of a word the player hasn't found yet, for HINT_COST points.
+ * Aims at the full-length (qualifying) word until the round is qualified, then the shortest
+ * unfound word. A word is never revealed completely; the last letter is left to the player.
+ */
+export function useHint(state) {
+  if (state.status !== 'playing') {
+    return { state, result: { ok: false, reason: 'not_playing' } };
+  }
+  if (state.score < HINT_COST) {
+    return {
+      state: {
+        ...state,
+        lastFeedback: { type: 'hint', message: `Hints cost ${HINT_COST} pts: find a word first!` },
+      },
+      result: { ok: false, reason: 'not_enough_points' },
+    };
+  }
+  const hints = state.hints || {};
+  const found = new Set(state.foundWords);
+  const open = state.validWords.filter((w) => !found.has(w) && (hints[w] || 0) < w.length - 1);
+  if (open.length === 0) {
+    return { state, result: { ok: false, reason: 'no_hints_left' } };
+  }
+
+  const fullLength = open.filter((w) => w.length === state.rackSize);
+  const pool = !state.qualified && fullLength.length > 0 ? fullLength : open;
+  // Keep revealing a word that already shows letters before starting a new one
+  const started = pool.filter((w) => (hints[w] || 0) > 0);
+  const choices = (started.length > 0 ? started : pool)
+    .slice()
+    .sort((a, b) => a.length - b.length || a.localeCompare(b));
+  const word = choices[0];
+  const revealed = (hints[word] || 0) + 1;
+  const cost = HINT_COST;
+
+  return {
+    state: {
+      ...state,
+      score: state.score - cost,
+      hints: { ...hints, [word]: revealed },
+      lastFeedback: {
+        type: 'hint',
+        word,
+        message: `Hint: ${word.slice(0, revealed)}${'_'.repeat(word.length - revealed)}${cost ? ` (-${cost} pts)` : ''}`,
+      },
+    },
+    result: { ok: true, word, revealed, cost },
+  };
 }

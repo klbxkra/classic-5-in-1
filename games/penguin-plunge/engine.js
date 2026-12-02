@@ -7,6 +7,8 @@ export const BASE_LETTER_POINTS = 50;
 export const ROUND_CLEAR_BONUS = 250;
 export const FLAWLESS_BONUS = 300;
 export const ARCADE_TROPHY_BONUS = 1000;
+export const SOLVE_BONUS = 200;
+export const MAX_CUSTOM_PHRASE_LENGTH = 40;
 
 const LETTER_RE = /^[A-Z]$/;
 
@@ -158,7 +160,8 @@ export function createGame({
   rng = Math.random,
   fixedPhrase = null,
 } = {}) {
-  const normalizedMode = mode === 'endless' ? 'endless' : 'classic';
+  // 'duo' = 2-player pass-and-play: one player types the phrase, the other guesses
+  const normalizedMode = mode === 'endless' || mode === 'duo' ? mode : 'classic';
   const currentPhrase = fixedPhrase
     ? { difficulty: 1, category: 'General', ...fixedPhrase }
     : pickPhraseForRound(phrases, { usedPhrases: [], round: 1, mode: normalizedMode, category, rng });
@@ -399,4 +402,99 @@ export function nextRound(
     usedPhrases,
     lastAction: { type: 'next_round', round: nextRoundNum },
   };
+}
+
+/** Letters only, uppercase: how a typed solve attempt is compared with the phrase. */
+function lettersOnly(text) {
+  return String(text || '').toUpperCase().replace(/[^A-Z]/g, '');
+}
+
+/**
+ * "Solve it": guess the whole phrase at once.
+ * Right → every hidden letter is revealed and scores as if guessed, plus SOLVE_BONUS,
+ *         and the round is won exactly as with the last letter.
+ * Wrong → costs one miss (a 4th miss loses the round), like a wrong letter.
+ * Spaces and punctuation in the attempt are ignored. Returns { state, result }.
+ */
+export function solvePhrase(state, rawGuess) {
+  if (state.status !== 'playing') {
+    return { state, result: { valid: false, reason: 'not_playing' } };
+  }
+  const attempt = lettersOnly(rawGuess);
+  if (attempt.length === 0) {
+    return { state, result: { valid: false, reason: 'empty' } };
+  }
+
+  const phrase = state.currentPhrase.phrase;
+  if (attempt !== lettersOnly(phrase)) {
+    const strikes = state.strikes + 1;
+    const lost = strikes >= state.maxStrikes;
+    const status = lost ? 'lost' : 'playing';
+    const nextState = {
+      ...state,
+      status,
+      streak: lost ? 0 : state.streak,
+      strikes,
+      lastAction: { type: lost ? 'lost' : 'miss', solveAttempt: true, strikes },
+    };
+    return {
+      state: nextState,
+      result: { valid: true, solved: false, hit: false, strikes, status, pointsEarned: 0, bonusEarned: 0, flawless: false },
+    };
+  }
+
+  const hidden = getUniqueLetters(phrase).filter((l) => !state.correctLetters.includes(l));
+  const hiddenCount = hidden.reduce((n, l) => n + countLetterOccurrences(phrase, l), 0);
+  const multiplier = getStreakMultiplier(state.streak);
+  const pointsEarned = Math.round(hiddenCount * BASE_LETTER_POINTS * multiplier) + SOLVE_BONUS;
+
+  const flawless = state.strikes === 0;
+  const streak = state.streak + 1;
+  let bonusEarned = ROUND_CLEAR_BONUS + (flawless ? FLAWLESS_BONUS : 0);
+  let status = 'round_won';
+  if (state.mode === 'classic' && state.round >= CLASSIC_ROUNDS) {
+    status = 'arcade_won';
+    bonusEarned += ARCADE_TROPHY_BONUS;
+  }
+
+  const nextState = {
+    ...state,
+    score: state.score + pointsEarned + bonusEarned,
+    streak,
+    bestStreak: Math.max(state.bestStreak, streak),
+    roundsWon: state.roundsWon + 1,
+    status,
+    guessedLetters: [...state.guessedLetters, ...hidden],
+    correctLetters: [...state.correctLetters, ...hidden],
+    lastAction: { type: status, solved: true, pointsEarned, bonusEarned, flawless, multiplier },
+  };
+  return {
+    state: nextState,
+    result: { valid: true, solved: true, hit: true, strikes: state.strikes, status, pointsEarned, bonusEarned, flawless },
+  };
+}
+
+/**
+ * Cleans a 2-player phrase: A–Z plus spaces and simple punctuation, at most
+ * MAX_CUSTOM_PHRASE_LENGTH characters, and at least 2 letters to guess.
+ */
+export function sanitizeCustomPhrase(rawPhrase) {
+  const cleaned = String(rawPhrase || '')
+    .toUpperCase()
+    .replace(/[^A-Z '\-,!?&:]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (lettersOnly(cleaned).length < 2) {
+    return { valid: false, phrase: cleaned, error: 'Type a phrase with at least 2 letters (A–Z).' };
+  }
+  if (cleaned.length > MAX_CUSTOM_PHRASE_LENGTH) {
+    return { valid: false, phrase: cleaned, error: `Keep it to ${MAX_CUSTOM_PHRASE_LENGTH} characters or fewer.` };
+  }
+  return { valid: true, phrase: cleaned, error: null };
+}
+
+/** Cleans the optional clue shown as the category in 2-player rounds. */
+export function sanitizeCustomClue(rawClue) {
+  const cleaned = String(rawClue || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  return cleaned || 'Mystery Phrase';
 }

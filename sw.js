@@ -15,7 +15,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-5in1-v5';
+const CACHE_NAME = 'classic-5in1-v6';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -34,6 +34,7 @@ const GAME_ASSETS = [
   // Game 01: Word Twister
   './games/word-twister/index.html',
   './games/word-twister/style.css',
+  './games/word-twister/wordlist.js',
   './games/word-twister/dictionary.js',
   './games/word-twister/engine.js',
   './games/word-twister/app.js',
@@ -52,6 +53,7 @@ const GAME_ASSETS = [
   // Game 04: Minesweeper
   './games/minesweeper/index.html',
   './games/minesweeper/style.css',
+  './games/minesweeper/solver.js',
   './games/minesweeper/engine.js',
   './games/minesweeper/app.js',
   // Game 05: Iron Bastion
@@ -61,6 +63,9 @@ const GAME_ASSETS = [
   './games/iron-bastion/engine.js',
   './games/iron-bastion/renderer.js',
   './games/iron-bastion/app.js',
+  './games/iron-bastion/editor.html',
+  './games/iron-bastion/editor.css',
+  './games/iron-bastion/editor.js',
 ];
 
 function isCacheable(response) {

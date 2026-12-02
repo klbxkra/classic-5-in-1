@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f19">
+  <title>Sector Editor — Iron Bastion</title>
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./editor.css">
+</head>
+<body>
+  <main class="ed-app">
+    <section class="ed-board-col" aria-label="Sector map">
+      <div class="bc-bezel ed-bezel">
+        <canvas id="ed-canvas" width="416" height="416" aria-label="Sector map editor: tap or drag to paint tiles"></canvas>
+      </div>
+      <p class="ed-hint">Tap or drag to paint. Dashed squares (enemy spawns, your spawn, the Power Core) can't be changed.</p>
+    </section>
+
+    <section class="ed-panel" aria-label="Editor tools">
+      <div class="ed-group">
+        <h2 class="ed-heading">Paint</h2>
+        <div class="ed-palette" id="ed-palette" role="radiogroup" aria-label="Tile to paint"></div>
+      </div>
+
+      <div class="ed-group">
+        <h2 class="ed-heading">Test &amp; share</h2>
+        <div class="ed-row">
+          <button type="button" class="bc-primary-btn ed-btn" id="ed-play">▶ PLAY THIS SECTOR</button>
+        </div>
+        <div class="ed-row">
+          <button type="button" class="bc-secondary-btn ed-btn" id="ed-copy-link">COPY LINK</button>
+          <button type="button" class="bc-secondary-btn ed-btn" id="ed-copy-code">COPY CODE</button>
+        </div>
+        <label class="ed-label" for="ed-code">Sector code</label>
+        <div class="ed-row">
+          <input type="text" class="ed-input" id="ed-code" spellcheck="false" autocomplete="off" aria-describedby="ed-status">
+          <button type="button" class="bc-secondary-btn ed-btn ed-btn-small" id="ed-load-code">LOAD</button>
+        </div>
+        <p class="ed-status" id="ed-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="ed-group">
+        <h2 class="ed-heading">Start from</h2>
+        <div class="ed-row">
+          <select class="ed-input" id="ed-template" aria-label="Copy a campaign sector">
+            <option value="">Copy a campaign sector…</option>
+          </select>
+          <button type="button" class="bc-secondary-btn ed-btn ed-btn-small" id="ed-clear">CLEAR</button>
+        </div>
+        <a class="bc-editor-link" href="./index.html">← Back to Iron Bastion</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./editor.js"></script>
+</body>
+</html>

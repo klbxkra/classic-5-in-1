@@ -49,7 +49,7 @@
 
 .mode-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   background: rgba(15, 23, 42, 0.78);
   border: 1px solid var(--pp-border);
@@ -419,6 +419,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.strikes-header .strikes-count {
+  margin-left: auto;
 }
 
 .strikes-label {
@@ -826,7 +831,7 @@
   }
 
   .mode-tabs {
-    width: 290px;
+    width: 360px;
     flex-shrink: 0;
   }
 
@@ -912,12 +917,14 @@
     min-height: var(--content-height);
     display: grid;
     grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.4fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
     grid-template-areas:
       'hud board'
       'category board'
       'stage banner'
-      'stage keyboard';
+      'stage solve'
+      'stage keyboard'
+      'setup setup';
     align-content: start;
     gap: 6px 12px;
     padding: 6px max(10px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
@@ -944,6 +951,9 @@
     padding: 6px 10px;
   }
   .keyboard { grid-area: keyboard; align-self: end; gap: 5px; }
+  .solve-bar { grid-area: solve; }
+  .duo-setup { grid-area: setup; }
+  .solve-btn, .solve-submit, .solve-cancel { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
   .kb-key { height: clamp(34px, 9.5vh, 44px); font-size: 0.95rem; }
 
   .stat-pill { padding-top: 2px; padding-bottom: 2px; }
@@ -959,5 +969,212 @@
     width: clamp(20px, 3.4vw, 32px);
     height: clamp(28px, 4.6vw, 40px);
     font-size: clamp(0.95rem, 2.3vw, 1.25rem);
+  }
+}
+
+/* ==================== Solve it ==================== */
+.solve-bar {
+  display: none;
+  justify-content: center;
+}
+
+/* While typing an answer the on-screen letter keys aren't needed */
+.pp-app.is-solving .solve-bar {
+  display: flex;
+}
+
+.pp-app.is-solving .keyboard {
+  display: none;
+}
+
+.solve-btn,
+.solve-submit,
+.solve-cancel,
+.duo-toggle,
+.duo-cancel {
+  appearance: none;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--pp-border);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--pp-text);
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.solve-btn {
+  min-height: 28px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.solve-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.solve-form {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.solve-input,
+.duo-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(2, 6, 23, 0.8);
+  color: var(--pp-text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.solve-input:focus-visible,
+.duo-input:focus-visible {
+  outline: 2px solid var(--pp-accent);
+  outline-offset: 1px;
+}
+
+.solve-submit {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border-color: #7dd3fc;
+  color: #04121f;
+}
+
+/* ==================== 2-player setup ==================== */
+.pp-app.is-setup .category-bar,
+.pp-app.is-setup .pp-stage-card,
+.pp-app.is-setup .phrase-board-wrap,
+.pp-app.is-setup .result-banner,
+.pp-app.is-setup .solve-bar,
+.pp-app.is-setup .keyboard {
+  display: none;
+}
+
+.duo-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(17, 26, 46, 0.92), rgba(11, 18, 32, 0.96));
+  border: 1px solid var(--pp-border);
+}
+
+.duo-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.duo-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.duo-desc {
+  margin: 0;
+  color: var(--pp-muted);
+  font-size: 0.85rem;
+}
+
+.duo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.duo-label {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--pp-muted);
+}
+
+.duo-optional {
+  font-weight: 500;
+}
+
+.duo-input {
+  text-transform: none;
+}
+
+#duoPhrase {
+  text-transform: uppercase;
+}
+
+.duo-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.duo-error {
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--pp-danger-bright);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.duo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.duo-actions .btn-pp-primary {
+  flex: 1 1 200px;
+}
+
+/* Short landscape: the setup fills the right column */
+@media (orientation: landscape) and (max-height: 540px) {
+  .pp-app.is-setup {
+    grid-template-areas:
+      'hud setup'
+      'category setup'
+      'stage setup';
+  }
+
+  .duo-desc {
+    display: none;
+  }
+}
+
+/* Small landscape phones: tighter 2-player setup */
+@media (orientation: landscape) and (max-height: 400px) {
+  .duo-setup {
+    padding: 10px 12px;
+    gap: 4px;
+  }
+
+  .duo-badge {
+    display: none;
+  }
+
+  .duo-label {
+    margin-top: 2px;
+  }
+
+  .duo-error {
+    min-height: 0;
   }
 }

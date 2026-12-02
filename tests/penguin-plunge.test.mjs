@@ -18,9 +18,12 @@ import {
   createGame,
   guessLetter,
   nextRound,
+  solvePhrase,
+  sanitizeCustomPhrase,
+  SOLVE_BONUS,
 } from '../games/penguin-plunge/engine.js';
 
-test('phrase bank has at least 120 unique phrases across all 7 required categories', () => {
+test('phrase bank keeps the original 7 categories (plus newer ones) with 120+ unique phrases', () => {
   const requiredCategories = [
     'Movies',
     'Famous Idioms',
@@ -31,14 +34,14 @@ test('phrase bank has at least 120 unique phrases across all 7 required categori
     'Sports & Games',
   ];
 
-  assert.deepEqual(CATEGORIES, requiredCategories);
+  assert.deepEqual(CATEGORIES.slice(0, requiredCategories.length), requiredCategories);
   assert.ok(PHRASES.length >= 120, `Expected >= 120 phrases, got ${PHRASES.length}`);
 
   const seen = new Set();
   const byCategory = new Map();
   for (const item of PHRASES) {
     assert.ok(item.phrase && typeof item.phrase === 'string');
-    assert.ok(requiredCategories.includes(item.category), `Unknown category: ${item.category}`);
+    assert.ok(CATEGORIES.includes(item.category), `Unknown category: ${item.category}`);
     assert.ok([1, 2, 3].includes(item.difficulty), `Invalid difficulty for ${item.phrase}`);
     const key = item.phrase.toUpperCase();
     assert.ok(!seen.has(key), `Duplicate phrase found: ${item.phrase}`);
@@ -287,4 +290,56 @@ test('Endless mode continues cleanly past round 10', () => {
   assert.equal(state.round, 13);
   assert.equal(state.roundsWon, 12);
   assert.equal(state.status, 'playing');
+});
+
+test('Solve it: a right guess wins and scores the hidden letters plus a bonus; a wrong one costs a miss', () => {
+  const fixedPhrase = { phrase: "DON'T COUNT", category: 'Famous Idioms', difficulty: 1 };
+  let state = createGame({ mode: 'classic', fixedPhrase });
+  state = guessLetter(state, 'O').state; // 2 Os revealed
+  const before = state.score;
+
+  // Wrong attempt: one miss, still playing
+  let res = solvePhrase(state, 'DONT COUNTS');
+  assert.equal(res.result.solved, false);
+  assert.equal(res.state.strikes, 1);
+  assert.equal(res.state.status, 'playing');
+
+  // Right attempt ignores case, spaces and punctuation
+  res = solvePhrase(state, "dont  count");
+  assert.equal(res.result.solved, true);
+  assert.equal(res.state.status, 'round_won');
+  // Hidden: D, N(2), T(2), C, U = 7 letters at 50 each (streak 0 = 1x) + solve bonus
+  assert.equal(res.result.pointsEarned, 7 * BASE_LETTER_POINTS + SOLVE_BONUS);
+  assert.equal(res.state.score, before + 7 * BASE_LETTER_POINTS + SOLVE_BONUS + ROUND_CLEAR_BONUS + FLAWLESS_BONUS);
+  assert.equal(res.state.streak, 1);
+  assert.ok(getBoardWords(fixedPhrase.phrase, res.state.guessedLetters).flat().every((c) => c.revealed));
+
+  // Four wrong attempts lose the round
+  let s2 = createGame({ mode: 'classic', fixedPhrase });
+  for (let i = 0; i < MAX_STRIKES; i++) s2 = solvePhrase(s2, 'WRONG').state;
+  assert.equal(s2.status, 'lost');
+  assert.equal(solvePhrase(s2, "DON'T COUNT").result.reason, 'not_playing');
+});
+
+test('2-player mode: custom phrases are cleaned and played without a round limit', () => {
+  assert.equal(sanitizeCustomPhrase('  hello,   world!! ').phrase, 'HELLO, WORLD!!');
+  assert.equal(sanitizeCustomPhrase('a').valid, false);
+  assert.equal(sanitizeCustomPhrase('x'.repeat(41)).valid, false);
+  assert.equal(sanitizeCustomPhrase('ÉCLAIR #1').phrase, 'CLAIR');
+
+  const state = createGame({ mode: 'duo', fixedPhrase: { phrase: 'HELLO WORLD', category: 'Greeting' } });
+  assert.equal(state.mode, 'duo');
+  assert.equal(state.totalRounds, null);
+  assert.equal(state.currentPhrase.category, 'Greeting');
+});
+
+test('phrase bank: 400+ unique phrases, every category has enough of each difficulty for a 10-round arcade', () => {
+  assert.ok(PHRASES.length >= 400, `got ${PHRASES.length}`);
+  assert.equal(new Set(PHRASES.map((p) => p.phrase)).size, PHRASES.length, 'no duplicate phrases');
+  for (const cat of CATEGORIES) {
+    const ps = PHRASES.filter((p) => p.category === cat);
+    assert.ok(ps.filter((p) => p.difficulty === 1).length >= 3, `${cat} easy`);
+    assert.ok(ps.filter((p) => p.difficulty === 2).length >= 4, `${cat} medium`);
+    assert.ok(ps.filter((p) => p.difficulty === 3).length >= 3, `${cat} hard`);
+  }
 });

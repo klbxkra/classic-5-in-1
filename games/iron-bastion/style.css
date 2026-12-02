@@ -858,3 +858,77 @@ html, body {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Title screen: difficulty, continue, editor link
+   ========================================================================== */
+.bc-diff {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--bc-border);
+}
+
+.bc-diff-btn {
+  min-height: 30px;
+  padding: 0.2rem 0.7rem;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.bc-diff-btn.is-active {
+  background: var(--bc-gold);
+  color: #04201d;
+}
+
+.bc-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.bc-title-note {
+  margin: 0;
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.bc-editor-link {
+  color: var(--bc-gold-bright);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.bc-editor-link:hover {
+  text-decoration: underline;
+}
+
+a.bc-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+@container (max-width: 360px) {
+  .bc-diff-btn { min-height: 26px; padding: 0.15rem 0.5rem; font-size: 0.64rem; }
+  .bc-title-actions { gap: 0.35rem; }
+  .bc-title-note,
+  .bc-editor-link { font-size: 0.62rem; }
+}
+
+@container (max-width: 280px) {
+  .bc-title-note { display: none; }
+}

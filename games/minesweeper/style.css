@@ -77,6 +77,7 @@
 }
 
 .ms-meta-strip {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -658,4 +659,111 @@
   .ms-presets { grid-template-columns: repeat(2, 1fr); }
   .ms-custom-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ms-custom-apply { grid-column: 1 / -1; }
+}
+
+/* ==========================================================================
+   No-guess toggle & Stats panel
+   ========================================================================== */
+.ms-meta-btn {
+  appearance: none;
+  min-height: 30px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ms-meta-btn:hover {
+  color: var(--text-primary);
+}
+
+.ms-meta-btn.is-active {
+  color: #fecaca;
+  border-color: rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.ms-stats-dialog {
+  width: min(640px, calc(100vw - 2rem));
+  max-height: calc(var(--app-height, 100dvh) - 2rem);
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card, #111a2e);
+  color: var(--text-primary);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.ms-stats-dialog::backdrop {
+  background: rgba(2, 6, 23, 0.7);
+}
+
+.ms-stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.ms-stats-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ms-stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.ms-stats-table th,
+.ms-stats-table td {
+  padding: 0.45rem 0.4rem;
+  text-align: right;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.ms-stats-table th[scope='row'],
+.ms-stats-table thead th:first-child {
+  text-align: left;
+}
+
+.ms-stats-table thead th {
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.74rem;
+}
+
+.ms-stats-note {
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+@media (max-width: 480px) {
+  .ms-stats-table {
+    font-size: 0.74rem;
+  }
+
+  .ms-stats-table th,
+  .ms-stats-table td {
+    padding: 0.35rem 0.2rem;
+  }
+}
+
+#ms-stats-body {
+  overflow-x: auto;
+}
+
+@media (orientation: landscape) and (max-height: 400px) {
+  .ms-tip {
+    display: none;
+  }
 }

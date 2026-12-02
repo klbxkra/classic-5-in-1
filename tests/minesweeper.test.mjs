@@ -291,3 +291,32 @@ test('direct mine reveal triggers loss, reveals all mines, marks wrong flags, an
   assert.equal(engine.reveal(3, 3).changed, false);
   assert.equal(engine.toggleFlag(3, 3).changed, false);
 });
+
+test('no-guess mode deals boards that logic alone can clear, from any first click', async () => {
+  const { isSolvableWithoutGuessing } = await import('../games/minesweeper/solver.js');
+  for (const [rows, cols, mines, seed] of [[9, 9, 10, 1], [16, 16, 40, 2], [16, 30, 99, 3]]) {
+    const engine = new MinesweeperEngine({ rows, cols, mines, rng: createSeededRng(seed), noGuess: true });
+    const sr = Math.floor(rows / 3);
+    const sc = Math.floor(cols / 3);
+    engine.reveal(sr, sc);
+    assert.equal(engine.lastDealNoGuess, true, `${rows}x${cols} found a no-guess board`);
+    const map = new Uint8Array(rows * cols);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) map[r * cols + c] = engine.getCell(r, c).isMine ? 1 : 0;
+    assert.equal(isSolvableWithoutGuessing(rows, cols, map, sr, sc), true);
+    assert.equal(map.reduce((a, b) => a + b, 0), mines);
+  }
+});
+
+test('solver says no to a forced 50/50', async () => {
+  const { isSolvableWithoutGuessing } = await import('../games/minesweeper/solver.js');
+  // 2x6 strip, start on the left; one mine in the right-hand 2x2 block's top row = a coin flip
+  //  . . . . M .
+  //  . . . . . .
+  const rows = 2;
+  const cols = 6;
+  const map = new Uint8Array(rows * cols);
+  map[4] = 1;
+  assert.equal(isSolvableWithoutGuessing(rows, cols, map, 0, 0), false);
+  // Without mines everything opens at once
+  assert.equal(isSolvableWithoutGuessing(rows, cols, new Uint8Array(rows * cols), 0, 0), true);
+});
