@@ -807,6 +807,7 @@
     import { storage } from './shared/storage.js';
     import { audio } from './shared/audio.js';
     import { initDeviceProfile } from './shared/device.js';
+    import { initUpdates } from './shared/update.js';
 
     initDeviceProfile();
 
@@ -941,14 +942,8 @@
       }
     });
 
-    // Register Service Worker for offline GitHub Pages PWA play
-    if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {
-          // Non-fatal if SW registration fails in restricted context
-        });
-      });
-    }
+    // Offline support + update checks. The menu is where the "Update ready" notice appears.
+    initUpdates({ showPrompt: true });
   </script>
 </body>
 </html>

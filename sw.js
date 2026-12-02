@@ -1,8 +1,22 @@
 /**
  * CLASSIC 5-IN-1 — Offline Service Worker (GitHub Pages relative-path safe)
+ *
+ * Strategy: network-first for every same-origin file, cache as the offline fallback.
+ *   - Online: pages, scripts and styles always come from the server together, so a
+ *     player never runs a new page against old scripts (or the reverse).
+ *   - Slow network: if the server hasn't answered within NETWORK_TIMEOUT_MS and a
+ *     cached copy exists, the cached copy is used and the fresh one is stored for next time.
+ *   - Offline: everything is served from the cache filled at install time.
+ *
+ * Updates: bump CACHE_NAME on every deploy that changes site files (CI checks this).
+ * A changed sw.js is what tells installed copies that a new version exists. The new
+ * worker downloads the whole game set, then waits; shared/update.js offers a
+ * "refresh" button on the menu screen, never in the middle of a game. If the app is
+ * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-5in1-v4';
+const CACHE_NAME = 'classic-5in1-v5';
+const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
   './',
@@ -13,6 +27,7 @@ const CORE_ASSETS = [
   './shared/audio.js',
   './shared/shell.js',
   './shared/device.js',
+  './shared/update.js',
 ];
 
 const GAME_ASSETS = [
@@ -48,81 +63,107 @@ const GAME_ASSETS = [
   './games/iron-bastion/app.js',
 ];
 
-async function cacheIfClean(cache, url) {
+function isCacheable(response) {
+  return response && response.ok && response.type === 'basic' && !response.redirected;
+}
+
+async function precache(cache, url) {
   try {
-    const res = await fetch(url);
-    if (res && res.ok && !res.redirected) {
-      await cache.put(url, res);
-    }
+    // cache: 'reload' skips the browser's HTTP cache (GitHub Pages allows 10 minutes),
+    // so a new version never gets bundled with files from the previous one.
+    const res = await fetch(url, { cache: 'reload' });
+    if (isCacheable(res)) await cache.put(url, res);
   } catch {
-    // Ignore transient fetch errors during install
+    // A missing optional file must not abort the install
   }
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await Promise.allSettled(
-        CORE_ASSETS.map((url) => cacheIfClean(cache, url))
-      );
-      // Pre-cache game assets individually so a missing optional file never aborts install
-      await Promise.allSettled(
-        GAME_ASSETS.map((url) => cacheIfClean(cache, url))
-      );
-    })
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.allSettled([...CORE_ASSETS, ...GAME_ASSETS].map((url) => precache(cache, url)));
+    // First install: take control straight away. Updates wait for the player (see header).
+    if (!self.registration.active) {
+      await self.skipWaiting();
+    }
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
+
+async function fromCache(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const hit = await cache.match(request, { ignoreSearch: true });
+  if (hit) return hit;
+  // Directory URLs (…/games/hangman/) fall back to their index.html
+  if (request.mode === 'navigate') {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith('/')) {
+      return cache.match(new URL('index.html', url).href);
+    }
+  }
+  return undefined;
+}
+
+async function fromNetwork(request) {
+  const isNavigation = request.mode === 'navigate';
+  // 'no-cache' revalidates with the server (cheap 304s) instead of trusting a stale
+  // HTTP-cached copy. Navigation requests can't be re-initialised, so use their URL.
+  let response = await fetch(
+    isNavigation
+      ? new Request(request.url, { cache: 'no-cache', credentials: 'same-origin' })
+      : new Request(request, { cache: 'no-cache' })
+  );
+  // GitHub Pages redirects folder URLs without a trailing slash; a redirected response
+  // can't answer a navigation, so let the browser follow the redirect itself.
+  if (isNavigation && response.redirected) {
+    response = await fetch(request);
+  }
+  if (isCacheable(response)) {
+    const copy = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+  }
+  return response;
+}
+
+async function networkFirst(request) {
+  const network = fromNetwork(request);
+  network.catch(() => {}); // a late failure after the cache already answered is fine
+  let timer;
+  const slow = new Promise((resolve) => {
+    timer = setTimeout(async () => resolve(await fromCache(request)), NETWORK_TIMEOUT_MS);
+  });
+  try {
+    // Whichever comes first: the server's answer, or the cached copy after the timeout
+    const winner = await Promise.race([network, slow.then((cached) => cached || network)]);
+    return winner;
+  } catch {
+    const cached = await fromCache(request);
+    if (cached) return cached;
+    return new Response('Offline and not cached yet.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  if (request.mode === 'navigate') {
-    // Network-first for HTML navigations so stale cached redirects never break page loads
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok && response.type === 'basic' && !response.redirected) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.ok && response.type === 'basic' && !response.redirected) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
-  );
+  if (new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(networkFirst(request));
 });

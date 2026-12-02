@@ -562,3 +562,74 @@ html[data-os='ios'] textarea {
     display: none;
   }
 }
+
+/* ==========================================================================
+   "Update ready" notice (shared/update.js, shown on the menu screen)
+   ========================================================================== */
+.update-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: min(calc(100% - 2rem - var(--safe-left) - var(--safe-right)), 520px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.8rem 0.7rem 1rem;
+  border-radius: var(--radius-md, 12px);
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  animation: update-toast-in 260ms ease-out;
+}
+
+.update-toast-text {
+  min-width: 0;
+}
+
+.update-toast-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.update-toast-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.update-toast-btn.is-primary {
+  background: #0ea5e9;
+  border-color: #38bdf8;
+  color: #04121f;
+}
+
+@media (max-width: 420px) {
+  .update-toast {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .update-toast-actions .update-toast-btn {
+    flex: 1;
+  }
+}
+
+@keyframes update-toast-in {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-toast { animation: none; }
+}

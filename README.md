@@ -45,13 +45,26 @@ node --test tests/*.test.mjs
 
 The site is fully static and uses relative paths, so it works from a project subpath. In the repository's **Settings → Pages**, set **Source** to *Deploy from a branch*, choose `main` and `/ (root)`, and save. The `.nojekyll` file keeps Pages from running Jekyll on the files.
 
+### Shipping an update
+
+**Bump `CACHE_NAME` in `sw.js`** (e.g. `classic-5in1-v5` → `v6`) in the same commit as any change to the site. The test workflow fails if you forget.
+
+How players get it:
+
+- **Online:** pages, scripts and styles always load fresh from the server, so a page never mixes new and old files. The offline copy is only used when there's no connection (or the server takes over 4 seconds).
+- **Installed / home-screen copies:** players never need to re-add the app. The app checks for a new version on launch, when it comes back to the foreground, and every 30 minutes. It downloads the new version in the background, then waits:
+  - on the **menu screen** an *Update ready – Refresh* notice appears;
+  - **during a game nothing happens**; the notice shows up the next time they're on the menu;
+  - if they close the app instead, the new version starts on the next launch.
+- iOS keeps the home-screen name and icon from when the app was added, so only a name/icon change needs a re-add there.
+
 ## Project layout
 
 ```
 index.html              Launcher
-shared/                 Theme, audio synth (Web Audio, no sound files), storage, game shell/HUD
+shared/                 Theme, audio synth, storage, game shell/HUD, device detection, update checker
 games/<game>/           index.html + style.css + engine.js (pure logic) + app.js (UI)
 tests/                  node:test suites for each engine
-sw.js                   Offline service worker (bump CACHE_NAME when files change)
+sw.js                   Offline service worker (bump CACHE_NAME on every update)
 manifest.webmanifest    PWA manifest
 ```

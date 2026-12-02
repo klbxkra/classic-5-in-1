@@ -10,7 +10,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: node --test tests/*.test.mjs
+
+      # Installed copies (home-screen apps) only learn about a new version when sw.js
+      # changes, so every change to the site must bump CACHE_NAME in sw.js.
+      - name: Service worker version bumped
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
+            echo "No base commit to compare against; skipping."
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE" HEAD)
+          echo "Changed files:"; echo "$changed"
+          if echo "$changed" | grep -qE '^(index\.html|manifest\.webmanifest|shared/|games/)'; then
+            if ! git diff "$BASE" HEAD -- sw.js | grep -qE "^\+const CACHE_NAME"; then
+              echo "::error file=sw.js::Site files changed but CACHE_NAME in sw.js was not bumped. Installed copies won't be told about this update. Bump the version number (e.g. classic-5in1-v5 -> v6)."
+              exit 1
+            fi
+          fi
+          echo "OK"

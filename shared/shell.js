@@ -6,6 +6,7 @@
 import { audio } from './audio.js';
 import { storage } from './storage.js';
 import { initDeviceProfile } from './device.js';
+import { initUpdates } from './update.js';
 
 function createEl(tag, attrs = {}, html = '') {
   const el = document.createElement(tag);
@@ -254,6 +255,9 @@ export function initGameShell({
 
   // Re-measure now that the header exists so --content-height excludes it
   initDeviceProfile();
+
+  // Offline support + background update checks (no notice mid-game; the menu shows it)
+  initUpdates();
 
   return {
     setStatusText(text) {
