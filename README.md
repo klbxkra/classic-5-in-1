@@ -10,7 +10,14 @@ A retro-style arcade and word game collection that runs entirely in the browser.
 | 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, optional no-guess boards (always solvable by logic), per-board stats, safe first click, chording, flag mode, and zoom. |
 | 5 | **Iron Bastion** | Arcade | Top-down tank defense. Protect the Power Core through 20 sectors (conveyor belts and land mines from sector 11, a boss in sector 20), three difficulty levels, continue, game controller support, and a sector editor with shareable codes. |
 
-Scores, streaks, best times, and settings (volume, CRT) are saved in this browser's `localStorage`. Use **Back up records** on the menu to save them to a file and **Restore…** to load them on another browser or device.
+## Across the collection
+
+- **Daily challenge:** one shared puzzle per game per day (a Word Twister rack, a Penguin Plunge phrase, a Hangman word, a no-guess 16×16 Minesweeper board that opens itself, and an Iron Bastion sector on Normal). Everyone gets the same puzzle on the same date. Results, day streaks and a countdown to the next one are shown after each daily, with a **Share result** button that copies a spoiler-free summary.
+- **Achievements:** 33 in all, six per game plus three for the whole collection. Unlocking one shows a notice; counts appear on each game's card.
+- **Stats & awards page** (`stats.html`): every game's records, daily streaks and achievements in one place, plus **Back up records** / **Restore…** to move everything to another browser or device.
+- **Settings** (⚙ in every header): sound and volume, optional chiptune music (off by default), text size, colour-blind friendly colours, reduce motion, CRT scanlines, and left-handed touch controls.
+
+Everything is saved in this browser's `localStorage`.
 
 **Privacy:** no accounts, ads, analytics or tracking. Nothing leaves the device.
 
@@ -21,7 +28,7 @@ Scores, streaks, best times, and settings (volume, CRT) are saved in this browse
 - **Minesweeper:** left-click/tap to dig, right-click or long-press (touch) to flag, <kbd>F</kbd> toggles flag mode, <kbd>R</kbd> restarts. Keyboard only: Tab to the board, arrow keys to move, <kbd>Enter</kbd>/<kbd>Space</kbd> to dig, <kbd>X</kbd> to flag.
 - **Iron Bastion:** arrows/WASD to move, <kbd>Space</kbd>/<kbd>Z</kbd> to fire, <kbd>P</kbd>/<kbd>Esc</kbd> to pause. Touch devices get a D-pad and fire button; game controllers work too (D-pad/stick, A/B/triggers, Start).
 
-Every game has a **?** button with full rules. The header's sound button opens a volume slider.
+Every game has a **?** button with full rules. The header's sound button opens a volume slider; ⚙ opens Settings. Open any game with `?daily` on the end of its address to play that day's daily.
 
 ## Testing on real devices
 
@@ -75,8 +82,10 @@ How players get it:
 ## Project layout
 
 ```
-index.html              Launcher
-shared/                 Theme, audio synth, storage, game shell/HUD, device detection, update checker
+index.html              Launcher (with today's dailies)
+stats.html              Stats, achievements, backup and restore
+shared/                 Theme, audio synth, music, storage, game shell/HUD, device detection, update checker,
+                        daily challenge (daily.js, daily-ui.js), achievements, settings dialog, share, toasts
 games/<game>/           index.html + style.css + engine.js (pure logic) + app.js (UI)
 tests/                  node:test suites for each engine
 sw.js                   Offline service worker (bump CACHE_NAME on every update)

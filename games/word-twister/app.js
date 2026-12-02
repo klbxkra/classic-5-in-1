@@ -18,7 +18,9 @@ import {
   getWordColumns,
   useHint,
   HINT_COST,
+  pickRack,
 } from './engine.js';
+import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 
 const HELP_HTML = `
   <p>Unscramble the letter rack to discover as many <strong>3- to 7-letter words</strong> as you can!</p>
@@ -27,13 +29,14 @@ const HELP_HTML = `
     <li><strong>Rush Mode:</strong> 3:00 continuous clock — every pangram awards <strong>+30s</strong> and immediately jumps to the next rack!</li>
     <li><strong>7-Letter Master:</strong> 7-letter racks with massive +1,500 pangram bonuses.</li>
     <li><strong>Scoring:</strong> 3-letter = 100 • 4-letter = 200 • 5-letter = 350 • 6-letter = 600 (+1,000 pangram) • 7-letter = 1,000 (+1,500 pangram) • Clear All = +500.</li>
+    <li><strong>Daily:</strong> One shared 6-letter rack a day with a 2:00 clock. Share your result and keep your streak going.</li>
     <li><strong>Bonus words:</strong> Real but less common words aren't on the board, but they still score extra points.</li>
     <li><strong>Hint:</strong> Reveals the next letter of a word you haven't found (-${HINT_COST} pts). It aims at the qualifying word first.</li>
     <li><strong>Desktop Controls:</strong> Type <strong>A–Z</strong>, <strong>Backspace</strong>, <strong>Enter</strong> to submit, <strong>Space</strong> to Twist, <strong>Esc</strong> to Clear, <strong>?</strong> for a Hint.</li>
   </ul>
 `;
 
-initGameShell({
+const shell = initGameShell({
   id: 'word-twister',
   title: 'Word Twister',
   subtitle: 'Anagram Arcade',
@@ -82,6 +85,8 @@ let savedStats = storage.getGameStats('word-twister') || {
 };
 
 let state = null;
+// Opened as ?daily: today's shared rack
+let daily = createDailySession('word-twister', 'Word Twister');
 let timerInterval = null;
 let twistAnimActive = false;
 
@@ -121,6 +126,35 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
     bestStreak,
   });
   renderLauncherStats();
+}
+
+/** Lifetime counters for achievements (perfect racks, bonus words). */
+function bumpExtra(field) {
+  const extra = storage.getGameStats('word-twister').extra || {};
+  storage.updateGameStats('word-twister', { extra: { [field]: (extra[field] || 0) + 1 } });
+}
+
+function leaveDaily() {
+  if (!daily) return;
+  daily = null;
+  leaveDailyUrl();
+  shell.setStatusText('');
+}
+
+function endDailyIfOver() {
+  if (!daily || daily.finished || daily.existing || !state || state.status === 'playing') return;
+  // A daily is a single round, so a cleared round also ends the game (lost games are counted already)
+  if (state.status === 'round_over') persistStats({ finishedRun: true, wonRound: false });
+  const found = new Set(state.foundWords);
+  const rows = getWordColumns(state).map((col) => `${col.length}: ${col.words.map((w) => (found.has(w.word) ? '🟩' : '⬜')).join('')}`);
+  const bonus = (state.bonusFound || []).length;
+  finishDaily(daily, {
+    won: state.qualified,
+    score: state.score,
+    headline: state.qualified ? 'Qualified!' : 'No 6-letter word',
+    summary: `${state.foundWords.length}/${state.validWords.length} words${bonus ? ` · +${bonus} bonus` : ''} · ${state.score.toLocaleString()} pts`,
+    grid: rows.join('\n'),
+  }, { onFreePlay: showLauncher });
 }
 
 function stopTimer() {
@@ -164,6 +198,7 @@ function startTimer() {
 }
 
 function showLauncher() {
+  leaveDaily();
   stopTimer();
   state = null;
   gameView.classList.add('is-hidden');
@@ -173,6 +208,7 @@ function showLauncher() {
 
 function startMode(modeId) {
   audio.play('uiClick');
+  leaveDaily();
   state = createGame({ mode: modeId });
   launcherView.classList.add('is-hidden');
   gameView.classList.remove('is-hidden');
@@ -180,9 +216,18 @@ function startMode(modeId) {
   startTimer();
 }
 
+function startDaily() {
+  state = createGame({ mode: 'classic-timed', fixedRack: pickRack(6, [], daily.rng) });
+  launcherView.classList.add('is-hidden');
+  gameView.classList.remove('is-hidden');
+  shell.setStatusText(dailyLabel(daily));
+  renderGame();
+  startTimer();
+}
+
 function renderHud() {
   const cfg = getModeConfig(state.mode);
-  modePillEl.textContent = cfg.name;
+  modePillEl.textContent = daily ? `Daily #${daily.number}` : cfg.name;
   qualPillEl.classList.toggle('is-hidden', !state.qualified);
   roundValEl.textContent = String(state.round);
   scoreValEl.textContent = state.score.toLocaleString();
@@ -258,6 +303,33 @@ function renderWordBoard() {
     frag.appendChild(colEl);
   }
 
+  // Bonus words: real words outside this round's list, shown in their own column
+  const bonusWords = state.bonusFound || [];
+  if (bonusWords.length > 0) {
+    const colEl = document.createElement('div');
+    colEl.className = 'word-col is-bonus-col';
+    const headEl = document.createElement('div');
+    headEl.className = 'word-col-head';
+    headEl.textContent = 'Bonus';
+    colEl.appendChild(headEl);
+    const listEl = document.createElement('div');
+    listEl.className = 'word-list';
+    for (const word of bonusWords) {
+      const slotEl = document.createElement('div');
+      slotEl.className = 'word-slot is-found is-bonus';
+      slotEl.setAttribute('aria-label', `Bonus word ${word}`);
+      for (const ch of word) {
+        const cell = document.createElement('span');
+        cell.className = 'slot-cell';
+        cell.textContent = ch;
+        slotEl.appendChild(cell);
+      }
+      listEl.appendChild(slotEl);
+    }
+    colEl.appendChild(listEl);
+    frag.appendChild(colEl);
+  }
+
   wordColumnsEl.innerHTML = '';
   wordColumnsEl.appendChild(frag);
 }
@@ -282,6 +354,12 @@ function renderBanner() {
     roundBannerTitleEl.textContent = `Game Over — Score: ${state.score.toLocaleString()}`;
     roundBannerSubEl.textContent = `Found ${state.foundWords.length}/${state.validWords.length} words • Missed words revealed in red.`;
     bannerPrimaryBtn.textContent = 'Play Again';
+  }
+  if (daily) {
+    roundBannerEl.classList.toggle('is-gameover', !state.qualified);
+    roundBannerTitleEl.textContent = state.qualified ? '🎉 Daily done!' : `Daily over — ${state.score.toLocaleString()} pts`;
+    roundBannerSubEl.textContent = `Found ${state.foundWords.length}/${state.validWords.length} words • missed words shown in red.`;
+    bannerPrimaryBtn.textContent = 'Free Play';
   }
 }
 
@@ -340,7 +418,7 @@ function renderTraysAndControls() {
   hintBtn.disabled = !isPlaying;
   roundEndBtn.disabled = !isPlaying;
   roundEndBtn.classList.toggle('is-qualified', isPlaying && state.qualified);
-  roundEndBtn.textContent = state.qualified && state.mode !== 'lightning' ? 'NEXT RND' : 'GIVE UP';
+  roundEndBtn.textContent = state.qualified && state.mode !== 'lightning' ? (daily ? 'FINISH' : 'NEXT RND') : 'GIVE UP';
 }
 
 function renderGame() {
@@ -349,6 +427,7 @@ function renderGame() {
   renderWordBoard();
   renderBanner();
   renderTraysAndControls();
+  endDailyIfOver();
 }
 
 function handleTwist() {
@@ -382,6 +461,8 @@ function handleSubmit() {
   state = nextState;
 
   if (result.accepted) {
+    if (result.bonus) bumpExtra('bonusWords');
+    if (result.clearedAll) bumpExtra('perfectRacks');
     if (result.isPangram || result.autoAdvanced) {
       audio.play('pangram');
     } else {
@@ -423,6 +504,10 @@ function handleRoundEndBtn() {
 function handleBannerPrimary() {
   if (!state) return;
   audio.play('uiClick');
+  if (daily) {
+    showLauncher();
+    return;
+  }
   if (state.status === 'round_over') {
     state = nextRound(state);
     renderGame();
@@ -532,3 +617,14 @@ window.addEventListener('keydown', (e) => {
 
 // Initial render
 renderLauncherStats();
+document.getElementById('dailyBtn')?.addEventListener('click', () => {
+  audio.play('uiClick');
+  window.location.search = '?daily';
+});
+if (daily && !daily.existing) {
+  startDaily();
+} else if (daily) {
+  const session = daily;
+  leaveDaily();
+  showDailyDialog(session);
+}

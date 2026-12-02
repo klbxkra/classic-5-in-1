@@ -1178,3 +1178,21 @@
     min-height: 0;
   }
 }
+
+/* Colour-blind setting: blue for right, orange (struck through) for wrong */
+html[data-colorblind] .kb-key.is-hit {
+  border-color: #93c5fd;
+}
+
+html[data-colorblind] .kb-key.is-miss {
+  background: rgba(154, 52, 18, 0.42);
+  border-color: rgba(249, 115, 22, 0.5);
+  color: rgba(254, 215, 170, 0.6);
+  text-decoration: line-through;
+}
+
+html[data-colorblind] .letter-tile.is-missed {
+  background: linear-gradient(180deg, #ffedd5, #fed7aa);
+  border-color: #f97316;
+  color: #9a3412;
+}

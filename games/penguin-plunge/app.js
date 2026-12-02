@@ -13,6 +13,8 @@ import {
   sanitizeCustomClue,
   SOLVE_BONUS,
 } from './engine.js';
+import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
+import { blocks } from '../../shared/share.js';
 
 const HELP_HTML = `
   <p><strong>Keep the penguin dry</strong> by guessing the hidden phrase before you make <strong>4 misses</strong>!</p>
@@ -22,13 +24,14 @@ const HELP_HTML = `
     <li><strong>10-Round Arcade:</strong> Clear 10 progressively trickier rounds to win the <strong>Penguin Champion Trophy</strong> (+1,000 bonus).</li>
     <li><strong>Endless Streak:</strong> Keep solving phrases as long as you can to push your high score and streak multiplier.</li>
     <li><strong>Solve it:</strong> Know the answer? Tap <strong>Solve it</strong> and type the whole phrase. Right = every hidden letter scores plus <strong>+${SOLVE_BONUS}</strong>; wrong = one miss.</li>
+    <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared phrase a day. Share your result and keep your streak going.</li>
     <li><strong>2 Players:</strong> One player types a secret phrase (and an optional clue), then hands the device over to guess.</li>
     <li><strong>Scoring:</strong> Earn points per revealed letter × streak multiplier, plus a <strong>+250</strong> round bonus and <strong>+300</strong> flawless bonus for clears with no misses!</li>
   </ul>
 `;
 
 // Initialize shared top HUD shell
-initGameShell({
+const shell = initGameShell({
   id: 'penguin-plunge',
   title: 'Penguin Plunge',
   subtitle: '4-Miss Phrase Puzzle',
@@ -90,7 +93,13 @@ let savedStats = storage.getGameStats('penguin-plunge') || {
   bestStreak: 0,
 };
 
-let state = createGame({ mode: 'classic', phrases: PHRASES, category: 'All' });
+// Opened as ?daily: today's shared phrase
+let daily = createDailySession('penguin-plunge', 'Penguin Plunge');
+let lastWasSolve = false;
+
+let state = daily && !daily.existing
+  ? createGame({ mode: 'endless', fixedPhrase: PHRASES[Math.floor(daily.rng() * PHRASES.length)] })
+  : createGame({ mode: 'classic', phrases: PHRASES, category: 'All' });
 let lastQuip = '';
 let lastRevealedLetter = null;
 let hopTimer = null;
@@ -139,12 +148,38 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
     gamesWon,
   };
 
+  const extra = storage.getGameStats('penguin-plunge').extra || {};
   storage.updateGameStats('penguin-plunge', {
     highScore,
     gamesPlayed,
     gamesWon,
     bestStreak,
+    extra: {
+      arcadeWins: (extra.arcadeWins || 0) + (state.status === 'arcade_won' ? 1 : 0),
+      solves: (extra.solves || 0) + (wonRound && lastWasSolve ? 1 : 0),
+    },
   });
+}
+
+function leaveDaily() {
+  if (!daily) return;
+  daily = null;
+  leaveDailyUrl();
+}
+
+function endDailyIfOver() {
+  if (!daily || daily.finished || daily.existing || state.status === 'playing') return;
+  const won = state.status !== 'lost';
+  // A daily is one phrase, so a win also ends the game (losses are counted already)
+  if (won) persistStats({ finishedRun: true, wonRound: false });
+  const misses = `${state.strikes}/${state.maxStrikes} misses`;
+  finishDaily(daily, {
+    won,
+    score: state.score,
+    headline: won ? 'Kept the penguin dry!' : 'The ice broke',
+    summary: won && lastWasSolve ? `${misses} · solved it` : misses,
+    grid: blocks(state.strikes, state.maxStrikes, '❌', '🧊'),
+  }, { onFreePlay: () => startNewGame('classic', 'All') });
 }
 
 function getMascotMoodClass() {
@@ -161,10 +196,10 @@ function getMascotMoodClass() {
 }
 
 function renderHud() {
-  modeClassicBtn.classList.toggle('is-active', state.mode === 'classic');
-  modeClassicBtn.setAttribute('aria-selected', String(state.mode === 'classic'));
-  modeEndlessBtn.classList.toggle('is-active', state.mode === 'endless');
-  modeEndlessBtn.setAttribute('aria-selected', String(state.mode === 'endless'));
+  modeClassicBtn.classList.toggle('is-active', !daily && state.mode === 'classic');
+  modeClassicBtn.setAttribute('aria-selected', String(!daily && state.mode === 'classic'));
+  modeEndlessBtn.classList.toggle('is-active', !daily && state.mode === 'endless');
+  modeEndlessBtn.setAttribute('aria-selected', String(!daily && state.mode === 'endless'));
   const duoActive = state.mode === 'duo' || isSetupOpen();
   modeDuoBtn.classList.toggle('is-active', duoActive);
   modeDuoBtn.setAttribute('aria-selected', String(duoActive));
@@ -174,8 +209,10 @@ function renderHud() {
   }
   categorySelectEl.disabled = state.mode === 'duo';
 
-  roundValueEl.textContent =
-    state.mode === 'classic' ? `${state.round} / ${state.totalRounds}` : `#${state.round}`;
+  roundValueEl.textContent = daily
+    ? 'Daily'
+    : state.mode === 'classic' ? `${state.round} / ${state.totalRounds}` : `#${state.round}`;
+  shell.setStatusText(daily ? dailyLabel(daily) : '');
   scoreValueEl.textContent = state.score.toLocaleString();
   streakValueEl.textContent = String(state.streak);
   bestValueEl.textContent = Math.max(savedStats.highScore || 0, state.score).toLocaleString();
@@ -273,6 +310,15 @@ function renderResultBanner() {
 
   const action = state.lastAction || {};
 
+  if (daily) {
+    const won = state.status !== 'lost';
+    resultBannerEl.classList.toggle('is-loss', !won);
+    resultBadgeEl.textContent = won ? '🎉 DAILY SOLVED!' : '💦 THE ICE BROKE!';
+    resultDetailEl.textContent = `${state.strikes} miss${state.strikes === 1 ? '' : 'es'} • ${state.score.toLocaleString()} pts`;
+    resultActionBtn.textContent = 'Free Play';
+    return;
+  }
+
   if (state.mode === 'duo') {
     const won = state.status !== 'lost';
     resultBannerEl.classList.toggle('is-loss', !won);
@@ -362,6 +408,7 @@ function hideDuoSetup() {
 }
 
 function startNewGame(mode = state.mode, category = state.categoryFilter) {
+  leaveDaily();
   hideDuoSetup();
   closeSolveForm();
   lastRevealedLetter = null;
@@ -380,6 +427,7 @@ function handleGuess(rawLetter) {
   if (!result.valid) return;
 
   state = nextState;
+  lastWasSolve = false;
   reactToResult(result, result.hit ? result.letter : null);
 }
 
@@ -388,7 +436,9 @@ function handleSolve(attempt) {
   if (!result.valid) return;
   state = nextState;
   closeSolveForm();
+  lastWasSolve = true;
   reactToResult(result, null);
+  lastWasSolve = state.status !== 'playing' && lastWasSolve;
 }
 
 /** Sound, speech and stats after a letter guess or a solve attempt. */
@@ -425,10 +475,15 @@ function reactToResult(result, revealedLetter) {
   }
 
   renderAll();
+  endDailyIfOver();
 }
 
 function handleResultAction() {
   audio.play('uiClick');
+  if (daily) {
+    startNewGame('classic', 'All');
+    return;
+  }
   if (state.mode === 'duo') {
     showDuoSetup();
     return;
@@ -547,4 +602,11 @@ window.addEventListener('keydown', (e) => {
 
 // Initial render
 setSpeech(pickQuip('start'));
-renderAll();
+if (daily && daily.existing) {
+  const session = daily;
+  leaveDaily();
+  renderAll();
+  showDailyDialog(session);
+} else {
+  renderAll();
+}

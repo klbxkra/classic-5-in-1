@@ -3,6 +3,8 @@ import { storage } from '../../shared/storage.js';
 import { initGameShell } from '../../shared/shell.js';
 import { CATEGORIES } from './words.js';
 import { HangmanEngine, MAX_STRIKES, STRIKE_PARTS } from './engine.js';
+import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
+import { blocks } from '../../shared/share.js';
 
 const GAME_ID = 'hangman';
 
@@ -18,6 +20,7 @@ const HELP_HTML = `
   <ul>
     <li><strong>6 Strikes:</strong> Head → Torso → Left Arm → Right Arm → Left Leg → Right Leg.</li>
     <li><strong>Hints:</strong> Tap <strong>Hint</strong> to reveal one unguessed letter (up to 2 per word, -25 pts each).</li>
+    <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared word a day (medium difficulty). Share your result and keep your streak going.</li>
     <li><strong>2-Player Pass &amp; Play:</strong> Switch to <em>2-Player</em>, enter a secret word (masked by default) and an optional clue, then hand the device to Player 2.</li>
   </ul>
   <h3>Keyboard Shortcuts</h3>
@@ -36,6 +39,9 @@ const shell = initGameShell({
   accent: '#38bdf8',
   helpHtml: HELP_HTML,
 });
+
+// Opened as ?daily: today's shared word
+let daily = createDailySession(GAME_ID, 'Hangman');
 
 // Hydrate saved stats
 const savedStats = storage.getGameStats(GAME_ID);
@@ -138,12 +144,34 @@ function persistRoundResult(won) {
   const nextHigh = Math.max(prev.highScore || 0, engine.highScore, engine.score);
   const nextBestStreak = Math.max(prev.bestStreak || 0, engine.bestStreak);
 
+  const extra = prev.extra || {};
+  const solo = engine.mode !== 'two-player';
   storage.updateGameStats(GAME_ID, {
     highScore: nextHigh,
     gamesPlayed: (prev.gamesPlayed || 0) + 1,
     gamesWon: (prev.gamesWon || 0) + (won ? 1 : 0),
     bestStreak: nextBestStreak,
+    extra: {
+      flawlessWins: (extra.flawlessWins || 0) + (won && engine.strikes === 0 && engine.hintsUsed === 0 ? 1 : 0),
+      hardWins: (extra.hardWins || 0) + (won && solo && engine.difficulty === 'hard' ? 1 : 0),
+    },
   });
+  if (won || engine.status === 'lost') endDailyIfOver();
+}
+
+function endDailyIfOver() {
+  if (!daily || daily.finished || daily.existing) return;
+  const st = engine.getState();
+  const won = st.status === 'won';
+  const misses = `${st.strikes}/${MAX_STRIKES} wrong guesses`;
+  const hints = st.hintsUsed ? ` · ${st.hintsUsed} hint${st.hintsUsed === 1 ? '' : 's'}` : '';
+  finishDaily(daily, {
+    won,
+    score: won ? st.roundScore : 0,
+    headline: won ? 'Solved!' : 'Out of lives',
+    summary: misses + hints,
+    grid: blocks(st.strikes, MAX_STRIKES, '❌', '⬜'),
+  }, { onFreePlay: startSoloRound });
 }
 
 function triggerBoardShake() {
@@ -191,6 +219,11 @@ function handleHint() {
 }
 
 function startSoloRound() {
+  // Any other new word leaves the daily
+  if (daily) {
+    daily = null;
+    leaveDailyUrl();
+  }
   showPlayView('solo');
   engine.startSoloRound({
     category: els.categorySelect.value,
@@ -199,7 +232,17 @@ function startSoloRound() {
   render();
 }
 
+function startDailyRound() {
+  showPlayView('solo');
+  engine.startSoloRound({ category: 'all', difficulty: 'medium', rng: daily.rng });
+  render();
+}
+
 function showTwoPlayerSetup() {
+  if (daily) {
+    daily = null;
+    leaveDailyUrl();
+  }
   els.modeSolo.classList.remove('is-active');
   els.modeSolo.setAttribute('aria-selected', 'false');
   els.mode2p.classList.add('is-active');
@@ -284,16 +327,18 @@ function render() {
   // Shell status pill
   if (shell && typeof shell.setStatusText === 'function') {
     shell.setStatusText(
-      state.mode === 'two-player'
-        ? '2-Player'
-        : `Streak ${state.streak}`
+      daily
+        ? dailyLabel(daily)
+        : state.mode === 'two-player'
+          ? '2-Player'
+          : `Streak ${state.streak}`
     );
   }
 
   // Board badges & lives
   els.displayCategory.textContent = state.displayCategory;
   els.displayDiff.textContent =
-    state.mode === 'two-player' ? '2P Custom' : state.difficulty;
+    daily ? 'Daily' : state.mode === 'two-player' ? '2P Custom' : state.difficulty;
   els.livesText.textContent = `${state.remainingLives}/${state.maxStrikes}`;
 
   const dots = els.livesDots.children;
@@ -360,7 +405,7 @@ function render() {
     }
 
     els.nextBtn.textContent =
-      state.mode === 'two-player' ? 'New 2P Word' : 'Next Word';
+      state.mode === 'two-player' ? 'New 2P Word' : daily ? 'Free Play' : 'Next Word';
   }
 
   // Keyboard states
@@ -501,4 +546,13 @@ window.addEventListener('keydown', (event) => {
 
 // Boot
 initUI();
-startSoloRound();
+if (daily && !daily.existing) {
+  startDailyRound();
+} else if (daily) {
+  // Today's daily is already done: show the result over a normal game
+  const session = daily;
+  startSoloRound();
+  showDailyDialog(session);
+} else {
+  startSoloRound();
+}

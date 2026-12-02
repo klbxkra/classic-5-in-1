@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-5in1-v7';
+const CACHE_NAME = 'classic-5in1-v8';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -34,6 +34,14 @@ const CORE_ASSETS = [
   './shared/update.js',
   './shared/backup.js',
   './shared/sound-control.js',
+  './shared/daily.js',
+  './shared/daily-ui.js',
+  './shared/share.js',
+  './shared/toast.js',
+  './shared/achievements.js',
+  './shared/settings-panel.js',
+  './shared/music.js',
+  './stats.html',
 ];
 
 const GAME_ASSETS = [

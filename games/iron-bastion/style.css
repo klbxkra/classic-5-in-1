@@ -990,3 +990,9 @@ a.bc-secondary-btn {
     font-size: 0.7rem;
   }
 }
+
+/* Left-handed setting: FIRE on the left, stick on the right */
+html[data-left-handed] .bc-cabinet,
+html[data-left-handed] .bc-mobile-deck {
+  flex-direction: row-reverse;
+}

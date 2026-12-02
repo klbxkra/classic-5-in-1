@@ -112,6 +112,9 @@ export function attachSoundControl(button) {
     if (!panel.hidden) place();
   });
 
+  // Stay in step with the Settings dialog
+  window.addEventListener('classic5in1:settings', render);
+
   render();
   return { render, close };
 }

@@ -418,6 +418,13 @@ export const audio = {
   },
 };
 
+/** The shared AudioContext and master volume node (created on demand), for music. */
+export function getAudioGraph() {
+  const ac = ensureContext();
+  if (!ac) return null;
+  return { ctx: ac, master: output(ac) };
+}
+
 export function playSfx(name) {
   audio.play(name);
 }

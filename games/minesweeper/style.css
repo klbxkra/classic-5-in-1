@@ -767,3 +767,11 @@
     display: none;
   }
 }
+
+/* Colour-blind setting: numbers in a palette that avoids red/green pairs */
+html[data-colorblind] .ms-cell.n-1 { color: #0072b2; }
+html[data-colorblind] .ms-cell.n-2 { color: #b45309; }
+html[data-colorblind] .ms-cell.n-3 { color: #7c3aed; }
+html[data-colorblind] .ms-cell.n-4 { color: #1e1b4b; }
+html[data-colorblind] .ms-cell.n-5 { color: #9d174d; }
+html[data-colorblind] .ms-cell.n-6 { color: #0f766e; }

@@ -6,6 +6,7 @@ import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { BastionEngine, ENEMY_SPECS, STAGES, DIFFICULTY } from './engine.js';
 import { BastionRenderer } from './renderer.js';
 import { getStageMeta, ENEMIES_PER_STAGE, decodeSectorCode } from './maps.js';
+import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 
 const HELP_HTML = `
   <div class="bc-help">
@@ -32,6 +33,7 @@ const HELP_HTML = `
       <li>Sectors 1–10 are open from the start; 11–20 unlock as you reach them. Sector 20 ends with a boss.</li>
       <li><strong>Continue</strong> starts from the furthest sector you've reached; <strong>Retry Sector</strong> replays the one you lost.</li>
       <li><strong>Difficulty:</strong> Easy = 5 lives and calmer enemies, Hard = 2 lives and faster, sharper enemies.</li>
+      <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared sector a day on Normal. Clear it to keep your streak and share your result.</li>
       <li><strong>Sector editor:</strong> draw your own sector and share it as a link or code.</li>
     </ul>
     <h4>Power-Ups (shoot tanks with a blinking gold beacon)</h4>
@@ -65,6 +67,11 @@ const engine = new BastionEngine({
 const sharedCode = new URLSearchParams(window.location.search).get('sector');
 let customLayout = sharedCode ? decodeSectorCode(sharedCode) : null;
 
+// Opened as ?daily: today's shared sector (3-20) on Normal
+let daily = createDailySession('iron-bastion', 'Iron Bastion');
+const dailyStage = daily ? 3 + Math.floor(daily.rng() * (STAGES.length - 2)) : 0;
+let dailyInBattle = false;
+
 /** Furthest sector reached in the campaign (sectors 1-10 are always open). */
 function highestSector() {
   const s = storage.getGameStats('iron-bastion');
@@ -76,7 +83,8 @@ function unlockedSectors() {
 }
 
 function noteSectorReached() {
-  if (engine.customLayout) return;
+  // A daily sector can be one you haven't unlocked yet; it doesn't count as reached
+  if (engine.customLayout || dailyInBattle) return;
   if (engine.stage > highestSector()) {
     storage.updateGameStats('iron-bastion', { extra: { highestSector: engine.stage } });
   }
@@ -156,10 +164,12 @@ function persistStats(wonStage = false) {
   // Editor-made sectors can be made trivially easy, so they don't count toward records
   if (engine.customLayout) return;
   const current = storage.getGameStats('iron-bastion');
+  const finale = wonStage && !dailyInBattle && engine.stage >= STAGES.length;
   storage.updateGameStats('iron-bastion', {
     highScore: Math.max(current.highScore || 0, engine.highScore, engine.score),
     gamesWon: (current.gamesWon || 0) + (wonStage ? 1 : 0),
     bestStreak: Math.max(current.bestStreak || 0, engine.stagesCleared),
+    extra: { campaignClears: (current.extra?.campaignClears || 0) + (finale ? 1 : 0) },
   });
 }
 
@@ -171,8 +181,46 @@ function recordGamePlayed() {
   });
 }
 
+function leaveDaily() {
+  if (!daily) return;
+  daily = null;
+  dailyInBattle = false;
+  leaveDailyUrl();
+  shell.setStatusText('');
+  engine.setDifficulty(storage.get(DIFFICULTY_KEY, 'normal'));
+}
+
+function endDaily(won) {
+  if (!daily || !dailyInBattle || daily.finished || daily.existing) return;
+  const snap = engine.getSnapshot();
+  const sector = `Sector ${String(dailyStage).padStart(2, '0')}`;
+  const kills = ENEMIES_PER_STAGE - snap.remainingEnemies;
+  const lives = Math.max(0, snap.lives);
+  finishDaily(daily, {
+    won,
+    score: engine.score,
+    headline: won ? `${sector} held!` : `${sector} fell`,
+    summary: won
+      ? `${lives} ${lives === 1 ? 'tank' : 'tanks'} left · ${engine.score.toLocaleString()} pts`
+      : `${kills}/${ENEMIES_PER_STAGE} enemies destroyed · ${engine.score.toLocaleString()} pts`,
+    grid: won ? '🛡️'.repeat(Math.min(5, Math.max(1, lives))) : `${'💥'.repeat(Math.round(kills / 4))}${'▫️'.repeat(4 - Math.round(kills / 4))}`,
+  }, {
+    onFreePlay: () => {
+      leaveDaily();
+      returnToTitle();
+    },
+  });
+}
+
 function updateTitleMeta() {
-  if (customLayout) {
+  if (daily && !customLayout) {
+    const meta = getStageMeta(dailyStage);
+    els.titleStageNum.textContent = `DAILY #${daily.number} · SECTOR ${String(dailyStage).padStart(2, '0')}`;
+    els.titleStageName.textContent = meta.name + (meta.boss ? ' · BOSS' : '') + ' · NORMAL';
+    els.titleNote.hidden = false;
+    els.titleNote.textContent = '◀ ▶ or a difficulty button returns to the campaign';
+    els.btnContinue.hidden = true;
+  } else if (customLayout) {
     els.titleStageNum.textContent = 'CUSTOM';
     els.titleStageName.textContent = 'Shared sector';
     els.titleNote.hidden = false;
@@ -208,6 +256,7 @@ function syncOverlays(phase) {
   if (phase === 'title') {
     updateTitleMeta();
   } else if (phase === 'stage_clear') {
+    endDaily(true);
     const k = engine.stageKills;
     const finale = !engine.customLayout && engine.stage >= STAGES.length;
     els.clearStageLabel.textContent = engine.customLayout
@@ -234,6 +283,7 @@ function syncOverlays(phase) {
       statsSavedForRun = true;
       persistStats(false);
     }
+    endDaily(false);
   }
 }
 
@@ -279,6 +329,10 @@ function startBattle(fromStage = engine.selectedStage) {
   audio.unlock();
   audio.play('uiClick');
   statsSavedForRun = false;
+  // A finished daily (or a different sector) means normal play again
+  if (daily && (daily.finished || fromStage !== dailyStage || customLayout)) leaveDaily();
+  dailyInBattle = Boolean(daily);
+  if (dailyInBattle) shell.setStatusText(dailyLabel(daily));
   recordGamePlayed();
   const events = customLayout ? engine.startCustom(customLayout) : engine.startGame(fromStage);
   noteSectorReached();
@@ -325,6 +379,12 @@ function handleTogglePause() {
 // Title / Overlay Buttons
 function stepSector(delta) {
   audio.play('uiClick');
+  if (daily) {
+    leaveDaily();
+    engine.resetToTitle(Math.min(highestSector(), unlockedSectors()));
+    updateTitleMeta();
+    return;
+  }
   if (customLayout) {
     customLayout = null; // leave the shared sector, back to the campaign list
   } else {
@@ -341,6 +401,10 @@ els.btnStageNext.addEventListener('click', () => stepSector(1));
 for (const btn of els.diffButtons) {
   btn.addEventListener('click', () => {
     audio.play('toggle');
+    if (daily) {
+      leaveDaily();
+      engine.resetToTitle(Math.min(highestSector(), unlockedSectors()));
+    }
     engine.setDifficulty(btn.dataset.diff);
     storage.set(DIFFICULTY_KEY, engine.difficulty);
     updateTitleMeta();
@@ -647,6 +711,19 @@ function frame(now) {
   syncHud();
   renderer.render(engine);
   requestAnimationFrame(frame);
+}
+
+// Daily: put today's sector on the title screen (Normal difficulty for everyone)
+if (daily && !daily.existing && !customLayout) {
+  engine.setDifficulty('normal');
+  engine.resetToTitle(dailyStage);
+  updateTitleMeta();
+  syncHud();
+  shell.setStatusText(dailyLabel(daily));
+} else if (daily) {
+  const session = daily;
+  leaveDaily();
+  if (session.existing) showDailyDialog(session);
 }
 
 requestAnimationFrame(frame);

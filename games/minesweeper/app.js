@@ -7,6 +7,11 @@ import {
   getPresetConfig,
   clampCustomConfig,
 } from './engine.js';
+import { dailyRng } from '../../shared/daily.js';
+import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
+
+/** Daily board: Intermediate size, no-guess, opened at a seeded cell near the middle. */
+const DAILY_BOARD = { rows: 16, cols: 16, mines: 40 };
 
 const HELP_HTML = `
   <p><strong>Goal:</strong> Reveal every safe tile without detonating a mine.</p>
@@ -17,6 +22,7 @@ const HELP_HTML = `
     <li><strong>Quick Flag:</strong> Hold any hidden tile (~0.35s) on touchscreens or right-click on desktop to toggle a flag.</li>
     <li><strong>Chording:</strong> Tap a revealed number once you have placed that many flags around it to open all remaining safe neighbors at once.</li>
     <li><strong>Zoom:</strong> Use <strong>− / Fit / +</strong> to resize tiles for larger grids.</li>
+    <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared 16×16 board a day. It opens itself and never needs a guess; the clock starts on your first move.</li>
     <li><strong>Keyboard:</strong> Tab to the board, move with the <strong>arrow keys</strong>, <strong>Enter</strong>/<strong>Space</strong> to dig (or chord a number), <strong>X</strong> to flag. <strong>F</strong> switches Dig/Flag mode, <strong>R</strong> starts a new game.</li>
   </ul>
 `;
@@ -127,7 +133,7 @@ function renderLedDigits(container, value) {
 }
 
 // Initialize shared game shell
-initGameShell({
+const shell = initGameShell({
   id: 'minesweeper',
   title: 'Minesweeper',
   subtitle: 'Classic Logic Grid',
@@ -216,6 +222,32 @@ function stopTimer() {
     clearInterval(timerInterval);
     timerInterval = null;
   }
+}
+
+// Opened as ?daily: today's shared board
+let daily = createDailySession('minesweeper', 'Minesweeper');
+let dailyAwaitingStart = false;
+
+function leaveDaily() {
+  if (!daily) return;
+  daily = null;
+  dailyAwaitingStart = false;
+  leaveDailyUrl();
+  shell.setStatusText('');
+}
+
+function endDaily(won) {
+  if (!daily || daily.finished || daily.existing) return;
+  const pct = Math.floor((engine.revealedCount / engine.safeCellsTotal) * 100);
+  const m = Math.floor(elapsedSeconds / 60);
+  const time = m > 0 ? `${m}:${String(elapsedSeconds % 60).padStart(2, '0')}` : `${elapsedSeconds}s`;
+  finishDaily(daily, {
+    won,
+    score: won ? Math.max(1, 999 - elapsedSeconds) : 0,
+    headline: won ? 'Board cleared!' : 'Boom!',
+    summary: won ? `cleared in ${time}` : `${pct}% cleared`,
+    grid: won ? '🟩🟩🟩🟩🟩 🚩' : `${'🟩'.repeat(Math.floor(pct / 20))}${'⬜'.repeat(5 - Math.floor(pct / 20))} 💥`,
+  }, { onFreePlay: () => startNewGame('intermediate') });
 }
 
 function startTimer() {
@@ -492,7 +524,8 @@ function recordGameResult(won) {
 function handleActionResult(res, wasReady) {
   if (!res.changed) return;
 
-  if (wasReady && engine.status === GAME_STATUS.PLAYING) {
+  if ((wasReady || dailyAwaitingStart) && engine.status === GAME_STATUS.PLAYING) {
+    dailyAwaitingStart = false;
     startTimer();
   }
 
@@ -503,6 +536,7 @@ function handleActionResult(res, wasReady) {
     updateCounters();
     audio.play('mineBoom');
     recordGameResult(false);
+    endDaily(false);
     showBanner('loss', 'Boom! You hit a mine.');
     return;
   }
@@ -514,6 +548,7 @@ function handleActionResult(res, wasReady) {
     updateCounters();
     audio.play('mineWin');
     const { isNewBest } = recordGameResult(true);
+    endDaily(true);
     const bestLabel = isNewBest ? ' · New Best!' : '';
     showBanner('win', `Cleared in ${elapsedSeconds}s!${bestLabel}`);
     return;
@@ -546,26 +581,48 @@ function performToggleFlag(row, col) {
 }
 
 function startNewGame(preset = currentPreset) {
+  // The daily board can be retried until it's finished; after that New Game deals Intermediate
+  const playDaily = preset === 'daily' && daily && !daily.finished && !daily.existing;
+  if (preset === 'daily' && !playDaily) preset = 'intermediate';
+  if (!playDaily) leaveDaily();
   stopTimer();
   startTimestamp = null;
   elapsedSeconds = 0;
   currentPreset = preset;
+  setActivePresetTab(preset);
 
   let cfg;
-  if (preset === 'custom') {
+  if (playDaily) {
+    cfg = { ...DAILY_BOARD };
+    engine.rng = dailyRng('minesweeper', daily.key);
+    engine.deterministic = true;
+  } else if (preset === 'custom') {
     cfg = clampCustomConfig(customConfig);
     customConfig = { rows: cfg.rows, cols: cfg.cols, mines: cfg.mines };
   } else {
     cfg = getPresetConfig(preset, { portrait: isPortraitViewport() });
   }
 
-  engine.reset({ ...cfg, noGuess });
+  if (!playDaily) {
+    engine.rng = Math.random;
+    engine.deterministic = false;
+  }
+  engine.reset({ ...cfg, noGuess: playDaily ? true : noGuess });
   hideBanner();
   setSmiley('happy');
   buildBoardDom();
   updateCounters();
   updateMetaStrip();
   viewportEl.scrollTo({ top: 0, left: 0 });
+
+  if (playDaily) {
+    // Everyone starts from the same opened cell; the clock waits for your first move
+    const r = 5 + Math.floor(engine.rng() * 6);
+    const c = 5 + Math.floor(engine.rng() * 6);
+    handleActionResult(engine.reveal(r, c), false);
+    dailyAwaitingStart = true;
+    shell.setStatusText(dailyLabel(daily));
+  }
 }
 
 function clearPressedPreview() {
@@ -770,7 +827,7 @@ noGuessBtn.addEventListener('click', () => {
 });
 
 // Stats panel
-const PRESET_LABELS = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Expert', custom: 'Custom' };
+const PRESET_LABELS = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Expert', custom: 'Custom', daily: 'Daily' };
 
 function renderStats() {
   const stats = storage.getGameStats('minesweeper');
@@ -944,4 +1001,12 @@ window.addEventListener('layoutchange', () => {
 // Boot game
 setTapMode('dig');
 renderNoGuess();
-startNewGame('beginner');
+if (daily && !daily.existing) {
+  startNewGame('daily');
+} else if (daily) {
+  const session = daily;
+  startNewGame('beginner');
+  showDailyDialog(session);
+} else {
+  startNewGame('beginner');
+}

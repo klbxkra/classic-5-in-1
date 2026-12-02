@@ -317,10 +317,15 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
   };
 
   if (state.foundWords.includes(word) || (state.bonusFound || []).includes(word)) {
+    const wasBonus = !state.foundWords.includes(word);
     return {
       state: {
         ...baseNext,
-        lastFeedback: { type: 'duplicate', word, message: `Already found "${word}"!` },
+        lastFeedback: {
+          type: 'duplicate',
+          word,
+          message: wasBonus ? `Already found bonus word "${word}"!` : `Already found "${word}"!`,
+        },
       },
       result: { accepted: false, reason: 'duplicate', word },
     };

@@ -31,7 +31,15 @@ const DEFAULT_SETTINGS = Object.freeze({
   muted: false,
   crt: false,
   volume: 0.8,
+  music: false,
+  musicVolume: 0.5,
+  reduceMotion: false,
+  colorblind: false,
+  leftHanded: false,
+  textSize: 'normal',
 });
+
+export const TEXT_SIZES = Object.freeze(['normal', 'large', 'larger']);
 
 function normalizeVolume(v) {
   const n = Number(v);
@@ -41,6 +49,41 @@ function normalizeVolume(v) {
 function syncCrtClass(crtEnabled) {
   if (typeof document !== 'undefined' && document.body) {
     document.body.classList.toggle('crt-enabled', Boolean(crtEnabled));
+  }
+}
+
+/** Mirror the comfort settings onto <html> so plain CSS can react to them. */
+function syncRootAttributes(settings) {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  const root = document.documentElement;
+  const set = (name, on) => {
+    if (on) root.setAttribute(name, on === true ? '' : String(on));
+    else root.removeAttribute(name);
+  };
+  set('data-reduce-motion', settings.reduceMotion);
+  set('data-colorblind', settings.colorblind);
+  set('data-left-handed', settings.leftHanded);
+  set('data-text-size', settings.textSize !== 'normal' ? settings.textSize : false);
+}
+
+function normalizeSettings(raw) {
+  const next = { ...DEFAULT_SETTINGS, ...raw };
+  next.muted = Boolean(next.muted);
+  next.crt = Boolean(next.crt);
+  next.volume = normalizeVolume(next.volume);
+  next.music = Boolean(next.music);
+  const mv = Number(next.musicVolume);
+  next.musicVolume = Number.isFinite(mv) ? Math.max(0, Math.min(1, mv)) : DEFAULT_SETTINGS.musicVolume;
+  next.reduceMotion = Boolean(next.reduceMotion);
+  next.colorblind = Boolean(next.colorblind);
+  next.leftHanded = Boolean(next.leftHanded);
+  next.textSize = TEXT_SIZES.includes(next.textSize) ? next.textSize : 'normal';
+  return next;
+}
+
+function announce(type, detail) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(type, { detail }));
   }
 }
 
@@ -127,41 +170,30 @@ export const storage = {
     }
 
     this.set(`stats:${gameId}`, next);
+    announce('classic5in1:records', { gameId });
     return next;
   },
 
   getSettings() {
     const saved = this.get('settings', null);
-    if (!saved || typeof saved !== 'object') {
-      return { ...DEFAULT_SETTINGS };
-    }
-    return {
-      ...DEFAULT_SETTINGS,
-      ...saved,
-      muted: Boolean(saved.muted),
-      crt: Boolean(saved.crt),
-      volume: normalizeVolume(saved.volume ?? DEFAULT_SETTINGS.volume),
-    };
+    return normalizeSettings(saved && typeof saved === 'object' ? saved : {});
   },
 
   setSettings(patch = {}) {
     const current = this.getSettings();
-    const next = {
-      ...current,
-      ...patch,
-    };
-    next.muted = Boolean(next.muted);
-    next.crt = Boolean(next.crt);
-    next.volume = normalizeVolume(next.volume);
+    const next = normalizeSettings({ ...current, ...patch });
 
     this.set('settings', next);
     syncCrtClass(next.crt);
+    syncRootAttributes(next);
+    announce('classic5in1:settings', next);
     return next;
   },
 
   applySettings() {
     const settings = this.getSettings();
     syncCrtClass(settings.crt);
+    syncRootAttributes(settings);
     return settings;
   },
 };

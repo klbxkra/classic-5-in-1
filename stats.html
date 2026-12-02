@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070b16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Stats &amp; Achievements — Classic 5-in-1</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='22' fill='%23f1f5f9'%3E5in1%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./shared/theme.css">
+  <style>
+    body {
+      background:
+        radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.12), transparent 44%),
+        linear-gradient(180deg, #060a14 0%, #0b1326 52%, #070b16 100%);
+      background-attachment: fixed;
+    }
+
+    .st-top {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: calc(0.6rem + var(--safe-top)) calc(1rem + var(--safe-right)) 0.6rem calc(1rem + var(--safe-left));
+      background: rgba(7, 11, 22, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .st-top h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .st-top-left,
+    .st-top-right {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .st-main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 1rem calc(1rem + var(--safe-right)) calc(2rem + var(--safe-bottom)) calc(1rem + var(--safe-left));
+    }
+
+    .st-section {
+      margin-top: 1.4rem;
+    }
+
+    .st-section > h2 {
+      margin: 0 0 0.6rem;
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .st-tiles {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.6rem;
+    }
+
+    .st-tile {
+      padding: 0.8rem 0.9rem;
+      border-radius: var(--radius);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .st-tile strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+    }
+
+    .st-tile span {
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .st-daily-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .st-daily-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      min-height: 76px;
+      padding: 0.6rem 0.4rem;
+      border-radius: var(--radius);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      text-decoration: none;
+      text-align: center;
+      font-size: 0.8rem;
+    }
+
+    .st-daily-chip:hover {
+      border-color: var(--chip-accent, var(--accent));
+    }
+
+    .st-daily-chip .ico {
+      font-size: 1.3rem;
+    }
+
+    .st-daily-chip.is-done {
+      border-color: color-mix(in srgb, var(--chip-accent, var(--accent)) 55%, transparent);
+      background: color-mix(in srgb, var(--chip-accent, var(--accent)) 12%, rgba(15, 23, 42, 0.8));
+    }
+
+    .st-daily-chip small {
+      color: var(--text-muted);
+    }
+
+    .st-games {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.8rem;
+    }
+
+    .st-game {
+      padding: 1rem;
+      border-radius: var(--radius-lg);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-top: 3px solid var(--game-accent, var(--accent));
+    }
+
+    .st-game-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .st-game-head h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .st-game-head a {
+      color: var(--game-accent, var(--accent));
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .st-kv {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.4rem 0.6rem;
+      margin: 0 0 0.8rem;
+    }
+
+    .st-kv div {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .st-kv dt {
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .st-kv dd {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .st-awards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 0.4rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .st-award {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.55rem;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      line-height: 1.25;
+    }
+
+    .st-award .ico {
+      font-size: 1.2rem;
+      flex: 0 0 auto;
+    }
+
+    .st-award b {
+      display: block;
+      font-size: 0.82rem;
+    }
+
+    .st-award span {
+      color: var(--text-muted);
+    }
+
+    .st-award.is-locked {
+      opacity: 0.5;
+    }
+
+    .st-award.is-locked .ico {
+      filter: grayscale(1);
+    }
+
+    .st-award.is-unlocked {
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    .st-records {
+      padding: 1rem 1.1rem;
+      border-radius: var(--radius-lg);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .st-records p {
+      margin: 0 0 0.75rem;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .st-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .st-status {
+      margin: 0.6rem 0 0;
+      min-height: 1.1em;
+      font-size: 0.82rem;
+      color: var(--accent);
+    }
+
+    .st-status:empty {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      .st-games {
+        grid-template-columns: 1fr;
+      }
+      .st-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .st-daily-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .st-top .shell-btn-label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="st-top">
+    <div class="st-top-left">
+      <a class="shell-back" href="./index.html" aria-label="Back to menu"><span aria-hidden="true">←</span><span>Menu</span></a>
+      <h1>Stats &amp; Awards</h1>
+    </div>
+    <div class="st-top-right">
+      <button type="button" class="shell-btn" id="settings-btn"></button>
+    </div>
+  </header>
+
+  <main class="st-main">
+    <section class="st-section" aria-labelledby="overview-title">
+      <h2 id="overview-title">Overview</h2>
+      <div class="st-tiles">
+        <div class="st-tile"><strong id="t-played">0</strong><span>Games played</span></div>
+        <div class="st-tile"><strong id="t-won">0</strong><span>Wins</span></div>
+        <div class="st-tile"><strong id="t-awards">0/0</strong><span>Achievements</span></div>
+        <div class="st-tile"><strong id="t-streak">0</strong><span>Daily streak (days)</span></div>
+      </div>
+    </section>
+
+    <section class="st-section" aria-labelledby="daily-title">
+      <h2 id="daily-title">Today's dailies</h2>
+      <div class="st-daily-row" id="daily-row"></div>
+    </section>
+
+    <section class="st-section" aria-labelledby="games-title">
+      <h2 id="games-title">By game</h2>
+      <div class="st-games" id="games"></div>
+    </section>
+
+    <section class="st-section" aria-labelledby="coll-title">
+      <h2 id="coll-title">Collection achievements</h2>
+      <ul class="st-awards" id="collection-awards"></ul>
+    </section>
+
+    <section class="st-section" aria-labelledby="records-title">
+      <h2 id="records-title">Your records</h2>
+      <div class="st-records">
+        <p>No accounts, ads or tracking: scores, dailies, achievements and settings stay on this device. Back them up to move them to another browser or phone.</p>
+        <div class="st-actions">
+          <button type="button" class="btn" id="backup-btn">Back up records</button>
+          <button type="button" class="btn" id="restore-btn">Restore…</button>
+          <input type="file" id="restore-file" accept="application/json,.json" hidden>
+        </div>
+        <p class="st-status" id="data-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { storage } from './shared/storage.js';
+    import { audio } from './shared/audio.js';
+    import { initDeviceProfile } from './shared/device.js';
+    import { initUpdates } from './shared/update.js';
+    import { saveBackupFile, parseBackup, applyBackup } from './shared/backup.js';
+    import { attachSettingsButton } from './shared/settings-panel.js';
+    import { listAchievements, GAME_TITLES, checkAchievements } from './shared/achievements.js';
+    import { dailySummary, getDailyStreak } from './shared/daily.js';
+
+    initDeviceProfile();
+    const settings = storage.applySettings();
+    audio.setMuted(settings.muted);
+    attachSettingsButton(document.getElementById('settings-btn'));
+
+    const GAMES = [
+      { id: 'word-twister', icon: '🔤', accent: '#f59e0b' },
+      { id: 'penguin-plunge', icon: '🐧', accent: '#38bdf8' },
+      { id: 'hangman', icon: '✏️', accent: '#34d399' },
+      { id: 'minesweeper', icon: '💣', accent: '#60a5fa' },
+      { id: 'iron-bastion', icon: '🛡️', accent: '#14b8a6' },
+    ];
+
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = (v) => (Number(v) || 0).toLocaleString();
+
+    function fmtTime(sec) {
+      if (sec == null || !Number.isFinite(sec)) return '—';
+      const m = Math.floor(sec / 60);
+      return m > 0 ? `${m}:${String(sec % 60).padStart(2, '0')}` : `${sec}s`;
+    }
+
+    function gameFacts(id, s) {
+      const rate = s.gamesPlayed > 0 ? `${Math.round((s.gamesWon / s.gamesPlayed) * 100)}%` : '—';
+      const base = [['Played', num(s.gamesPlayed)]];
+      if (id === 'word-twister') {
+        return [...base, ['Rounds cleared', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best streak', num(s.bestStreak)], ['Bonus words', num(s.extra.bonusWords)], ['Perfect racks', num(s.extra.perfectRacks)]];
+      }
+      if (id === 'penguin-plunge') {
+        return [...base, ['Phrases solved', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best streak', num(s.bestStreak)], ['Arcade wins', num(s.extra.arcadeWins)], ['Solve-its', num(s.extra.solves)]];
+      }
+      if (id === 'hangman') {
+        return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Best streak', num(s.bestStreak)], ['Best score', num(s.highScore)], ['Flawless', num(s.extra.flawlessWins)]];
+      }
+      if (id === 'minesweeper') {
+        const t = s.extra.bestTimes || {};
+        return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Beginner', fmtTime(t.beginner)], ['Intermediate', fmtTime(t.intermediate)], ['Expert', fmtTime(t.expert)]];
+      }
+      return [...base, ['Sectors cleared', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best run', `${num(s.bestStreak)} sectors`], ['Furthest', `Sector ${Number(s.extra.highestSector) || 1}`], ['Campaign wins', num(s.extra.campaignClears)]];
+    }
+
+    function awardItem(a) {
+      const when = a.at ? ` · ${new Date(a.at).toLocaleDateString()}` : '';
+      return `<li class="st-award ${a.unlocked ? 'is-unlocked' : 'is-locked'}">
+        <span class="ico" aria-hidden="true">${a.icon}</span>
+        <div><b>${esc(a.title)}</b><span>${esc(a.desc)}${a.unlocked ? esc(when) : ''}</span></div>
+        <span class="visually-hidden">${a.unlocked ? 'Unlocked' : 'Locked'}</span>
+      </li>`;
+    }
+
+    function render() {
+      checkAchievements();
+      const awards = listAchievements();
+      const today = dailySummary();
+      let played = 0;
+      let won = 0;
+
+      const gamesEl = document.getElementById('games');
+      gamesEl.innerHTML = GAMES.map((g) => {
+        const s = storage.getGameStats(g.id);
+        played += Number(s.gamesPlayed) || 0;
+        won += Number(s.gamesWon) || 0;
+        const d = getDailyStreak(g.id);
+        const facts = [...gameFacts(g.id, s), ['Daily streak', `${d.streak} (best ${d.best})`], ['Dailies played', num(d.played)], ['Dailies won', num(d.won)]];
+        const mine = awards.filter((a) => a.game === g.id);
+        const got = mine.filter((a) => a.unlocked).length;
+        return `<article class="st-game" style="--game-accent:${g.accent}">
+          <div class="st-game-head">
+            <h3>${g.icon} ${esc(GAME_TITLES[g.id])} <small style="color:var(--text-muted);font-weight:600">🏆 ${got}/${mine.length}</small></h3>
+            <a href="./games/${g.id}/index.html">Play ▶</a>
+          </div>
+          <dl class="st-kv">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+          <ul class="st-awards">${mine.map(awardItem).join('')}</ul>
+        </article>`;
+      }).join('');
+
+      document.getElementById('collection-awards').innerHTML = awards.filter((a) => a.game === 'collection').map(awardItem).join('');
+
+      document.getElementById('daily-row').innerHTML = GAMES.map((g) => {
+        const entry = today.games.find((x) => x.id === g.id);
+        const res = entry && entry.result;
+        const label = res ? (res.won ? '✅ Done' : '❌ Done') : 'Play today';
+        return `<a class="st-daily-chip ${res ? 'is-done' : ''}" style="--chip-accent:${g.accent}" href="./games/${g.id}/index.html?daily">
+          <span class="ico" aria-hidden="true">${g.icon}</span>
+          <span>${esc(GAME_TITLES[g.id])}</span>
+          <small>${label}${entry && entry.streak ? ` · 🔥${entry.streak}` : ''}</small>
+        </a>`;
+      }).join('');
+      document.getElementById('daily-title').textContent = `Today's dailies (#${today.number}) · ${today.done}/5 done`;
+
+      document.getElementById('t-played').textContent = num(played);
+      document.getElementById('t-won').textContent = num(won);
+      document.getElementById('t-awards').textContent = `${awards.filter((a) => a.unlocked).length}/${awards.length}`;
+      document.getElementById('t-streak').textContent = `${today.any.streak} (best ${today.any.best})`;
+    }
+
+    render();
+    window.addEventListener('pageshow', render);
+
+    // ---------- Back up / restore ----------
+    const dataStatus = document.getElementById('data-status');
+    const restoreInput = document.getElementById('restore-file');
+
+    document.getElementById('backup-btn').addEventListener('click', async () => {
+      audio.play('uiClick');
+      try {
+        const res = await saveBackupFile();
+        if (res.cancelled) return;
+        dataStatus.textContent = res.count
+          ? `Backup saved (${res.count} item${res.count === 1 ? '' : 's'}).`
+          : 'Backup saved. There are no records yet, so it is empty.';
+      } catch {
+        dataStatus.textContent = 'Could not save the backup in this browser.';
+      }
+    });
+
+    document.getElementById('restore-btn').addEventListener('click', () => {
+      audio.play('uiClick');
+      restoreInput.value = '';
+      restoreInput.click();
+    });
+
+    restoreInput.addEventListener('change', async () => {
+      const file = restoreInput.files && restoreInput.files[0];
+      if (!file) return;
+      const parsed = parseBackup(await file.text());
+      if (!parsed.ok) {
+        dataStatus.textContent = parsed.error;
+        return;
+      }
+      const when = parsed.exportedAt ? ` from ${new Date(parsed.exportedAt).toLocaleDateString()}` : '';
+      if (!window.confirm(`Restore the backup${when}? Records saved in it will replace the ones on this device.`)) {
+        dataStatus.textContent = 'Restore cancelled.';
+        return;
+      }
+      try {
+        const n = applyBackup(parsed);
+        const s = storage.applySettings();
+        audio.setMuted(s.muted);
+        audio.setVolume(s.volume);
+        render();
+        dataStatus.textContent = `Restored ${n} item${n === 1 ? '' : 's'}.`;
+      } catch {
+        dataStatus.textContent = 'Could not restore: storage is not available in this browser.';
+      }
+    });
+
+    initUpdates();
+  </script>
+</body>
+</html>

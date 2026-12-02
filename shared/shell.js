@@ -8,6 +8,10 @@ import { storage } from './storage.js';
 import { initDeviceProfile } from './device.js';
 import { initUpdates } from './update.js';
 import { attachSoundControl } from './sound-control.js';
+import { attachSettingsButton } from './settings-panel.js';
+import { watchAchievements } from './achievements.js';
+import { showToast } from './toast.js';
+import { initMusic } from './music.js';
 
 function createEl(tag, attrs = {}, html = '') {
   const el = document.createElement(tag);
@@ -127,29 +131,9 @@ export function initGameShell({
   const muteBtn = createEl('button', { type: 'button', class: 'shell-btn' });
   attachSoundControl(muteBtn);
 
-  // CRT button
-  const crtBtn = createEl('button', {
-    type: 'button',
-    class: 'shell-btn',
-    'aria-label': 'Toggle CRT Scanlines',
-    'aria-pressed': String(storage.getSettings().crt),
-    title: 'Toggle CRT Scanlines',
-  });
-
-  function renderCrtBtn() {
-    const crtOn = storage.getSettings().crt;
-    crtBtn.setAttribute('aria-pressed', String(crtOn));
-    crtBtn.innerHTML = '<span aria-hidden="true">📺</span><span class="shell-btn-label">CRT</span>';
-  }
-  renderCrtBtn();
-
-  crtBtn.addEventListener('click', () => {
-    audio.unlock();
-    const nextCrt = !storage.getSettings().crt;
-    storage.setSettings({ crt: nextCrt });
-    renderCrtBtn();
-    audio.play('toggle');
-  });
+  // Settings button (CRT, music, text size and comfort options live in there)
+  const settingsBtn = createEl('button', { type: 'button', class: 'shell-btn' });
+  attachSettingsButton(settingsBtn);
 
   // Help button
   const helpBtn = createEl(
@@ -163,7 +147,7 @@ export function initGameShell({
     '<span aria-hidden="true">?</span>'
   );
 
-  actions.append(muteBtn, crtBtn, helpBtn);
+  actions.append(muteBtn, settingsBtn, helpBtn);
   header.append(left, actions);
 
   // Build Help Modal
@@ -248,6 +232,10 @@ export function initGameShell({
 
   // Offline support + background update checks (no notice mid-game; the menu shows it)
   initUpdates();
+
+  // Achievement notices and the optional music loop
+  watchAchievements(showToast);
+  initMusic(id);
 
   return {
     setStatusText(text) {

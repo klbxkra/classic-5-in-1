@@ -68,8 +68,10 @@ function createCell(row, col) {
 }
 
 export class MinesweeperEngine {
-  constructor({ rows = 9, cols = 9, mines = 10, rng = Math.random, noGuess = false } = {}) {
+  constructor({ rows = 9, cols = 9, mines = 10, rng = Math.random, noGuess = false, deterministic = false } = {}) {
     this.rng = rng;
+    // Deterministic deals (daily boards) skip the time budget so every device gets the same board
+    this.deterministic = Boolean(deterministic);
     this.noGuess = Boolean(noGuess);
     this.lastDealNoGuess = false;
     this.reset({ rows, cols, mines });
@@ -179,7 +181,7 @@ export class MinesweeperEngine {
           this.lastDealNoGuess = true;
           break;
         }
-        if (Date.now() > deadline) break;
+        if (!this.deterministic && Date.now() > deadline) break;
         map = deal();
       }
     }

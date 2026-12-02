@@ -26,7 +26,13 @@ Live site: <https://klbxkra.github.io/classic-5-in-1/>
 - [ ] **Iron Bastion:** the D-pad and FIRE respond instantly with two thumbs; AUTO-FIRE works; no page bounce while steering.
 - [ ] **Sector editor:** dragging paints tiles; "Copy link" opens the custom sector on another device.
 
+## Daily, achievements and settings
+- [ ] Menu → Daily Challenge: each game opens today's puzzle; when it ends, the result dialog appears and **Share result** opens the share sheet (phone) or copies the text.
+- [ ] Reopening a finished daily shows the result again instead of a new puzzle; the menu chip shows ✅/❌.
+- [ ] Unlocking an achievement shows a notice at the bottom of the screen.
+- [ ] ⚙ Settings: Music plays after a tap and stops when switched off or muted; text size A++ stays readable; left-handed puts Iron Bastion's FIRE on the left.
+
 ## Records
-- [ ] Menu → "Back up records" saves a file (or opens the share sheet); "Restore…" on another device brings the scores back.
+- [ ] Stats & awards → "Back up records" saves a file (or opens the share sheet); "Restore…" on another device brings the scores, dailies and achievements back.
 
 Note anything odd (device, browser, what you did, what happened) and it can be fixed in the next update.

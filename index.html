@@ -390,6 +390,87 @@
       transform: translateX(2px);
     }
 
+    .daily-strip {
+      margin-top: 1.1rem;
+      padding: 0.9rem 1rem;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(15, 23, 42, 0.8) 55%);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .daily-strip-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.3rem 1rem;
+      margin-bottom: 0.7rem;
+    }
+
+    .daily-strip-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .daily-strip-head p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-family: var(--font-mono);
+    }
+
+    .daily-chips {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .daily-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.15rem;
+      min-height: 64px;
+      padding: 0.45rem 0.3rem;
+      border-radius: 12px;
+      background: rgba(7, 11, 22, 0.6);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .daily-chip:hover {
+      border-color: var(--chip-accent);
+    }
+
+    .daily-chip .ico {
+      font-size: 1.25rem;
+    }
+
+    .daily-chip small {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .daily-chip.is-done {
+      border-color: color-mix(in srgb, var(--chip-accent) 60%, transparent);
+      background: color-mix(in srgb, var(--chip-accent) 14%, rgba(7, 11, 22, 0.7));
+    }
+
+    @media (max-width: 560px) {
+      .daily-chips {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
     .data-card {
       margin-top: 1.75rem;
       padding: 1rem 1.1rem;
@@ -434,6 +515,12 @@
       font-weight: 700;
       font-size: 0.85rem;
       cursor: pointer;
+    }
+
+    .data-link {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
     }
 
     .data-btn:hover {
@@ -509,10 +596,7 @@
         <span aria-hidden="true">🔊</span>
         <span class="shell-btn-label">SFX</span>
       </button>
-      <button type="button" id="menu-crt-btn" class="shell-btn" aria-label="Toggle CRT Scanlines" aria-pressed="false" title="Toggle CRT Scanlines">
-        <span aria-hidden="true">📺</span>
-        <span class="shell-btn-label">CRT</span>
-      </button>
+      <button type="button" id="menu-settings-btn" class="shell-btn"></button>
     </div>
   </header>
 
@@ -527,6 +611,14 @@
         <span class="meta-pill">WINS <strong id="total-won">0</strong></span>
         <span class="meta-pill">OFFLINE <strong>PWA</strong></span>
       </div>
+    </section>
+
+    <section class="daily-strip" aria-labelledby="daily-strip-title">
+      <div class="daily-strip-head">
+        <h2 id="daily-strip-title">📅 Daily Challenge</h2>
+        <p id="daily-strip-meta">One shared puzzle per game, new every day</p>
+      </div>
+      <div class="daily-chips" id="daily-chips"></div>
     </section>
 
     <section class="cartridge-grid" aria-label="Game Library">
@@ -850,7 +942,7 @@
         <div class="cartridge-body">
           <div class="cartridge-heading">
             <h3 class="cartridge-title">Iron Bastion</h3>
-            <p class="cartridge-tagline">Guard the Power Core across 10 sectors of destructible walls, ice, water, and power-ups.</p>
+            <p class="cartridge-tagline">Guard the Power Core across 20 sectors of walls, ice, conveyors and mines, ending in a boss.</p>
           </div>
           <div class="cartridge-footer">
             <span class="stat-badge" data-stat-badge="iron-bastion"><span class="stat-dot"></span>No record yet</span>
@@ -863,14 +955,12 @@
     <section class="data-card" aria-labelledby="data-title">
       <div class="data-copy">
         <h2 id="data-title">Your records</h2>
-        <p>No accounts, ads or tracking: scores and settings stay on this device. Back them up to move them to another browser or phone.</p>
+        <p>No accounts, ads or tracking: scores, dailies and achievements stay on this device. <span id="awards-total"></span></p>
       </div>
       <div class="data-actions">
-        <button type="button" class="data-btn" id="backup-btn">Back up records</button>
-        <button type="button" class="data-btn" id="restore-btn">Restore…</button>
-        <input type="file" id="restore-file" accept="application/json,.json" hidden>
+        <a class="data-btn data-link" href="./stats.html">Stats, awards &amp; backup</a>
+        <button type="button" class="data-btn" id="settings-btn-2">Settings</button>
       </div>
-      <p class="data-status" id="data-status" role="status" aria-live="polite"></p>
     </section>
 
     <footer class="launcher-footer">
@@ -884,8 +974,12 @@
     import { audio } from './shared/audio.js';
     import { initDeviceProfile } from './shared/device.js';
     import { initUpdates } from './shared/update.js';
-    import { saveBackupFile, parseBackup, applyBackup } from './shared/backup.js';
     import { attachSoundControl } from './shared/sound-control.js';
+    import { attachSettingsButton, openSettings } from './shared/settings-panel.js';
+    import { watchAchievements, countUnlocked } from './shared/achievements.js';
+    import { showToast } from './shared/toast.js';
+    import { initMusic } from './shared/music.js';
+    import { dailySummary } from './shared/daily.js';
 
     initDeviceProfile();
 
@@ -896,25 +990,38 @@
     audio.setMuted(initialSettings.muted);
 
     const muteBtn = document.getElementById('menu-mute-btn');
-    const crtBtn = document.getElementById('menu-crt-btn');
 
-    // Sound button opens a volume slider + mute switch
-    const soundControl = attachSoundControl(muteBtn);
-
-    function renderCrtButton() {
-      const crtOn = storage.getSettings().crt;
-      crtBtn.setAttribute('aria-pressed', String(crtOn));
-    }
-
-    renderCrtButton();
-
-    crtBtn.addEventListener('click', () => {
-      audio.unlock();
-      const next = !storage.getSettings().crt;
-      storage.setSettings({ crt: next });
-      renderCrtButton();
-      audio.play('toggle');
+    // Sound button opens a volume slider + mute switch; Settings has everything else
+    attachSoundControl(muteBtn);
+    attachSettingsButton(document.getElementById('menu-settings-btn'));
+    document.getElementById('settings-btn-2').addEventListener('click', () => {
+      audio.play('uiClick');
+      openSettings();
     });
+    watchAchievements(showToast);
+    initMusic('menu');
+
+    const GAME_META = {
+      'word-twister': { name: 'Word Twister', icon: '🔤', accent: '#f59e0b' },
+      'penguin-plunge': { name: 'Penguin Plunge', icon: '🐧', accent: '#38bdf8' },
+      hangman: { name: 'Hangman', icon: '✏️', accent: '#34d399' },
+      minesweeper: { name: 'Minesweeper', icon: '💣', accent: '#60a5fa' },
+      'iron-bastion': { name: 'Iron Bastion', icon: '🛡️', accent: '#14b8a6' },
+    };
+
+    function renderDaily() {
+      const today = dailySummary();
+      const streak = today.any.streak ? ` · 🔥 ${today.any.streak}-day streak` : '';
+      document.getElementById('daily-strip-title').textContent = `📅 Daily Challenge #${today.number}`;
+      document.getElementById('daily-strip-meta').textContent = `${today.done}/5 done today${streak}`;
+      document.getElementById('daily-chips').innerHTML = today.games.map((g) => {
+        const m = GAME_META[g.id];
+        const res = g.result;
+        const label = res ? (res.won ? '✅ Done' : '❌ Done') : 'Play';
+        return `<a class="daily-chip ${res ? 'is-done' : ''}" style="--chip-accent:${m.accent}" href="./games/${g.id}/index.html?daily">
+          <span class="ico" aria-hidden="true">${m.icon}</span><span>${m.name}</span><small>${label}${g.streak ? ` · 🔥${g.streak}` : ''}</small></a>`;
+      }).join('');
+    }
 
     function formatTime(seconds) {
       if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return null;
@@ -967,8 +1074,9 @@
         const badge = document.querySelector(`[data-stat-badge="${id}"]`);
         if (badge) {
           const { text, hasRecord } = formatStatBadge(id, stats);
+          const aw = countUnlocked(id);
           badge.classList.toggle('has-record', hasRecord);
-          badge.innerHTML = `<span class="stat-dot"></span>${text}`;
+          badge.innerHTML = `<span class="stat-dot"></span>${text}${aw.unlocked ? ` · 🏆${aw.unlocked}/${aw.total}` : ''}`;
         }
       }
 
@@ -976,60 +1084,13 @@
       const wonEl = document.getElementById('total-won');
       if (playedEl) playedEl.textContent = String(totalPlayed);
       if (wonEl) wonEl.textContent = String(totalWon);
+      const all = countUnlocked();
+      document.getElementById('awards-total').textContent = `Achievements: ${all.unlocked}/${all.total}.`;
+      renderDaily();
     }
 
     hydrateStats();
     window.addEventListener('pageshow', hydrateStats);
-
-    // ---------- Back up / restore records ----------
-    const dataStatus = document.getElementById('data-status');
-    const restoreInput = document.getElementById('restore-file');
-
-    document.getElementById('backup-btn').addEventListener('click', async () => {
-      audio.play('uiClick');
-      try {
-        const res = await saveBackupFile();
-        if (res.cancelled) return;
-        dataStatus.textContent = res.count
-          ? `Backup saved (${res.count} item${res.count === 1 ? '' : 's'}).`
-          : 'Backup saved. There are no records yet, so it is empty.';
-      } catch {
-        dataStatus.textContent = 'Could not save the backup in this browser.';
-      }
-    });
-
-    document.getElementById('restore-btn').addEventListener('click', () => {
-      audio.play('uiClick');
-      restoreInput.value = '';
-      restoreInput.click();
-    });
-
-    restoreInput.addEventListener('change', async () => {
-      const file = restoreInput.files && restoreInput.files[0];
-      if (!file) return;
-      const parsed = parseBackup(await file.text());
-      if (!parsed.ok) {
-        dataStatus.textContent = parsed.error;
-        return;
-      }
-      const when = parsed.exportedAt ? ` from ${new Date(parsed.exportedAt).toLocaleDateString()}` : '';
-      if (!window.confirm(`Restore the backup${when}? Records saved in it will replace the ones on this device.`)) {
-        dataStatus.textContent = 'Restore cancelled.';
-        return;
-      }
-      try {
-        const n = applyBackup(parsed);
-        const settings = storage.applySettings();
-        audio.setMuted(settings.muted);
-        audio.setVolume(settings.volume);
-        soundControl.render();
-        renderCrtButton();
-        hydrateStats();
-        dataStatus.textContent = `Restored ${n} item${n === 1 ? '' : 's'}.`;
-      } catch {
-        dataStatus.textContent = 'Could not restore: storage is not available in this browser.';
-      }
-    });
 
     // Tactile sound feedback on cards
     const cards = Array.from(document.querySelectorAll('.cartridge-card'));

@@ -711,3 +711,308 @@ html[data-os='ios'] textarea {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   Comfort settings (shared/settings-panel.js sets these on <html>)
+   ========================================================================== */
+html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="larger"] { font-size: 125%; }
+
+/* Colour-blind friendly pair: blue for good, orange for bad */
+html[data-colorblind] {
+  --success: #3b82f6;
+  --danger: #f97316;
+}
+
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ==========================================================================
+   Settings dialog
+   ========================================================================== */
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.shell-modal-body .set-group {
+  margin: 0.9rem 0 0.2rem;
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  min-height: 44px;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.set-label {
+  font-weight: 700;
+}
+
+.set-hint {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.set-range {
+  width: min(48%, 200px);
+  min-height: 32px;
+  accent-color: var(--accent);
+}
+
+.set-range:disabled {
+  opacity: 0.4;
+}
+
+.set-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 50px;
+  height: 30px;
+  cursor: pointer;
+}
+
+.set-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.set-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  transition: background-color 140ms ease;
+  pointer-events: none;
+}
+
+.set-slider::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.set-switch input:checked + .set-slider {
+  background: color-mix(in srgb, var(--accent) 40%, var(--bg-card));
+  border-color: var(--accent);
+}
+
+.set-switch input:checked + .set-slider::after {
+  transform: translateX(20px);
+  background: var(--text-primary);
+}
+
+.set-switch input:focus-visible + .set-slider {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.set-seg {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.set-seg button {
+  min-width: 46px;
+  min-height: 38px;
+  border: 0;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.set-seg button + button {
+  border-left: 1px solid var(--border-strong);
+}
+
+.set-seg button.is-active {
+  background: var(--accent);
+  color: #06101f;
+}
+
+.set-link {
+  display: block;
+  margin-top: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+}
+
+.set-link:hover {
+  border-color: var(--accent);
+}
+
+/* ==========================================================================
+   Daily result dialog (shared/daily-ui.js)
+   ========================================================================== */
+.daily-body {
+  text-align: center;
+}
+
+.shell-modal-body .daily-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+
+.shell-modal-body .daily-summary {
+  margin: 0.35rem 0 0.6rem;
+}
+
+.daily-grid {
+  margin: 0 auto 0.8rem;
+  font-family: inherit;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  white-space: pre-wrap;
+}
+
+.daily-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0.4rem 0 0.6rem;
+}
+
+.daily-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.55rem 0.3rem;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.daily-stats strong {
+  font-size: 1.2rem;
+  font-family: var(--font-mono);
+}
+
+.daily-stats span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.shell-modal-body .daily-next {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.daily-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.daily-actions .btn {
+  flex: 1 1 120px;
+}
+
+/* ==========================================================================
+   Toast notices (shared/toast.js)
+   ========================================================================== */
+.c5-toast-stack {
+  position: fixed;
+  z-index: 1300;
+  left: 50%;
+  bottom: calc(1rem + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.c5-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.97);
+  border: 1px solid var(--accent-2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+  color: var(--text-primary);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.c5-toast.is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.c5-toast-icon {
+  font-size: 1.5rem;
+}
+
+.c5-toast-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.c5-toast-copy span {
+  color: var(--text-muted);
+}
+
+/* Text for screen readers only */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
