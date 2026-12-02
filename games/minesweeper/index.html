@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Minesweeper — Classic 5-in-1</title>
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="ms-app" id="ms-app">
+    <!-- Difficulty & Best Time Bar -->
+    <section class="ms-toolbar" aria-label="Difficulty selection">
+      <div class="ms-presets" role="tablist" aria-label="Difficulty presets">
+        <button type="button" class="ms-preset-btn is-active" data-preset="beginner" role="tab" aria-selected="true">
+          Beginner
+        </button>
+        <button type="button" class="ms-preset-btn" data-preset="intermediate" role="tab" aria-selected="false">
+          Intermediate
+        </button>
+        <button type="button" class="ms-preset-btn" data-preset="expert" role="tab" aria-selected="false">
+          Expert
+        </button>
+        <button type="button" class="ms-preset-btn" data-preset="custom" role="tab" aria-selected="false">
+          Custom
+        </button>
+      </div>
+
+      <div class="ms-meta-strip" aria-live="polite">
+        <span class="ms-meta-pill" id="ms-grid-info">9×9 · 10 Mines</span>
+        <span class="ms-meta-pill" id="ms-best-time">Best: --</span>
+      </div>
+    </section>
+
+    <!-- Custom Difficulty Panel (collapsible) -->
+    <section class="ms-custom-panel" id="ms-custom-panel" hidden aria-label="Custom board settings">
+      <form class="ms-custom-form" id="ms-custom-form">
+        <label class="ms-field">
+          <span>Rows <small>(6–30)</small></span>
+          <input type="number" id="custom-rows" min="6" max="30" value="12" inputmode="numeric" />
+        </label>
+        <label class="ms-field">
+          <span>Cols <small>(6–30)</small></span>
+          <input type="number" id="custom-cols" min="6" max="30" value="12" inputmode="numeric" />
+        </label>
+        <label class="ms-field">
+          <span>Mines <small id="custom-mines-max">(1–135)</small></span>
+          <input type="number" id="custom-mines" min="1" max="135" value="20" inputmode="numeric" />
+        </label>
+        <button type="submit" class="btn btn-primary ms-custom-apply">Apply</button>
+      </form>
+    </section>
+
+    <!-- Classic Minesweeper Chassis -->
+    <section class="ms-chassis" aria-label="Minesweeper game board">
+      <!-- Top Classic Status Panel: LED Mines | Smiley | LED Timer -->
+      <header class="ms-panel">
+        <div class="ms-led-bezel" aria-label="Mines remaining">
+          <div class="ms-led" id="ms-mine-counter" aria-live="off"></div>
+        </div>
+
+        <button
+          type="button"
+          class="ms-smiley-btn"
+          id="ms-smiley-btn"
+          aria-label="New game"
+          title="New Game (R)"
+          data-face="happy"
+        ></button>
+
+        <div class="ms-led-bezel" aria-label="Elapsed time in seconds">
+          <div class="ms-led" id="ms-timer" aria-live="off"></div>
+        </div>
+      </header>
+
+      <!-- Result Banner (shown on win/loss) -->
+      <div class="ms-banner" id="ms-banner" hidden role="status" aria-live="polite">
+        <span class="ms-banner-text" id="ms-banner-text"></span>
+        <button type="button" class="ms-banner-btn" id="ms-banner-reset">Play Again</button>
+      </div>
+
+      <!-- Scrollable Board Viewport -->
+      <div class="ms-viewport" id="ms-viewport">
+        <div class="ms-board-wrap" id="ms-board-wrap">
+          <div
+            class="ms-board"
+            id="ms-board"
+            role="grid"
+            aria-label="Minesweeper grid"
+          ></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mobile-First Bottom Control Deck: Dig/Flag Toggle + Zoom Controls -->
+    <section class="ms-controls" aria-label="Game controls">
+      <div class="ms-mode-toggle" role="group" aria-label="Tap action mode">
+        <button
+          type="button"
+          class="ms-mode-btn is-active"
+          id="ms-mode-dig"
+          data-mode="dig"
+          aria-pressed="true"
+        >
+          <span class="ms-mode-icon" aria-hidden="true">⛏️</span>
+          <span>Dig</span>
+        </button>
+        <button
+          type="button"
+          class="ms-mode-btn"
+          id="ms-mode-flag"
+          data-mode="flag"
+          aria-pressed="false"
+        >
+          <span class="ms-mode-icon" aria-hidden="true">🚩</span>
+          <span>Flag</span>
+        </button>
+      </div>
+
+      <div class="ms-zoom-group" role="group" aria-label="Board zoom controls">
+        <button type="button" class="ms-zoom-btn" id="ms-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" class="ms-zoom-btn ms-zoom-fit" id="ms-zoom-fit" aria-label="Fit board to screen" title="Fit to screen">Fit</button>
+        <button type="button" class="ms-zoom-btn" id="ms-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+      </div>
+    </section>
+
+    <p class="ms-tip">
+      Tap a number with matching flags to chord · Hold a tile to flag · Right-click on desktop
+    </p>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

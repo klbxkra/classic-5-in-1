@@ -1,0 +1,400 @@
+/**
+ * CLASSIC 5-IN-1 — Zero-Dependency Web Audio API Synthesizer
+ * - Cozy warm wooden/marimba/chime UI sounds (Stardew Valley / Minecraft inspired)
+ * - Authentic classic SFX tailored to each of the 5 games
+ * - Safe automatic unlock on first user gesture (iOS Safari compatible)
+ */
+
+import { storage } from './storage.js';
+
+let ctx = null;
+let noiseBuffer = null;
+let muted = storage.getSettings().muted;
+let unlockBound = false;
+
+function getAudioContextClass() {
+  if (typeof window === 'undefined') return null;
+  return window.AudioContext || window.webkitAudioContext || null;
+}
+
+function ensureContext() {
+  if (ctx) return ctx;
+  const AudioCtx = getAudioContextClass();
+  if (!AudioCtx) return null;
+  try {
+    ctx = new AudioCtx();
+  } catch {
+    return null;
+  }
+  return ctx;
+}
+
+function getNoiseBuffer(ac) {
+  if (noiseBuffer && noiseBuffer.sampleRate === ac.sampleRate) {
+    return noiseBuffer;
+  }
+  const length = Math.floor(ac.sampleRate * 1.0);
+  const buffer = ac.createBuffer(1, length, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  noiseBuffer = buffer;
+  return buffer;
+}
+
+function playTone(ac, {
+  type = 'sine',
+  freq = 440,
+  endFreq = null,
+  start = 0,
+  duration = 0.12,
+  gain = 0.18,
+  attack = 0.008,
+  filterFreq = null,
+}) {
+  const t0 = ac.currentTime + start;
+  const osc = ac.createOscillator();
+  const amp = ac.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (endFreq !== null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + duration);
+  }
+
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.linearRampToValueAtTime(gain, t0 + Math.min(attack, duration * 0.4));
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+  if (filterFreq) {
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(filterFreq, t0);
+    osc.connect(filter);
+    filter.connect(amp);
+  } else {
+    osc.connect(amp);
+  }
+
+  amp.connect(ac.destination);
+  osc.start(t0);
+  osc.stop(t0 + duration + 0.02);
+}
+
+/** Warm wooden marimba / kalimba voice (fundamental + gentle 2nd harmonic) */
+function playMarimba(ac, freq, start = 0, duration = 0.16, gain = 0.16) {
+  playTone(ac, {
+    type: 'sine',
+    freq,
+    start,
+    duration,
+    gain,
+    attack: 0.005,
+  });
+  playTone(ac, {
+    type: 'triangle',
+    freq: freq * 2,
+    start,
+    duration: duration * 0.45,
+    gain: gain * 0.28,
+    attack: 0.003,
+    filterFreq: 2600,
+  });
+}
+
+function playNoise(ac, {
+  start = 0,
+  duration = 0.1,
+  gain = 0.15,
+  filterType = 'bandpass',
+  freq = 1200,
+  endFreq = null,
+  q = 1.2,
+}) {
+  const t0 = ac.currentTime + start;
+  const src = ac.createBufferSource();
+  src.buffer = getNoiseBuffer(ac);
+
+  const filter = ac.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(freq, t0);
+  if (endFreq !== null) {
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + duration);
+  }
+  filter.Q.setValueAtTime(q, t0);
+
+  const amp = ac.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.linearRampToValueAtTime(gain, t0 + Math.min(0.008, duration * 0.25));
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+  src.connect(filter);
+  filter.connect(amp);
+  amp.connect(ac.destination);
+
+  src.start(t0);
+  src.stop(t0 + duration + 0.02);
+}
+
+const SOUNDS = {
+  /* ---------------- UI / Cozy (Stardew / Minecraft inspired) ---------------- */
+  uiClick(ac) {
+    playMarimba(ac, 523.25, 0, 0.08, 0.14);
+    playTone(ac, { type: 'sine', freq: 784, endFreq: 660, start: 0, duration: 0.04, gain: 0.05 });
+  },
+
+  uiHover(ac) {
+    playTone(ac, { type: 'sine', freq: 620, endFreq: 700, start: 0, duration: 0.035, gain: 0.04, attack: 0.004 });
+  },
+
+  cardSelect(ac) {
+    playMarimba(ac, 523.25, 0, 0.14, 0.15);
+    playMarimba(ac, 783.99, 0.055, 0.22, 0.16);
+  },
+
+  toggle(ac) {
+    playTone(ac, { type: 'triangle', freq: 420, endFreq: 640, start: 0, duration: 0.065, gain: 0.12, filterFreq: 1800 });
+  },
+
+  win(ac) {
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+    notes.forEach((n, i) => playMarimba(ac, n, i * 0.075, 0.34, 0.16));
+  },
+
+  lose(ac) {
+    const notes = [392.0, 349.23, 329.63, 261.63];
+    notes.forEach((n, i) => playMarimba(ac, n, i * 0.11, 0.28, 0.14));
+  },
+
+  /* ---------------- Text Twist ---------------- */
+  tileTap(ac) {
+    playMarimba(ac, 460, 0, 0.065, 0.15);
+    playNoise(ac, { duration: 0.022, gain: 0.045, filterType: 'bandpass', freq: 1800, q: 2.0 });
+  },
+
+  twist(ac) {
+    const notes = [440, 554.37, 659.25, 587.33];
+    notes.forEach((n, i) => playMarimba(ac, n, i * 0.032, 0.09, 0.11));
+  },
+
+  correct(ac) {
+    playMarimba(ac, 587.33, 0, 0.14, 0.16);
+    playMarimba(ac, 880.0, 0.065, 0.24, 0.17);
+  },
+
+  pangram(ac) {
+    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    chord.forEach((n, i) => playMarimba(ac, n, i * 0.055, 0.42, 0.17));
+  },
+
+  wrong(ac) {
+    playTone(ac, { type: 'triangle', freq: 210, endFreq: 165, start: 0, duration: 0.14, gain: 0.16, filterFreq: 900 });
+    playTone(ac, { type: 'sine', freq: 155, endFreq: 125, start: 0.04, duration: 0.14, gain: 0.12 });
+  },
+
+  tick(ac) {
+    playTone(ac, { type: 'triangle', freq: 920, endFreq: 680, start: 0, duration: 0.03, gain: 0.08, filterFreq: 2000 });
+  },
+
+  /* ---------------- Hangaroo ---------------- */
+  rooCorrect(ac) {
+    playTone(ac, { type: 'sine', freq: 330, endFreq: 660, start: 0, duration: 0.13, gain: 0.15 });
+    playMarimba(ac, 783.99, 0.07, 0.2, 0.15);
+  },
+
+  rooWrong(ac) {
+    playTone(ac, { type: 'sawtooth', freq: 320, endFreq: 170, start: 0, duration: 0.22, gain: 0.1, filterFreq: 950 });
+    playTone(ac, { type: 'triangle', freq: 240, endFreq: 130, start: 0.06, duration: 0.2, gain: 0.11 });
+  },
+
+  rooWin(ac) {
+    const notes = [523.25, 659.25, 783.99, 659.25, 1046.5];
+    const times = [0, 0.08, 0.16, 0.24, 0.34];
+    notes.forEach((n, i) => playMarimba(ac, n, times[i], 0.3, 0.17));
+  },
+
+  rooLose(ac) {
+    const notes = [349.23, 329.63, 311.13, 261.63];
+    notes.forEach((n, i) => {
+      playTone(ac, {
+        type: 'sawtooth',
+        freq: n,
+        endFreq: i === 3 ? n * 0.88 : n,
+        start: i * 0.17,
+        duration: i === 3 ? 0.42 : 0.16,
+        gain: 0.09,
+        filterFreq: 850,
+      });
+    });
+  },
+
+  /* ---------------- Hangman ---------------- */
+  chalkWrite(ac) {
+    playNoise(ac, { start: 0, duration: 0.09, gain: 0.09, filterType: 'bandpass', freq: 2600, endFreq: 3400, q: 2.4 });
+    playMarimba(ac, 659.25, 0.03, 0.11, 0.11);
+  },
+
+  chalkWrong(ac) {
+    playNoise(ac, { start: 0, duration: 0.08, gain: 0.07, filterType: 'lowpass', freq: 900 });
+    playTone(ac, { type: 'triangle', freq: 220, endFreq: 145, start: 0, duration: 0.18, gain: 0.15, filterFreq: 700 });
+  },
+
+  hint(ac) {
+    playMarimba(ac, 880, 0, 0.18, 0.13);
+    playMarimba(ac, 1174.66, 0.08, 0.28, 0.13);
+  },
+
+  /* ---------------- Minesweeper ---------------- */
+  mineReveal(ac) {
+    playTone(ac, { type: 'sine', freq: 540, endFreq: 420, start: 0, duration: 0.045, gain: 0.12 });
+  },
+
+  mineCascade(ac) {
+    const freqs = [523.25, 659.25, 783.99, 987.77];
+    freqs.forEach((f, i) => {
+      playTone(ac, { type: 'sine', freq: f, start: i * 0.032, duration: 0.09, gain: 0.09 });
+    });
+  },
+
+  mineFlag(ac) {
+    playTone(ac, { type: 'triangle', freq: 720, endFreq: 960, start: 0, duration: 0.045, gain: 0.13 });
+    playNoise(ac, { duration: 0.025, gain: 0.05, filterType: 'highpass', freq: 2200 });
+  },
+
+  mineBoom(ac) {
+    playNoise(ac, { start: 0, duration: 0.45, gain: 0.28, filterType: 'lowpass', freq: 950, endFreq: 110, q: 0.8 });
+    playTone(ac, { type: 'sawtooth', freq: 130, endFreq: 32, start: 0, duration: 0.4, gain: 0.22, filterFreq: 400 });
+  },
+
+  mineWin(ac) {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => playMarimba(ac, n, i * 0.085, 0.34, 0.16));
+  },
+
+  /* ---------------- Battle City (Authentic 8-bit NES square/noise) ---------------- */
+  tankShoot(ac) {
+    playTone(ac, { type: 'square', freq: 720, endFreq: 170, start: 0, duration: 0.085, gain: 0.11, attack: 0.002 });
+    playNoise(ac, { start: 0, duration: 0.035, gain: 0.07, filterType: 'highpass', freq: 1600 });
+  },
+
+  brickHit(ac) {
+    playNoise(ac, { start: 0, duration: 0.07, gain: 0.14, filterType: 'bandpass', freq: 950, endFreq: 420, q: 1.0 });
+    playTone(ac, { type: 'square', freq: 220, endFreq: 95, start: 0, duration: 0.06, gain: 0.09, attack: 0.002 });
+  },
+
+  steelHit(ac) {
+    playTone(ac, { type: 'square', freq: 1180, endFreq: 880, start: 0, duration: 0.055, gain: 0.1, attack: 0.001 });
+    playTone(ac, { type: 'square', freq: 1560, start: 0.02, duration: 0.045, gain: 0.07, attack: 0.001 });
+  },
+
+  tankBoom(ac) {
+    playNoise(ac, { start: 0, duration: 0.34, gain: 0.22, filterType: 'lowpass', freq: 1100, endFreq: 160, q: 0.9 });
+    playTone(ac, { type: 'square', freq: 170, endFreq: 44, start: 0, duration: 0.28, gain: 0.13, attack: 0.002 });
+  },
+
+  powerup(ac) {
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((n, i) => {
+      playTone(ac, { type: 'square', freq: n, start: i * 0.048, duration: 0.07, gain: 0.1, attack: 0.002 });
+    });
+  },
+
+  stageStart(ac) {
+    // Punchy classic 8-bit Battle City style fanfare
+    const melody = [
+      [392.0, 0.00, 0.11],
+      [392.0, 0.13, 0.11],
+      [392.0, 0.26, 0.11],
+      [523.25, 0.39, 0.16],
+      [440.0, 0.57, 0.12],
+      [523.25, 0.71, 0.28],
+    ];
+    melody.forEach(([f, s, d]) => {
+      playTone(ac, { type: 'square', freq: f, start: s, duration: d, gain: 0.11, attack: 0.003 });
+      playTone(ac, { type: 'triangle', freq: f * 0.5, start: s, duration: d, gain: 0.09, attack: 0.003 });
+    });
+  },
+
+  gameOver(ac) {
+    const notes = [
+      [392.0, 0.00, 0.16],
+      [349.23, 0.18, 0.16],
+      [329.63, 0.36, 0.16],
+      [261.63, 0.54, 0.42],
+    ];
+    notes.forEach(([f, s, d]) => {
+      playTone(ac, { type: 'square', freq: f, start: s, duration: d, gain: 0.11, attack: 0.003 });
+    });
+  },
+};
+
+function handleGestureUnlock() {
+  audio.unlock();
+}
+
+function bindGestureUnlock() {
+  if (unlockBound || typeof window === 'undefined') return;
+  unlockBound = true;
+  const opts = { capture: true, passive: true };
+  window.addEventListener('pointerdown', handleGestureUnlock, opts);
+  window.addEventListener('keydown', handleGestureUnlock, opts);
+  window.addEventListener('touchstart', handleGestureUnlock, opts);
+}
+
+bindGestureUnlock();
+
+export const audio = {
+  isMuted() {
+    return muted;
+  },
+
+  setMuted(value) {
+    muted = Boolean(value);
+    storage.setSettings({ muted });
+    return muted;
+  },
+
+  toggleMute() {
+    return this.setMuted(!muted);
+  },
+
+  unlock() {
+    const ac = ensureContext();
+    if (!ac) return false;
+    if (ac.state === 'suspended') {
+      ac.resume().catch(() => {});
+    }
+    // iOS Safari silent buffer kick
+    try {
+      const buf = ac.createBuffer(1, 1, ac.sampleRate);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(ac.destination);
+      src.start(0);
+    } catch {
+      // Ignore if not yet permitted
+    }
+    return true;
+  },
+
+  play(name) {
+    if (muted) return;
+    const synth = SOUNDS[name];
+    if (!synth) return;
+    const ac = ensureContext();
+    if (!ac) return;
+    if (ac.state === 'suspended') {
+      ac.resume().catch(() => {});
+    }
+    try {
+      synth(ac);
+    } catch {
+      // Ignore synthesis errors in restricted environments
+    }
+  },
+};
+
+export function playSfx(name) {
+  audio.play(name);
+}

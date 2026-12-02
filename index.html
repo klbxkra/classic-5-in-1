@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070b16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Classic 5-in-1">
+  <meta name="description" content="CLASSIC 5-IN-1 — Retro Arcade Compilation featuring Text Twist 1 & 2, Hangaroo, Hangman, Minesweeper, and Battle City.">
+  <title>CLASSIC 5-IN-1 — Retro Arcade Compilation</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b16'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23162038' stroke='%2338bdf8' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='900' font-size='22' fill='%23f1f5f9'%3E5in1%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./shared/theme.css">
+  <style>
+    /* ======================================================================
+       PS1 / Retro Arcade 5-in-1 Launcher Styles
+       ====================================================================== */
+    body {
+      background:
+        radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.14), transparent 44%),
+        radial-gradient(circle at 86% 12%, rgba(245, 158, 11, 0.12), transparent 42%),
+        linear-gradient(180deg, #060a14 0%, #0b1326 52%, #070b16 100%);
+      background-attachment: fixed;
+    }
+
+    /* Subtle arcade grid pattern behind content */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(ellipse at 50% 25%, black 35%, transparent 82%);
+      -webkit-mask-image: radial-gradient(ellipse at 50% 25%, black 35%, transparent 82%);
+    }
+
+    .launcher-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: calc(0.6rem + var(--safe-top)) calc(1rem + var(--safe-right)) 0.6rem calc(1rem + var(--safe-left));
+      background: rgba(7, 11, 22, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .launcher-topbar::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #38bdf8 0%, #818cf8 45%, #f59e0b 100%);
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      min-width: 0;
+    }
+
+    .disc-emblem {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background:
+        radial-gradient(circle at center, #070b16 0 22%, #334155 23% 31%, transparent 32%),
+        conic-gradient(from 30deg, #1e293b, #38bdf8, #818cf8, #f59e0b, #1e293b);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+      animation: discSpin 18s linear infinite;
+    }
+
+    @keyframes discSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .disc-emblem { animation: none; }
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      line-height: 1.1;
+      text-shadow: 0 2px 12px rgba(56, 189, 248, 0.25);
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .launcher-main {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.35rem calc(1rem + var(--safe-right)) calc(2.2rem + var(--safe-bottom)) calc(1rem + var(--safe-left));
+    }
+
+    .hero-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.9rem;
+      margin-bottom: 1.35rem;
+      padding: 1.05rem 1.2rem;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, rgba(22, 32, 56, 0.92), rgba(15, 23, 42, 0.85));
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+
+    .hero-copy h2 {
+      margin: 0 0 0.25rem;
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 3.2vw, 1.85rem);
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+
+    .hero-copy p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .hero-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      background: rgba(7, 11, 22, 0.65);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .meta-pill strong {
+      color: var(--accent-2);
+    }
+
+    /* Cartridge Grid */
+    .cartridge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.1rem;
+    }
+
+    .cartridge-card {
+      --card-accent: #38bdf8;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, #1b2847 0%, #111a31 100%);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 170ms ease, box-shadow 170ms ease;
+    }
+
+    /* Tactile cartridge top ridges */
+    .cartridge-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--card-accent);
+      opacity: 0.9;
+      z-index: 2;
+    }
+
+    .cartridge-card:hover,
+    .cartridge-card:focus-visible {
+      transform: translateY(-4px);
+      border-color: var(--card-accent);
+      box-shadow:
+        0 18px 36px rgba(0, 0, 0, 0.55),
+        0 0 0 1px color-mix(in srgb, var(--card-accent) 60%, transparent);
+    }
+
+    .cartridge-card:active {
+      transform: translateY(-1px) scale(0.99);
+    }
+
+    .cartridge-cover {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      overflow: hidden;
+      background: #091022;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .cartridge-cover svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 260ms ease;
+    }
+
+    .cartridge-card:hover .cartridge-cover svg {
+      transform: scale(1.03);
+    }
+
+    .cartridge-num {
+      position: absolute;
+      top: 0.7rem;
+      left: 0.7rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      height: 28px;
+      padding: 0 0.5rem;
+      border-radius: 7px;
+      background: rgba(7, 11, 22, 0.86);
+      border: 1px solid var(--card-accent);
+      color: var(--card-accent);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .cartridge-genre {
+      position: absolute;
+      top: 0.7rem;
+      right: 0.7rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+      background: rgba(7, 11, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .cartridge-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      padding: 0.95rem 1.05rem 1.05rem;
+      gap: 0.65rem;
+    }
+
+    .cartridge-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .cartridge-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+
+    .cartridge-tagline {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .cartridge-footer {
+      margin-top: auto;
+      padding-top: 0.65rem;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .stat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(7, 11, 22, 0.58);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stat-badge.has-record {
+      border-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
+      color: var(--text-primary);
+    }
+
+    .stat-badge .stat-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--card-accent);
+      flex-shrink: 0;
+    }
+
+    .play-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.42rem 0.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--card-accent);
+      color: #06101f;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--card-accent) 32%, transparent);
+      transition: filter 140ms ease, transform 140ms ease;
+    }
+
+    .cartridge-card:hover .play-cta {
+      filter: brightness(1.08);
+      transform: translateX(2px);
+    }
+
+    .launcher-footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .key-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .key-hint kbd {
+      padding: 0.1rem 0.38rem;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.72rem;
+    }
+
+    @media (max-width: 480px) {
+      .cartridge-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero-strip {
+        padding: 0.9rem 1rem;
+      }
+      .brand-title {
+        font-size: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="launcher-topbar">
+    <div class="brand-lockup">
+      <div class="disc-emblem" aria-hidden="true"></div>
+      <div class="brand-text">
+        <h1 class="brand-title">CLASSIC 5-IN-1</h1>
+        <span class="brand-sub">DISC 01 • RETRO ARCADE COLLECTION</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <button type="button" id="menu-mute-btn" class="shell-btn" aria-label="Toggle Sound" aria-pressed="true" title="Toggle Sound">
+        <span aria-hidden="true">🔊</span>
+        <span class="shell-btn-label">SFX</span>
+      </button>
+      <button type="button" id="menu-crt-btn" class="shell-btn" aria-label="Toggle CRT Scanlines" aria-pressed="false" title="Toggle CRT Scanlines">
+        <span aria-hidden="true">📺</span>
+        <span class="shell-btn-label">CRT</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="launcher-main">
+    <section class="hero-strip" aria-label="Compilation Overview">
+      <div class="hero-copy">
+        <h2>Select a Cartridge</h2>
+        <p>Five timeless arcade &amp; word classics rebuilt for instant offline play on mobile and desktop.</p>
+      </div>
+      <div class="hero-meta">
+        <span class="meta-pill">PLAYED <strong id="total-played">0</strong></span>
+        <span class="meta-pill">WINS <strong id="total-won">0</strong></span>
+        <span class="meta-pill">OFFLINE <strong>PWA</strong></span>
+      </div>
+    </section>
+
+    <section class="cartridge-grid" aria-label="Game Library">
+      <!-- 01: Text Twist 1 & 2 -->
+      <a class="cartridge-card" data-game-id="text-twist" data-key="1" href="./games/text-twist/index.html" style="--card-accent: #f59e0b;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Text Twist 1 and 2 Cover Art">
+            <defs>
+              <linearGradient id="tt-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1e1b4b"/>
+                <stop offset="100%" stop-color="#3b1d0c"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="180" fill="url(#tt-bg)"/>
+            <circle cx="265" cy="40" r="64" fill="#f59e0b" opacity="0.14"/>
+            <circle cx="52" cy="148" r="56" fill="#38bdf8" opacity="0.12"/>
+            <!-- Letter slots row -->
+            <g fill="#0f172a" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.5">
+              <rect x="64" y="34" width="26" height="26" rx="5"/>
+              <rect x="96" y="34" width="26" height="26" rx="5"/>
+              <rect x="128" y="34" width="26" height="26" rx="5"/>
+              <rect x="160" y="34" width="26" height="26" rx="5"/>
+              <rect x="192" y="34" width="26" height="26" rx="5"/>
+              <rect x="224" y="34" width="26" height="26" rx="5"/>
+            </g>
+            <!-- Warm wooden letter tiles -->
+            <g font-family="Trebuchet MS, system-ui, sans-serif" font-weight="900" font-size="22" text-anchor="middle">
+              <g transform="translate(46 92) rotate(-7)">
+                <rect width="40" height="44" rx="9" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.5"/>
+                <text x="20" y="30" fill="#78350f">T</text>
+              </g>
+              <g transform="translate(92 84) rotate(5)">
+                <rect width="40" height="44" rx="9" fill="#fde68a" stroke="#f59e0b" stroke-width="2.5"/>
+                <text x="20" y="30" fill="#78350f">W</text>
+              </g>
+              <g transform="translate(140 94) rotate(-4)">
+                <rect width="40" height="44" rx="9" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.5"/>
+                <text x="20" y="30" fill="#78350f">I</text>
+              </g>
+              <g transform="translate(188 84) rotate(6)">
+                <rect width="40" height="44" rx="9" fill="#fde68a" stroke="#f59e0b" stroke-width="2.5"/>
+                <text x="20" y="30" fill="#78350f">S</text>
+              </g>
+              <g transform="translate(234 92) rotate(-6)">
+                <rect width="40" height="44" rx="9" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.5"/>
+                <text x="20" y="30" fill="#78350f">T</text>
+              </g>
+            </g>
+            <!-- Twist arrows -->
+            <path d="M116 154 C144 166, 176 166, 204 154" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 5"/>
+          </svg>
+          <span class="cartridge-num">01</span>
+          <span class="cartridge-genre">WORD</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Text Twist 1 &amp; 2</h3>
+            <p class="cartridge-tagline">Unscramble 6 &amp; 7-letter racks across Timed, Untimed, and Lightning modes.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="text-twist"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 02: Hangaroo -->
+      <a class="cartridge-card" data-game-id="hangaroo" data-key="2" href="./games/hangaroo/index.html" style="--card-accent: #fb923c;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hangaroo Cover Art">
+            <defs>
+              <linearGradient id="hr-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#172554"/>
+                <stop offset="100%" stop-color="#431407"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="180" fill="url(#hr-bg)"/>
+            <ellipse cx="160" cy="166" rx="135" ry="26" fill="#7c2d12" opacity="0.45"/>
+            <!-- Phrase tiles at top -->
+            <g fill="#0f172a" stroke="#fb923c" stroke-width="1.8">
+              <rect x="42" y="28" width="24" height="28" rx="4"/>
+              <rect x="70" y="28" width="24" height="28" rx="4"/>
+              <rect x="98" y="28" width="24" height="28" rx="4"/>
+              <rect x="136" y="28" width="24" height="28" rx="4"/>
+              <rect x="164" y="28" width="24" height="28" rx="4"/>
+              <rect x="192" y="28" width="24" height="28" rx="4"/>
+              <rect x="220" y="28" width="24" height="28" rx="4"/>
+              <rect x="248" y="28" width="24" height="28" rx="4"/>
+            </g>
+            <g font-family="monospace" font-weight="800" font-size="16" fill="#fed7aa" text-anchor="middle">
+              <text x="54" y="48">H</text>
+              <text x="82" y="48">O</text>
+              <text x="110" y="48">P</text>
+              <text x="148" y="48">R</text>
+              <text x="176" y="48">O</text>
+              <text x="204" y="48">O</text>
+            </g>
+            <!-- Stylized cartoon kangaroo silhouette -->
+            <g transform="translate(122 66)">
+              <!-- Ears -->
+              <ellipse cx="26" cy="14" rx="7" ry="18" transform="rotate(-16 26 14)" fill="#ea580c"/>
+              <ellipse cx="48" cy="14" rx="7" ry="18" transform="rotate(16 48 14)" fill="#ea580c"/>
+              <ellipse cx="26" cy="15" rx="3.5" ry="11" transform="rotate(-16 26 15)" fill="#fed7aa"/>
+              <ellipse cx="48" cy="15" rx="3.5" ry="11" transform="rotate(16 48 15)" fill="#fed7aa"/>
+              <!-- Head -->
+              <ellipse cx="37" cy="40" rx="22" ry="19" fill="#fb923c"/>
+              <ellipse cx="37" cy="46" rx="13" ry="9" fill="#ffedd5"/>
+              <!-- Eyes & nose -->
+              <circle cx="29" cy="36" r="3.4" fill="#0f172a"/>
+              <circle cx="45" cy="36" r="3.4" fill="#0f172a"/>
+              <circle cx="30" cy="35" r="1.1" fill="#ffffff"/>
+              <circle cx="46" cy="35" r="1.1" fill="#ffffff"/>
+              <ellipse cx="37" cy="43" rx="4" ry="2.8" fill="#431407"/>
+              <path d="M31 49 Q37 54 43 49" fill="none" stroke="#431407" stroke-width="2" stroke-linecap="round"/>
+              <!-- Shoulders -->
+              <path d="M14 82 C14 60, 60 60, 60 82 Z" fill="#ea580c"/>
+            </g>
+            <!-- Speech bubble -->
+            <g transform="translate(208 82)">
+              <rect width="74" height="32" rx="10" fill="#fef3c7"/>
+              <polygon points="8,28 -4,36 18,32" fill="#fef3c7"/>
+              <text x="37" y="21" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-weight="800" font-size="12" fill="#9a3412">SAVE ME!</text>
+            </g>
+          </svg>
+          <span class="cartridge-num">02</span>
+          <span class="cartridge-genre">PHRASE</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Hangaroo</h3>
+            <p class="cartridge-tagline">Guess witty phrases across 10 levels before the cheeky kangaroo runs out of chances.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="hangaroo"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 03: Hangman -->
+      <a class="cartridge-card" data-game-id="hangman" data-key="3" href="./games/hangman/index.html" style="--card-accent: #34d399;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hangman Cover Art">
+            <defs>
+              <linearGradient id="hm-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0f2922"/>
+                <stop offset="100%" stop-color="#081a18"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="180" fill="url(#hm-bg)"/>
+            <!-- Chalkboard frame -->
+            <rect x="14" y="14" width="292" height="152" rx="10" fill="none" stroke="#34d399" stroke-opacity="0.32" stroke-width="2" stroke-dasharray="6 4"/>
+            <!-- Chalk gallows -->
+            <g stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <line x1="48" y1="146" x2="118" y2="146"/>
+              <line x1="72" y1="146" x2="72" y2="34"/>
+              <line x1="72" y1="34" x2="132" y2="34"/>
+              <line x1="72" y1="54" x2="92" y2="34"/>
+              <line x1="132" y1="34" x2="132" y2="52"/>
+              <!-- Chalk figure -->
+              <circle cx="132" cy="64" r="12" stroke="#34d399"/>
+              <line x1="132" y1="76" x2="132" y2="108" stroke="#34d399"/>
+              <line x1="132" y1="86" x2="114" y2="98" stroke="#34d399"/>
+              <line x1="132" y1="86" x2="150" y2="98" stroke="#34d399"/>
+              <line x1="132" y1="108" x2="118" y2="128" stroke="#34d399"/>
+              <line x1="132" y1="108" x2="146" y2="128" stroke="#34d399"/>
+            </g>
+            <!-- Chalk word blanks -->
+            <g font-family="Trebuchet MS, sans-serif" font-weight="800" font-size="22" fill="#ecfdf5" text-anchor="middle">
+              <text x="192" y="102">L</text>
+              <text x="218" y="102">O</text>
+              <text x="244" y="102">G</text>
+              <text x="270" y="102">I</text>
+              <text x="292" y="102" fill="#34d399">?</text>
+            </g>
+            <g stroke="#6ee7b7" stroke-width="2.5" stroke-linecap="round">
+              <line x1="182" y1="112" x2="202" y2="112"/>
+              <line x1="208" y1="112" x2="228" y2="112"/>
+              <line x1="234" y1="112" x2="254" y2="112"/>
+              <line x1="260" y1="112" x2="280" y2="112"/>
+              <line x1="284" y1="112" x2="300" y2="112"/>
+            </g>
+          </svg>
+          <span class="cartridge-num">03</span>
+          <span class="cartridge-genre">CLASSIC</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Hangman</h3>
+            <p class="cartridge-tagline">Classic chalkboard deduction with themed categories, hints, and 2-player pass-and-play.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="hangman"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 04: Minesweeper -->
+      <a class="cartridge-card" data-game-id="minesweeper" data-key="4" href="./games/minesweeper/index.html" style="--card-accent: #38bdf8;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Minesweeper Cover Art">
+            <defs>
+              <linearGradient id="ms-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0c1b33"/>
+                <stop offset="100%" stop-color="#1e293b"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="180" fill="url(#ms-bg)"/>
+            <!-- Tactical 5x3 grid preview -->
+            <g transform="translate(55 24)">
+              <!-- Revealed cells -->
+              <rect x="0" y="0" width="40" height="40" rx="6" fill="#0f172a" stroke="#334155"/>
+              <rect x="44" y="0" width="40" height="40" rx="6" fill="#0f172a" stroke="#334155"/>
+              <rect x="88" y="0" width="40" height="40" rx="6" fill="#1e293b" stroke="#475569"/>
+              <rect x="132" y="0" width="40" height="40" rx="6" fill="#1e293b" stroke="#475569"/>
+              <rect x="176" y="0" width="40" height="40" rx="6" fill="#334155" stroke="#64748b"/>
+
+              <rect x="0" y="44" width="40" height="40" rx="6" fill="#0f172a" stroke="#334155"/>
+              <rect x="44" y="44" width="40" height="40" rx="6" fill="#0f172a" stroke="#334155"/>
+              <rect x="88" y="44" width="40" height="40" rx="6" fill="#334155" stroke="#38bdf8" stroke-width="1.8"/>
+              <rect x="132" y="44" width="40" height="40" rx="6" fill="#0f172a" stroke="#334155"/>
+              <rect x="176" y="44" width="40" height="40" rx="6" fill="#334155" stroke="#64748b"/>
+
+              <rect x="0" y="88" width="40" height="40" rx="6" fill="#0f172a" stroke="#334155"/>
+              <rect x="44" y="88" width="40" height="40" rx="6" fill="#334155" stroke="#64748b"/>
+              <rect x="88" y="88" width="40" height="40" rx="6" fill="#0f172a" stroke="#334155"/>
+              <rect x="132" y="88" width="40" height="40" rx="6" fill="#7f1d1d" stroke="#ef4444" stroke-width="1.8"/>
+              <rect x="176" y="88" width="40" height="40" rx="6" fill="#334155" stroke="#64748b"/>
+
+              <!-- Classic numbers -->
+              <g font-family="monospace" font-weight="900" font-size="22" text-anchor="middle">
+                <text x="64" y="28" fill="#38bdf8">1</text>
+                <text x="64" y="72" fill="#22c55e">2</text>
+                <text x="152" y="72" fill="#f87171">3</text>
+                <text x="108" y="116" fill="#38bdf8">1</text>
+              </g>
+              <!-- Flag icon in (88,44) -->
+              <line x1="103" y1="53" x2="103" y2="75" stroke="#f1f5f9" stroke-width="2.5" stroke-linecap="round"/>
+              <polygon points="104,53 121,59 104,65" fill="#ef4444"/>
+              <line x1="97" y1="75" x2="112" y2="75" stroke="#f1f5f9" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- Mine icon in (132,88) -->
+              <circle cx="152" cy="108" r="9" fill="#0f172a"/>
+              <g stroke="#0f172a" stroke-width="2.5" stroke-linecap="round">
+                <line x1="152" y1="94" x2="152" y2="122"/>
+                <line x1="138" y1="108" x2="166" y2="108"/>
+                <line x1="142" y1="98" x2="162" y2="118"/>
+                <line x1="162" y1="98" x2="142" y2="118"/>
+              </g>
+              <circle cx="149" cy="105" r="2.2" fill="#fca5a5"/>
+            </g>
+          </svg>
+          <span class="cartridge-num">04</span>
+          <span class="cartridge-genre">LOGIC</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Minesweeper</h3>
+            <p class="cartridge-tagline">Safe first-click clearing, chording, flag mode, and Beginner to Expert boards.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="minesweeper"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 05: Battle City -->
+      <a class="cartridge-card" data-game-id="battle-city" data-key="5" href="./games/battle-city/index.html" style="--card-accent: #eab308;">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle City Cover Art">
+            <rect width="320" height="180" fill="#090b10"/>
+            <!-- Brick wall blocks -->
+            <g fill="#b45309" stroke="#451a03" stroke-width="2">
+              <rect x="26" y="34" width="32" height="16"/>
+              <rect x="58" y="34" width="32" height="16"/>
+              <rect x="26" y="50" width="16" height="16"/>
+              <rect x="42" y="50" width="32" height="16"/>
+              <rect x="74" y="50" width="16" height="16"/>
+
+              <rect x="230" y="34" width="32" height="16"/>
+              <rect x="262" y="34" width="32" height="16"/>
+              <rect x="230" y="50" width="16" height="16"/>
+              <rect x="246" y="50" width="32" height="16"/>
+              <rect x="278" y="50" width="16" height="16"/>
+            </g>
+            <!-- Steel wall block -->
+            <g fill="#94a3b8" stroke="#334155" stroke-width="2">
+              <rect x="136" y="42" width="48" height="20"/>
+              <rect x="142" y="46" width="36" height="12" fill="#cbd5e1" stroke="none"/>
+            </g>
+            <!-- Player Yellow 8-bit Tank -->
+            <g transform="translate(88 94)">
+              <!-- Treads -->
+              <rect x="0" y="8" width="12" height="44" rx="2" fill="#a16207"/>
+              <rect x="36" y="8" width="12" height="44" rx="2" fill="#a16207"/>
+              <!-- Hull -->
+              <rect x="10" y="12" width="28" height="36" fill="#eab308"/>
+              <rect x="15" y="18" width="18" height="22" fill="#facc15"/>
+              <!-- Barrel pointing up -->
+              <rect x="21" y="-8" width="6" height="24" fill="#fef08a"/>
+            </g>
+            <!-- Bullet & muzzle flash -->
+            <rect x="109" y="66" width="6" height="10" rx="2" fill="#fef9c3"/>
+            <!-- Enemy Silver Tank -->
+            <g transform="translate(190 96)">
+              <rect x="0" y="6" width="11" height="42" rx="2" fill="#475569"/>
+              <rect x="33" y="6" width="11" height="42" rx="2" fill="#475569"/>
+              <rect x="9" y="10" width="26" height="34" fill="#94a3b8"/>
+              <rect x="14" y="16" width="16" height="20" fill="#cbd5e1"/>
+              <rect x="19" y="40" width="6" height="18" fill="#e2e8f0"/>
+            </g>
+            <!-- Star powerup -->
+            <polygon points="160,114 164,124 175,124 166,130 169,141 160,134 151,141 154,130 145,124 156,124" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+          </svg>
+          <span class="cartridge-num">05</span>
+          <span class="cartridge-genre">ARCADE</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Battle City</h3>
+            <p class="cartridge-tagline">Defend the Eagle across 10 classic stages with destructible bricks, steel, and power-ups.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="battle-city"><span class="stat-dot"></span>No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+    </section>
+
+    <footer class="launcher-footer">
+      <span>CLASSIC 5-IN-1 • ZERO-DEPENDENCY LOCAL SAVE</span>
+      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>5</kbd></span>
+    </footer>
+  </main>
+
+  <script type="module">
+    import { storage } from './shared/storage.js';
+    import { audio } from './shared/audio.js';
+
+    const GAME_IDS = ['text-twist', 'hangaroo', 'hangman', 'minesweeper', 'battle-city'];
+
+    // Apply saved preferences on boot
+    const initialSettings = storage.applySettings();
+    audio.setMuted(initialSettings.muted);
+
+    const muteBtn = document.getElementById('menu-mute-btn');
+    const crtBtn = document.getElementById('menu-crt-btn');
+
+    function renderMuteButton() {
+      const isMuted = audio.isMuted();
+      muteBtn.setAttribute('aria-pressed', String(!isMuted));
+      muteBtn.innerHTML = isMuted
+        ? '<span aria-hidden="true">🔇</span><span class="shell-btn-label">Muted</span>'
+        : '<span aria-hidden="true">🔊</span><span class="shell-btn-label">SFX</span>';
+    }
+
+    function renderCrtButton() {
+      const crtOn = storage.getSettings().crt;
+      crtBtn.setAttribute('aria-pressed', String(crtOn));
+    }
+
+    renderMuteButton();
+    renderCrtButton();
+
+    muteBtn.addEventListener('click', () => {
+      audio.unlock();
+      const nowMuted = audio.toggleMute();
+      renderMuteButton();
+      if (!nowMuted) audio.play('toggle');
+    });
+
+    crtBtn.addEventListener('click', () => {
+      audio.unlock();
+      const next = !storage.getSettings().crt;
+      storage.setSettings({ crt: next });
+      renderCrtButton();
+      audio.play('toggle');
+    });
+
+    function formatTime(seconds) {
+      if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return null;
+      const s = Math.max(0, Math.round(seconds));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return m > 0 ? `${m}m ${String(rem).padStart(2, '0')}s` : `${rem}s`;
+    }
+
+    function formatStatBadge(id, stats) {
+      if (id === 'minesweeper') {
+        if (stats.bestTime !== null && stats.bestTime !== undefined) {
+          return { text: `Best: ${formatTime(stats.bestTime)}`, hasRecord: true };
+        }
+        if (stats.gamesWon > 0) {
+          return { text: `Wins: ${stats.gamesWon}`, hasRecord: true };
+        }
+      } else if (id === 'hangman') {
+        if (stats.bestStreak > 0) {
+          return { text: `Best Streak: ${stats.bestStreak}`, hasRecord: true };
+        }
+        if (stats.gamesWon > 0) {
+          return { text: `Wins: ${stats.gamesWon}`, hasRecord: true };
+        }
+      } else {
+        if (stats.highScore > 0) {
+          const streakPart = stats.bestStreak > 1 ? ` • ${stats.bestStreak}🔥` : '';
+          return { text: `Best: ${stats.highScore.toLocaleString()}${streakPart}`, hasRecord: true };
+        }
+        if (stats.bestStreak > 0) {
+          return { text: `Best Streak: ${stats.bestStreak}`, hasRecord: true };
+        }
+      }
+
+      if (stats.gamesPlayed > 0) {
+        return { text: `Played: ${stats.gamesPlayed}`, hasRecord: true };
+      }
+      return { text: 'Ready to play', hasRecord: false };
+    }
+
+    function hydrateStats() {
+      let totalPlayed = 0;
+      let totalWon = 0;
+
+      for (const id of GAME_IDS) {
+        const stats = storage.getGameStats(id);
+        totalPlayed += stats.gamesPlayed || 0;
+        totalWon += stats.gamesWon || 0;
+
+        const badge = document.querySelector(`[data-stat-badge="${id}"]`);
+        if (badge) {
+          const { text, hasRecord } = formatStatBadge(id, stats);
+          badge.classList.toggle('has-record', hasRecord);
+          badge.innerHTML = `<span class="stat-dot"></span>${text}`;
+        }
+      }
+
+      const playedEl = document.getElementById('total-played');
+      const wonEl = document.getElementById('total-won');
+      if (playedEl) playedEl.textContent = String(totalPlayed);
+      if (wonEl) wonEl.textContent = String(totalWon);
+    }
+
+    hydrateStats();
+    window.addEventListener('pageshow', hydrateStats);
+
+    // Tactile sound feedback on cards
+    const cards = Array.from(document.querySelectorAll('.cartridge-card'));
+    cards.forEach((card) => {
+      card.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') {
+          audio.play('uiHover');
+        }
+      });
+      card.addEventListener('click', () => {
+        audio.unlock();
+        audio.play('cardSelect');
+      });
+    });
+
+    // Keyboard quick-launch (1-5)
+    window.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      const idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < cards.length) {
+        audio.unlock();
+        audio.play('cardSelect');
+        cards[idx].click();
+      }
+    });
+
+    // Register Service Worker for offline GitHub Pages PWA play
+    if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {
+          // Non-fatal if SW registration fails in restricted context
+        });
+      });
+    }
+  </script>
+</body>
+</html>

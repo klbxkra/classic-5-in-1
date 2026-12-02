@@ -1,0 +1,502 @@
+import { audio } from '../../shared/audio.js';
+import { storage } from '../../shared/storage.js';
+import { initGameShell } from '../../shared/shell.js';
+import { CATEGORIES } from './words.js';
+import { HangmanEngine, MAX_STRIKES, STRIKE_PARTS } from './engine.js';
+
+const GAME_ID = 'hangman';
+
+const QWERTY_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+];
+
+const HELP_HTML = `
+  <h3>How to Play</h3>
+  <p>Guess the hidden word one letter at a time before all <strong>6 strikes</strong> are drawn on the chalkboard.</p>
+  <ul>
+    <li><strong>6 Strikes:</strong> Head → Torso → Left Arm → Right Arm → Left Leg → Right Leg.</li>
+    <li><strong>Hints:</strong> Tap <strong>Hint</strong> to reveal one unguessed letter (up to 2 per word, -25 pts each).</li>
+    <li><strong>2-Player Pass &amp; Play:</strong> Switch to <em>2-Player</em>, enter a secret word (masked by default) and an optional clue, then hand the device to Player 2.</li>
+  </ul>
+  <h3>Keyboard Shortcuts</h3>
+  <ul>
+    <li><kbd>A</kbd>–<kbd>Z</kbd> Guess a letter</li>
+    <li><kbd>?</kbd> Use a hint</li>
+    <li><kbd>Enter</kbd> Start next word after a round ends</li>
+  </ul>
+`;
+
+// Initialize shared shell HUD
+const shell = initGameShell({
+  id: GAME_ID,
+  title: 'Hangman',
+  subtitle: 'Classic Word Guess',
+  accent: '#38bdf8',
+  helpHtml: HELP_HTML,
+});
+
+// Hydrate saved stats
+const savedStats = storage.getGameStats(GAME_ID);
+const engine = new HangmanEngine({
+  bestStreak: savedStats.bestStreak || 0,
+  highScore: savedStats.highScore || 0,
+});
+
+// DOM references
+const els = {
+  modeSolo: document.getElementById('hm-mode-solo'),
+  mode2p: document.getElementById('hm-mode-2p'),
+  soloControls: document.getElementById('hm-solo-controls'),
+  categorySelect: document.getElementById('hm-category'),
+  diffButtons: [...document.querySelectorAll('.hm-diff-btn')],
+  newWordBtn: document.getElementById('hm-new-word-btn'),
+
+  score: document.getElementById('hm-score'),
+  streak: document.getElementById('hm-streak'),
+  bestStreak: document.getElementById('hm-best-streak'),
+
+  twoPlayerPanel: document.getElementById('hm-two-player-panel'),
+  p1Form: document.getElementById('hm-p1-form'),
+  p1Word: document.getElementById('hm-p1-word'),
+  p1ToggleVis: document.getElementById('hm-p1-toggle-vis'),
+  p1Clue: document.getElementById('hm-p1-clue'),
+  p1Error: document.getElementById('hm-p1-error'),
+  p1Cancel: document.getElementById('hm-p1-cancel'),
+
+  playArea: document.getElementById('hm-play-area'),
+  stage: document.getElementById('hm-stage'),
+  displayCategory: document.getElementById('hm-display-category'),
+  displayDiff: document.getElementById('hm-display-diff'),
+  livesText: document.getElementById('hm-lives-text'),
+  livesDots: document.getElementById('hm-lives-dots'),
+  word: document.getElementById('hm-word'),
+  wrongLetters: document.getElementById('hm-wrong-letters'),
+
+  actionRow: document.getElementById('hm-action-row'),
+  hintBtn: document.getElementById('hm-hint-btn'),
+  hintLabel: document.getElementById('hm-hint-label'),
+  new2pBtn: document.getElementById('hm-2p-new-btn'),
+
+  resultBanner: document.getElementById('hm-result-banner'),
+  resultTitle: document.getElementById('hm-result-title'),
+  resultSub: document.getElementById('hm-result-sub'),
+  nextBtn: document.getElementById('hm-next-btn'),
+
+  keyboard: document.getElementById('hm-keyboard'),
+  svgParts: new Map(
+    STRIKE_PARTS.map((part) => [
+      part,
+      document.querySelector(`.hm-part[data-part="${part}"]`),
+    ])
+  ),
+};
+
+const keyButtons = new Map();
+
+function initUI() {
+  // Populate categories
+  els.categorySelect.innerHTML = '';
+  for (const cat of CATEGORIES) {
+    const opt = document.createElement('option');
+    opt.value = cat.id;
+    opt.textContent = cat.label;
+    els.categorySelect.appendChild(opt);
+  }
+
+  // Build 6 life indicator dots
+  els.livesDots.innerHTML = '';
+  for (let i = 0; i < MAX_STRIKES; i += 1) {
+    const dot = document.createElement('span');
+    dot.className = 'hm-life-dot';
+    els.livesDots.appendChild(dot);
+  }
+
+  // Build QWERTY keyboard
+  els.keyboard.innerHTML = '';
+  for (const row of QWERTY_ROWS) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'hm-kb-row';
+    for (const letter of row) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hm-key';
+      btn.textContent = letter;
+      btn.dataset.letter = letter;
+      btn.setAttribute('aria-label', `Guess letter ${letter}`);
+      btn.addEventListener('click', () => handleGuess(letter));
+      rowEl.appendChild(btn);
+      keyButtons.set(letter, btn);
+    }
+    els.keyboard.appendChild(rowEl);
+  }
+}
+
+function persistRoundResult(won) {
+  const prev = storage.getGameStats(GAME_ID);
+  const nextHigh = Math.max(prev.highScore || 0, engine.highScore, engine.score);
+  const nextBestStreak = Math.max(prev.bestStreak || 0, engine.bestStreak);
+
+  storage.updateGameStats(GAME_ID, {
+    highScore: nextHigh,
+    gamesPlayed: (prev.gamesPlayed || 0) + 1,
+    gamesWon: (prev.gamesWon || 0) + (won ? 1 : 0),
+    bestStreak: nextBestStreak,
+  });
+}
+
+function triggerBoardShake() {
+  els.stage.classList.remove('is-shake');
+  // Force reflow so rapid wrong guesses replay the shake
+  void els.stage.offsetWidth;
+  els.stage.classList.add('is-shake');
+}
+
+function handleGuess(letter) {
+  if (!els.twoPlayerPanel.hidden) return;
+  const result = engine.guessLetter(letter);
+  if (!result.accepted) return;
+
+  if (result.correct) {
+    audio.play('chalkWrite');
+  } else {
+    audio.play('chalkWrong');
+    triggerBoardShake();
+  }
+
+  if (result.status === 'won') {
+    audio.play('win');
+    persistRoundResult(true);
+  } else if (result.status === 'lost') {
+    audio.play('lose');
+    persistRoundResult(false);
+  }
+
+  render();
+}
+
+function handleHint() {
+  const result = engine.useHint();
+  if (!result.ok) return;
+
+  audio.play('hint');
+
+  if (result.status === 'won') {
+    audio.play('win');
+    persistRoundResult(true);
+  }
+
+  render();
+}
+
+function startSoloRound() {
+  showPlayView('solo');
+  engine.startSoloRound({
+    category: els.categorySelect.value,
+    difficulty: engine.difficulty,
+  });
+  render();
+}
+
+function showTwoPlayerSetup() {
+  els.modeSolo.classList.remove('is-active');
+  els.modeSolo.setAttribute('aria-selected', 'false');
+  els.mode2p.classList.add('is-active');
+  els.mode2p.setAttribute('aria-selected', 'true');
+
+  els.soloControls.hidden = true;
+  els.playArea.hidden = true;
+  els.twoPlayerPanel.hidden = false;
+
+  els.p1Word.value = '';
+  els.p1Clue.value = '';
+  els.p1Error.textContent = '';
+  setPasswordVisibility(false);
+  els.p1Word.focus();
+}
+
+function showPlayView(mode) {
+  const isSolo = mode === 'solo';
+  els.modeSolo.classList.toggle('is-active', isSolo);
+  els.modeSolo.setAttribute('aria-selected', String(isSolo));
+  els.mode2p.classList.toggle('is-active', !isSolo);
+  els.mode2p.setAttribute('aria-selected', String(!isSolo));
+
+  els.soloControls.hidden = !isSolo;
+  els.twoPlayerPanel.hidden = true;
+  els.playArea.hidden = false;
+  els.new2pBtn.hidden = isSolo;
+}
+
+function setPasswordVisibility(visible) {
+  els.p1Word.type = visible ? 'text' : 'password';
+  els.p1ToggleVis.textContent = visible ? 'Hide' : 'Show';
+  els.p1ToggleVis.setAttribute('aria-pressed', String(visible));
+  els.p1ToggleVis.setAttribute(
+    'aria-label',
+    visible ? 'Hide secret word' : 'Show secret word'
+  );
+}
+
+function renderWord(maskedWord) {
+  els.word.innerHTML = '';
+
+  // Split by spaces into word groups so multi-word 2P phrases never break mid-word
+  const groups = [];
+  let current = [];
+  for (const slot of maskedWord) {
+    if (!slot.isLetter && slot.char === ' ') {
+      if (current.length > 0) {
+        groups.push(current);
+        current = [];
+      }
+    } else {
+      current.push(slot);
+    }
+  }
+  if (current.length > 0) groups.push(current);
+
+  for (const group of groups) {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'hm-word-group';
+    for (const slot of group) {
+      const span = document.createElement('span');
+      span.className = 'hm-slot';
+      if (slot.revealed) span.classList.add('is-revealed');
+      if (slot.isHinted) span.classList.add('is-hinted');
+      if (slot.isMissed) span.classList.add('is-missed');
+      span.textContent = slot.char;
+      groupEl.appendChild(span);
+    }
+    els.word.appendChild(groupEl);
+  }
+}
+
+function render() {
+  const state = engine.getState();
+
+  // Stats
+  els.score.textContent = String(state.score);
+  els.streak.textContent = String(state.streak);
+  els.bestStreak.textContent = String(state.bestStreak);
+
+  // Shell status pill
+  if (shell && typeof shell.setStatusText === 'function') {
+    shell.setStatusText(
+      state.mode === 'two-player'
+        ? '2-Player'
+        : `Streak ${state.streak}`
+    );
+  }
+
+  // Board badges & lives
+  els.displayCategory.textContent = state.displayCategory;
+  els.displayDiff.textContent =
+    state.mode === 'two-player' ? '2P Custom' : state.difficulty;
+  els.livesText.textContent = `${state.remainingLives}/${state.maxStrikes}`;
+
+  const dots = els.livesDots.children;
+  for (let i = 0; i < dots.length; i += 1) {
+    dots[i].classList.toggle('is-lost', i >= state.remainingLives);
+  }
+
+  // Stage win/loss styling
+  els.stage.classList.toggle('is-won', state.status === 'won');
+  els.stage.classList.toggle('is-lost', state.status === 'lost');
+
+  // 6-strike progressive SVG parts
+  const activeSet = new Set(state.activeParts);
+  for (const [part, node] of els.svgParts.entries()) {
+    if (node) {
+      node.classList.toggle('is-drawn', activeSet.has(part));
+    }
+  }
+
+  // Word slots
+  renderWord(state.maskedWord);
+
+  // Wrong letters
+  if (state.wrongLetters.length === 0) {
+    els.wrongLetters.textContent = 'None yet';
+  } else {
+    els.wrongLetters.innerHTML = '';
+    for (const ch of state.wrongLetters) {
+      const chip = document.createElement('span');
+      chip.className = 'hm-wrong-chip';
+      chip.textContent = ch;
+      els.wrongLetters.appendChild(chip);
+    }
+  }
+
+  // Hint button
+  els.hintLabel.textContent = `Hint (${state.hintsRemaining})`;
+  els.hintBtn.disabled =
+    state.status !== 'playing' || state.hintsRemaining <= 0;
+
+  // Action row vs Result banner
+  const isOver = state.status === 'won' || state.status === 'lost';
+  els.actionRow.hidden = isOver;
+  els.resultBanner.hidden = !isOver;
+
+  if (isOver) {
+    els.resultBanner.classList.toggle('is-win', state.status === 'won');
+    els.resultBanner.classList.toggle('is-loss', state.status === 'lost');
+
+    if (state.status === 'won') {
+      els.resultTitle.textContent =
+        state.mode === 'two-player'
+          ? 'Player 2 Solved It!'
+          : `Saved! +${state.roundScore} pts`;
+      els.resultSub.textContent =
+        state.strikes === 0
+          ? 'Flawless solve with zero strikes!'
+          : `Solved with ${state.remainingLives} ${
+              state.remainingLives === 1 ? 'life' : 'lives'
+            } remaining.`;
+    } else {
+      els.resultTitle.textContent = 'Out of Lives!';
+      els.resultSub.textContent = `The word was ${engine.word}.`;
+    }
+
+    els.nextBtn.textContent =
+      state.mode === 'two-player' ? 'New 2P Word' : 'Next Word';
+  }
+
+  // Keyboard states
+  const guessedSet = new Set(state.guessedLetters);
+  const wrongSet = new Set(state.wrongLetters);
+  const hintedSet = new Set(state.hintedLetters);
+
+  for (const [letter, btn] of keyButtons.entries()) {
+    const isGuessed = guessedSet.has(letter);
+    const isWrong = wrongSet.has(letter);
+    const isHinted = hintedSet.has(letter);
+
+    btn.disabled = isGuessed || isOver;
+    btn.classList.toggle('is-wrong', isWrong);
+    btn.classList.toggle('is-hinted', isHinted);
+    btn.classList.toggle('is-correct', isGuessed && !isWrong && !isHinted);
+  }
+}
+
+// Event Listeners
+els.modeSolo.addEventListener('click', () => {
+  audio.play('uiClick');
+  if (engine.mode !== 'solo' || !els.twoPlayerPanel.hidden) {
+    startSoloRound();
+  }
+});
+
+els.mode2p.addEventListener('click', () => {
+  audio.play('uiClick');
+  showTwoPlayerSetup();
+});
+
+els.categorySelect.addEventListener('change', () => {
+  audio.play('uiClick');
+  startSoloRound();
+});
+
+for (const btn of els.diffButtons) {
+  btn.addEventListener('click', () => {
+    audio.play('uiClick');
+    const diff = btn.dataset.diff;
+    engine.difficulty = diff;
+    for (const b of els.diffButtons) {
+      b.classList.toggle('is-active', b === btn);
+    }
+    startSoloRound();
+  });
+}
+
+els.newWordBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  startSoloRound();
+});
+
+els.hintBtn.addEventListener('click', handleHint);
+
+els.new2pBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  showTwoPlayerSetup();
+});
+
+els.nextBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  if (engine.mode === 'two-player') {
+    showTwoPlayerSetup();
+  } else {
+    startSoloRound();
+  }
+});
+
+els.p1ToggleVis.addEventListener('click', () => {
+  audio.play('uiClick');
+  setPasswordVisibility(els.p1Word.type === 'password');
+});
+
+els.p1Cancel.addEventListener('click', () => {
+  audio.play('uiClick');
+  startSoloRound();
+});
+
+els.p1Form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const res = engine.startTwoPlayerRound(els.p1Word.value, els.p1Clue.value);
+  if (!res.ok) {
+    audio.play('chalkWrong');
+    els.p1Error.textContent = res.error;
+    els.p1Word.focus();
+    return;
+  }
+
+  audio.play('uiClick');
+  els.p1Error.textContent = '';
+  els.p1Word.value = '';
+  els.p1Clue.value = '';
+  showPlayView('two-player');
+  render();
+});
+
+// Physical keyboard support
+window.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+  const active = document.activeElement;
+  if (
+    active &&
+    (active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT')
+  ) {
+    return;
+  }
+
+  // Ignore if shared help modal is open
+  if (document.querySelector('.shell-modal-backdrop.is-open')) return;
+  if (!els.twoPlayerPanel.hidden) return;
+
+  if (/^[a-zA-Z]$/.test(event.key)) {
+    event.preventDefault();
+    handleGuess(event.key.toUpperCase());
+  } else if (event.key === '?') {
+    event.preventDefault();
+    handleHint();
+  } else if (
+    event.key === 'Enter' &&
+    (engine.status === 'won' || engine.status === 'lost')
+  ) {
+    event.preventDefault();
+    audio.play('uiClick');
+    if (engine.mode === 'two-player') {
+      showTwoPlayerSetup();
+    } else {
+      startSoloRound();
+    }
+  }
+});
+
+// Boot
+initUI();
+startSoloRound();

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1917" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Hangman — Classic 5-in-1</title>
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="hm-body">
+  <main class="hm-app" id="hm-app">
+    <!-- Top Mode & Stats Strip -->
+    <section class="hm-topbar" aria-label="Mode and statistics">
+      <div class="hm-mode-switch" role="tablist" aria-label="Game mode">
+        <button
+          type="button"
+          class="hm-mode-btn is-active"
+          id="hm-mode-solo"
+          role="tab"
+          aria-selected="true"
+        >
+          Solo
+        </button>
+        <button
+          type="button"
+          class="hm-mode-btn"
+          id="hm-mode-2p"
+          role="tab"
+          aria-selected="false"
+        >
+          2-Player
+        </button>
+      </div>
+
+      <div class="hm-stats">
+        <div class="hm-stat">
+          <span class="hm-stat-label">Score</span>
+          <span class="hm-stat-value" id="hm-score">0</span>
+        </div>
+        <div class="hm-stat">
+          <span class="hm-stat-label">Streak</span>
+          <span class="hm-stat-value hm-stat-accent" id="hm-streak">0</span>
+        </div>
+        <div class="hm-stat">
+          <span class="hm-stat-label">Best</span>
+          <span class="hm-stat-value" id="hm-best-streak">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Solo Controls Row -->
+    <section class="hm-controls" id="hm-solo-controls" aria-label="Solo game settings">
+      <label class="hm-select-wrap">
+        <span class="sr-only">Category</span>
+        <select id="hm-category" class="hm-select" aria-label="Category"></select>
+      </label>
+
+      <div class="hm-diff-group" role="group" aria-label="Difficulty">
+        <button type="button" class="hm-diff-btn" data-diff="easy">Easy</button>
+        <button type="button" class="hm-diff-btn is-active" data-diff="medium">Medium</button>
+        <button type="button" class="hm-diff-btn" data-diff="hard">Hard</button>
+      </div>
+
+      <button type="button" class="hm-new-btn" id="hm-new-word-btn" title="Start a new word">
+        New Word
+      </button>
+    </section>
+
+    <!-- 2-Player Pass-and-Play Setup Panel -->
+    <section class="hm-two-player-panel" id="hm-two-player-panel" hidden aria-label="2-Player setup">
+      <div class="hm-chalkboard hm-setup-card">
+        <div class="hm-setup-badge">Pass &amp; Play</div>
+        <h2 class="hm-setup-title">Player 1: Set the Secret Word</h2>
+        <p class="hm-setup-desc">
+          Type a word or short phrase (A–Z), add an optional clue, then pass the device to Player 2.
+        </p>
+
+        <form id="hm-p1-form" class="hm-p1-form" novalidate>
+          <div class="hm-field">
+            <label for="hm-p1-word" class="hm-label">Secret Word</label>
+            <div class="hm-input-row">
+              <input
+                type="password"
+                id="hm-p1-word"
+                class="hm-input"
+                placeholder="e.g. ASTRONAUT"
+                maxlength="24"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                required
+              />
+              <button
+                type="button"
+                class="hm-vis-btn"
+                id="hm-p1-toggle-vis"
+                aria-label="Show secret word"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <div class="hm-field">
+            <label for="hm-p1-clue" class="hm-label">
+              Category / Clue <span class="hm-optional">(optional)</span>
+            </label>
+            <input
+              type="text"
+              id="hm-p1-clue"
+              class="hm-input"
+              placeholder="e.g. Space, Movie, Inside Joke"
+              maxlength="32"
+              autocomplete="off"
+            />
+          </div>
+
+          <p class="hm-form-error" id="hm-p1-error" role="alert" aria-live="polite"></p>
+
+          <div class="hm-setup-actions">
+            <button type="submit" class="btn btn-primary hm-start-2p-btn">
+              Start Round &amp; Pass Device
+            </button>
+            <button type="button" class="btn btn-ghost" id="hm-p1-cancel">
+              Back to Solo
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Main Playable Stage -->
+    <div class="hm-play-area" id="hm-play-area">
+      <section class="hm-chalkboard hm-stage" id="hm-stage" aria-label="Hangman chalkboard">
+        <!-- Board Header -->
+        <div class="hm-board-header">
+          <div class="hm-badges">
+            <span class="hm-category-pill" id="hm-display-category">Animals</span>
+            <span class="hm-diff-pill" id="hm-display-diff">Medium</span>
+          </div>
+
+          <div class="hm-lives" id="hm-lives" aria-label="Remaining lives">
+            <span class="hm-lives-text" id="hm-lives-text">6/6</span>
+            <div class="hm-lives-dots" id="hm-lives-dots" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- Chalkboard Body: Gallows + Word -->
+        <div class="hm-stage-grid">
+          <!-- Gallows & Progressive 6-Strike SVG -->
+          <div class="hm-gallows-wrap">
+            <svg
+              id="hm-svg"
+              class="hm-svg"
+              viewBox="0 0 240 210"
+              role="img"
+              aria-label="Hangman gallows drawing"
+            >
+              <!-- Static Chalk Gallows -->
+              <g class="hm-gallows-frame">
+                <line x1="22" y1="194" x2="132" y2="194" />
+                <line x1="56" y1="194" x2="56" y2="20" />
+                <line x1="54" y1="20" x2="156" y2="20" />
+                <line x1="56" y1="52" x2="88" y2="20" />
+                <line x1="154" y1="20" x2="154" y2="44" class="hm-rope" />
+              </g>
+
+              <!-- 6 Progressive Stickman Parts -->
+              <g class="hm-figure">
+                <!-- 1: Head -->
+                <circle
+                  class="hm-part"
+                  data-part="head"
+                  cx="154"
+                  cy="64"
+                  r="20"
+                />
+                <!-- 2: Torso -->
+                <line
+                  class="hm-part"
+                  data-part="torso"
+                  x1="154"
+                  y1="84"
+                  x2="154"
+                  y2="136"
+                />
+                <!-- 3: Left Arm -->
+                <line
+                  class="hm-part"
+                  data-part="leftArm"
+                  x1="154"
+                  y1="96"
+                  x2="124"
+                  y2="122"
+                />
+                <!-- 4: Right Arm -->
+                <line
+                  class="hm-part"
+                  data-part="rightArm"
+                  x1="154"
+                  y1="96"
+                  x2="184"
+                  y2="122"
+                />
+                <!-- 5: Left Leg -->
+                <line
+                  class="hm-part"
+                  data-part="leftLeg"
+                  x1="154"
+                  y1="136"
+                  x2="128"
+                  y2="174"
+                />
+                <!-- 6: Right Leg -->
+                <line
+                  class="hm-part"
+                  data-part="rightLeg"
+                  x1="154"
+                  y1="136"
+                  x2="180"
+                  y2="174"
+                />
+              </g>
+
+              <!-- Subtle Face Expressions (revealed only on loss) -->
+              <g class="hm-face hm-face-lost" aria-hidden="true">
+                <line x1="145" y1="57" x2="150" y2="62" />
+                <line x1="150" y1="57" x2="145" y2="62" />
+                <line x1="158" y1="57" x2="163" y2="62" />
+                <line x1="163" y1="57" x2="158" y2="62" />
+                <path d="M 146 74 Q 154 68 162 74" />
+              </g>
+            </svg>
+          </div>
+
+          <!-- Word Slots, Hint & Wrong Tally -->
+          <div class="hm-word-column">
+            <div class="hm-word" id="hm-word" aria-live="polite" aria-label="Secret word"></div>
+
+            <div class="hm-wrong-bar">
+              <span class="hm-wrong-label">Misses:</span>
+              <div class="hm-wrong-letters" id="hm-wrong-letters">None yet</div>
+            </div>
+
+            <!-- In-Play Action Row -->
+            <div class="hm-action-row" id="hm-action-row">
+              <button type="button" class="hm-hint-btn" id="hm-hint-btn">
+                <span class="hm-hint-icon" aria-hidden="true">💡</span>
+                <span id="hm-hint-label">Hint (2)</span>
+                <span class="hm-hint-cost">-25 pts</span>
+              </button>
+
+              <button
+                type="button"
+                class="hm-secondary-btn"
+                id="hm-2p-new-btn"
+                hidden
+              >
+                New 2P Word
+              </button>
+            </div>
+
+            <!-- Round Result Banner -->
+            <div class="hm-result-banner" id="hm-result-banner" hidden role="status" aria-live="polite">
+              <div class="hm-result-copy">
+                <strong class="hm-result-title" id="hm-result-title"></strong>
+                <span class="hm-result-sub" id="hm-result-sub"></span>
+              </div>
+              <button type="button" class="btn btn-primary hm-next-btn" id="hm-next-btn">
+                Next Word
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wooden Chalk Tray Accent -->
+        <div class="hm-chalk-tray" aria-hidden="true">
+          <span class="hm-chalk-stick hm-chalk-white"></span>
+          <span class="hm-chalk-stick hm-chalk-yellow"></span>
+          <span class="hm-chalk-eraser"></span>
+        </div>
+      </section>
+
+      <!-- Responsive QWERTY Keyboard -->
+      <section class="hm-keyboard" id="hm-keyboard" aria-label="On-screen keyboard"></section>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

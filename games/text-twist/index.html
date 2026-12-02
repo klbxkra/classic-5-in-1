@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1f22" />
+  <title>Text Twist 1 &amp; 2 — Classic 5-in-1</title>
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="tt-page">
+  <main class="tt-app" id="ttApp">
+    <!-- ==================== Unified Launcher Screen ==================== -->
+    <section class="tt-launcher" id="launcherView" aria-label="Select Text Twist edition and mode">
+      <div class="launcher-hero">
+        <div class="hero-tiles" aria-hidden="true">
+          <span class="hero-tile">T</span>
+          <span class="hero-tile">W</span>
+          <span class="hero-tile">I</span>
+          <span class="hero-tile">S</span>
+          <span class="hero-tile">T</span>
+        </div>
+        <h2 class="launcher-title">Choose Your Edition</h2>
+        <p class="launcher-stats" id="launcherStats">Best Score: 0 • Best Streak: 0</p>
+      </div>
+
+      <div class="edition-grid">
+        <!-- TEXT TWIST 1 -->
+        <article class="edition-card edition-1">
+          <header class="edition-head">
+            <span class="edition-badge">EDITION 1</span>
+            <h3 class="edition-name">TEXT TWIST 1</h3>
+            <p class="edition-desc">Classic 6-letter anagram racks. Find a 6-letter pangram to qualify for the next round.</p>
+          </header>
+          <div class="edition-modes">
+            <button type="button" class="mode-card-btn" data-start-mode="classic-timed">
+              <span class="mode-card-top">
+                <strong>Classic Timed</strong>
+                <span class="mode-tag">2:00 / Round</span>
+              </span>
+              <span class="mode-card-sub">Beat the clock on 6-letter racks</span>
+            </button>
+            <button type="button" class="mode-card-btn" data-start-mode="classic-untimed">
+              <span class="mode-card-top">
+                <strong>Classic Untimed</strong>
+                <span class="mode-tag">Relaxed</span>
+              </span>
+              <span class="mode-card-sub">No timer — solve at your own cozy pace</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- TEXT TWIST 2 -->
+        <article class="edition-card edition-2">
+          <header class="edition-head">
+            <span class="edition-badge badge-2">EDITION 2</span>
+            <h3 class="edition-name">TEXT TWIST 2</h3>
+            <p class="edition-desc">High-energy sequels with Lightning bonus clocks and 7-letter Master racks.</p>
+          </header>
+          <div class="edition-modes">
+            <button type="button" class="mode-card-btn" data-start-mode="lightning">
+              <span class="mode-card-top">
+                <strong>⚡ Lightning Mode</strong>
+                <span class="mode-tag tag-2">3:00 + 30s</span>
+              </span>
+              <span class="mode-card-sub">Continuous clock — pangram adds +30s &amp; instant advance</span>
+            </button>
+            <button type="button" class="mode-card-btn" data-start-mode="master-7">
+              <span class="mode-card-top">
+                <strong>👑 7-Letter Master</strong>
+                <span class="mode-tag tag-2">7 Tiles</span>
+              </span>
+              <span class="mode-card-sub">2:30 clock, 7-letter racks &amp; +1,500 pangram bonus</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== Active Game View ==================== -->
+    <section class="tt-game is-hidden" id="gameView" aria-label="Text Twist game board">
+      <!-- Top HUD -->
+      <header class="tt-hud">
+        <div class="hud-left">
+          <button type="button" class="btn-modes" id="backToModesBtn" title="Change Mode">Modes</button>
+          <span class="mode-pill" id="modePill">TT1 • Classic</span>
+          <span class="qual-pill is-hidden" id="qualPill">✓ Qualified</span>
+        </div>
+        <div class="hud-metrics">
+          <div class="metric-box">
+            <span class="metric-label">Rnd</span>
+            <span class="metric-val" id="roundVal">1</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Score</span>
+            <span class="metric-val" id="scoreVal">0</span>
+          </div>
+          <div class="metric-box metric-timer" id="timerBox">
+            <span class="metric-label">Time</span>
+            <span class="metric-val" id="timerVal">2:00</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Word Columns Board -->
+      <section class="word-board-wrap" aria-label="Word list">
+        <div class="word-board-bar">
+          <span class="found-counter" id="foundCounter">0 / 0 words</span>
+          <span class="feedback-line" id="feedbackLine" aria-live="polite">Form 3+ letter words</span>
+        </div>
+        <div class="word-columns" id="wordColumns"></div>
+      </section>
+
+      <!-- Round Over / Game Over Inline Banner -->
+      <section class="round-banner is-hidden" id="roundBanner" aria-live="polite">
+        <div class="round-banner-copy">
+          <strong class="round-banner-title" id="roundBannerTitle">Round Complete!</strong>
+          <span class="round-banner-sub" id="roundBannerSub">Missed words are shown in red above.</span>
+        </div>
+        <div class="round-banner-actions">
+          <button type="button" class="btn-tt-primary" id="bannerPrimaryBtn">Next Round →</button>
+          <button type="button" class="btn-tt-ghost" id="bannerModesBtn">Modes</button>
+        </div>
+      </section>
+
+      <!-- Interactive Tray & Rack -->
+      <section class="play-deck" aria-label="Letter tiles and controls">
+        <div class="guess-tray" id="guessTray" aria-label="Current word"></div>
+        <div class="rack-tray" id="rackTray" aria-label="Available letters"></div>
+
+        <div class="control-bar">
+          <button type="button" class="ctrl-btn ctrl-twist" id="twistBtn" title="Shuffle letters (Space)">TWIST</button>
+          <button type="button" class="ctrl-btn ctrl-enter" id="enterBtn" title="Submit word (Enter)">ENTER</button>
+          <button type="button" class="ctrl-btn" id="lastWordBtn" title="Recall last word">LAST</button>
+          <button type="button" class="ctrl-btn" id="clearBtn" title="Clear tray (Esc)">CLEAR</button>
+          <button type="button" class="ctrl-btn ctrl-end" id="roundEndBtn" title="Finish or give up round">GIVE UP</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

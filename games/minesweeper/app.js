@@ -1,0 +1,766 @@
+import { audio } from '../../shared/audio.js';
+import { storage } from '../../shared/storage.js';
+import { initGameShell } from '../../shared/shell.js';
+import {
+  MinesweeperEngine,
+  GAME_STATUS,
+  getPresetConfig,
+  clampCustomConfig,
+} from './engine.js';
+
+const HELP_HTML = `
+  <p><strong>Goal:</strong> Reveal every safe tile without detonating a mine.</p>
+  <ul>
+    <li><strong>Safe First Click:</strong> Your first tap is always safe and opens a clear area.</li>
+    <li><strong>Numbers (1–8):</strong> Show how many mines touch that tile in its 8 surrounding neighbors.</li>
+    <li><strong>Dig / Flag Toggle:</strong> Switch between digging and flagging below the board for effortless one-handed play.</li>
+    <li><strong>Quick Flag:</strong> Hold any hidden tile (~0.35s) on touchscreens or right-click on desktop to toggle a flag.</li>
+    <li><strong>Chording:</strong> Tap a revealed number once you have placed that many flags around it to open all remaining safe neighbors at once.</li>
+    <li><strong>Zoom:</strong> Use <strong>− / Fit / +</strong> to resize tiles for larger grids.</li>
+  </ul>
+`;
+
+// 7-segment bitmask: [a, b, c, d, e, f, g]
+const SEGMENT_MAP = {
+  '0': [1, 1, 1, 1, 1, 1, 0],
+  '1': [0, 1, 1, 0, 0, 0, 0],
+  '2': [1, 1, 0, 1, 1, 0, 1],
+  '3': [1, 1, 1, 1, 0, 0, 1],
+  '4': [0, 1, 1, 0, 0, 1, 1],
+  '5': [1, 0, 1, 1, 0, 1, 1],
+  '6': [1, 0, 1, 1, 1, 1, 1],
+  '7': [1, 1, 1, 0, 0, 0, 0],
+  '8': [1, 1, 1, 1, 1, 1, 1],
+  '9': [1, 1, 1, 1, 0, 1, 1],
+  '-': [0, 0, 0, 0, 0, 0, 1],
+  ' ': [0, 0, 0, 0, 0, 0, 0],
+};
+
+const SEGMENT_POLYGONS = [
+  '3,1 13,1 11,3.5 5,3.5',       // a (top)
+  '14,2 14,12 11.8,10.2 11.8,4', // b (top-right)
+  '14,14 14,24 11.8,22 11.8,15.8', // c (bottom-right)
+  '3,25 13,25 11,22.5 5,22.5',   // d (bottom)
+  '2,14 4.2,15.8 4.2,22 2,24',   // e (bottom-left)
+  '2,2 4.2,4 4.2,10.2 2,12',     // f (top-left)
+  '3,13 5,11.4 11,11.4 13,13 11,14.6 5,14.6', // g (middle)
+];
+
+const SMILEY_SVGS = {
+  happy: `
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+      <circle cx="11.5" cy="12.5" r="1.9" fill="#0f172a"/>
+      <circle cx="20.5" cy="12.5" r="1.9" fill="#0f172a"/>
+      <path d="M10.2 19.2c1.4 2.7 3.6 4 5.8 4s4.4-1.3 5.8-4" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>`,
+  surprised: `
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+      <circle cx="11.5" cy="12" r="2" fill="#0f172a"/>
+      <circle cx="20.5" cy="12" r="2" fill="#0f172a"/>
+      <circle cx="16" cy="20.5" r="3.1" fill="#0f172a"/>
+    </svg>`,
+  cool: `
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+      <rect x="6.5" y="10.2" width="8.5" height="5.4" rx="1.5" fill="#0f172a"/>
+      <rect x="17" y="10.2" width="8.5" height="5.4" rx="1.5" fill="#0f172a"/>
+      <line x1="15" y1="12.2" x2="17" y2="12.2" stroke="#0f172a" stroke-width="2"/>
+      <line x1="3.6" y1="12.5" x2="6.8" y2="12.5" stroke="#0f172a" stroke-width="1.8"/>
+      <line x1="25.2" y1="12.5" x2="28.4" y2="12.5" stroke="#0f172a" stroke-width="1.8"/>
+      <path d="M10.5 19.8c1.5 2.3 3.5 3.4 5.5 3.4s4-1.1 5.5-3.4" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>`,
+  dead: `
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+      <path d="M9.5 10.5l4 4m0-4l-4 4M18.5 10.5l4 4m0-4l-4 4" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+      <path d="M10.5 22.5c1.5-2.4 3.5-3.5 5.5-3.5s4 1.1 5.5 3.5" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>`,
+};
+
+const ICON_FLAG = `
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 4L5 8.5L12 13V4Z" fill="#dc2626"/>
+    <rect x="11.5" y="4" width="2" height="14" rx="0.8" fill="#0f172a"/>
+    <path d="M7 18.5h10v2H7z" fill="#0f172a"/>
+    <path d="M9 16.8h6v1.8H9z" fill="#334155"/>
+  </svg>`;
+
+const ICON_MINE = `
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <line x1="12" y1="2.5" x2="12" y2="21.5" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="2.5" y1="12" x2="21.5" y2="12" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="5.3" y1="5.3" x2="18.7" y2="18.7" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+    <line x1="18.7" y1="5.3" x2="5.3" y2="18.7" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="12" cy="12" r="6" fill="#0f172a"/>
+    <circle cx="9.8" cy="9.8" r="1.7" fill="#f8fafc"/>
+  </svg>`;
+
+const ICON_WRONG_FLAG = `
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="5.5" fill="#1e293b" opacity="0.75"/>
+    <line x1="4" y1="4" x2="20" y2="20" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+    <line x1="20" y1="4" x2="4" y2="20" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+
+function renderLedDigits(container, value) {
+  const clamped = Math.max(-99, Math.min(999, Math.trunc(value)));
+  let text;
+  if (clamped < 0) {
+    text = '-' + String(Math.abs(clamped)).padStart(2, '0');
+  } else {
+    text = String(clamped).padStart(3, '0');
+  }
+
+  let html = '';
+  for (const ch of text) {
+    const mask = SEGMENT_MAP[ch] || SEGMENT_MAP[' '];
+    html += '<svg viewBox="0 0 16 26" aria-hidden="true">';
+    for (let i = 0; i < 7; i++) {
+      html += `<polygon points="${SEGMENT_POLYGONS[i]}" class="${mask[i] ? 'seg-on' : 'seg-off'}"/>`;
+    }
+    html += '</svg>';
+  }
+  container.innerHTML = html;
+}
+
+// Initialize shared game shell
+initGameShell({
+  id: 'minesweeper',
+  title: 'Minesweeper',
+  subtitle: 'Classic Logic Grid',
+  accent: '#ef4444',
+  helpHtml: HELP_HTML,
+});
+
+// DOM references
+const boardEl = document.getElementById('ms-board');
+const viewportEl = document.getElementById('ms-viewport');
+const mineCounterEl = document.getElementById('ms-mine-counter');
+const timerEl = document.getElementById('ms-timer');
+const smileyBtn = document.getElementById('ms-smiley-btn');
+const bannerEl = document.getElementById('ms-banner');
+const bannerTextEl = document.getElementById('ms-banner-text');
+const bannerResetBtn = document.getElementById('ms-banner-reset');
+const gridInfoEl = document.getElementById('ms-grid-info');
+const bestTimeEl = document.getElementById('ms-best-time');
+const presetButtons = Array.from(document.querySelectorAll('.ms-preset-btn'));
+const customPanelEl = document.getElementById('ms-custom-panel');
+const customFormEl = document.getElementById('ms-custom-form');
+const customRowsInput = document.getElementById('custom-rows');
+const customColsInput = document.getElementById('custom-cols');
+const customMinesInput = document.getElementById('custom-mines');
+const customMinesMaxEl = document.getElementById('custom-mines-max');
+const modeDigBtn = document.getElementById('ms-mode-dig');
+const modeFlagBtn = document.getElementById('ms-mode-flag');
+const zoomOutBtn = document.getElementById('ms-zoom-out');
+const zoomFitBtn = document.getElementById('ms-zoom-fit');
+const zoomInBtn = document.getElementById('ms-zoom-in');
+
+// App state
+let currentPreset = 'beginner';
+let customConfig = { rows: 12, cols: 12, mines: 20 };
+let tapMode = 'dig'; // 'dig' | 'flag'
+let isFitZoom = true;
+let cellSize = 34;
+const MIN_CELL_SIZE = 20;
+const MAX_CELL_SIZE = 52;
+const ZOOM_STEP = 4;
+
+let engine = new MinesweeperEngine(getPresetConfig('beginner'));
+let cellEls = []; // 2D array of button elements
+let timerInterval = null;
+let startTimestamp = null;
+let elapsedSeconds = 0;
+
+// Pointer / long-press tracking
+let activePointer = null;
+let pressedCells = [];
+let lastLongPressAt = 0;
+const LONG_PRESS_MS = 350;
+const MOVE_CANCEL_PX = 10;
+
+function isPortraitViewport() {
+  return window.innerWidth < 720;
+}
+
+function setSmiley(face) {
+  if (smileyBtn.dataset.face === face && smileyBtn.innerHTML) return;
+  smileyBtn.dataset.face = face;
+  smileyBtn.innerHTML = SMILEY_SVGS[face] || SMILEY_SVGS.happy;
+}
+
+function getDefaultSmileyForStatus() {
+  if (engine.status === GAME_STATUS.WON) return 'cool';
+  if (engine.status === GAME_STATUS.LOST) return 'dead';
+  return 'happy';
+}
+
+function updateCounters() {
+  renderLedDigits(mineCounterEl, engine.getRemainingMines());
+  renderLedDigits(timerEl, elapsedSeconds);
+}
+
+function stopTimer() {
+  if (timerInterval !== null) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function startTimer() {
+  stopTimer();
+  startTimestamp = Date.now();
+  elapsedSeconds = 0;
+  renderLedDigits(timerEl, 0);
+  timerInterval = setInterval(() => {
+    const secs = Math.min(999, Math.floor((Date.now() - startTimestamp) / 1000));
+    if (secs !== elapsedSeconds) {
+      elapsedSeconds = secs;
+      renderLedDigits(timerEl, elapsedSeconds);
+    }
+  }, 250);
+}
+
+function updateMetaStrip() {
+  gridInfoEl.textContent = `${engine.cols}×${engine.rows} · ${engine.mineCount} Mines`;
+  const stats = storage.getGameStats('minesweeper');
+  const bestTimes = stats.extra?.bestTimes || {};
+  if (currentPreset === 'custom') {
+    bestTimeEl.textContent = `Wins: ${stats.gamesWon || 0}`;
+  } else {
+    const presetBest = bestTimes[currentPreset];
+    bestTimeEl.textContent = presetBest != null ? `Best: ${presetBest}s` : 'Best: --';
+  }
+}
+
+function applyCellSize(size, fitActive) {
+  cellSize = Math.max(MIN_CELL_SIZE, Math.min(MAX_CELL_SIZE, Math.round(size)));
+  isFitZoom = fitActive;
+  boardEl.style.setProperty('--ms-cell-size', `${cellSize}px`);
+  zoomFitBtn.classList.toggle('is-active', isFitZoom);
+}
+
+function fitBoardToViewport() {
+  const maxWidth = Math.min(window.innerWidth - 28, 1020);
+  const availWidth = Math.max(240, maxWidth - 16);
+  const computed = Math.floor(availWidth / engine.cols);
+  const clamped = Math.max(22, Math.min(42, computed));
+  applyCellSize(clamped, true);
+}
+
+function buildBoardDom() {
+  boardEl.style.setProperty('--ms-cols', String(engine.cols));
+  boardEl.style.setProperty('--ms-rows', String(engine.rows));
+  boardEl.innerHTML = '';
+
+  const frag = document.createDocumentFragment();
+  cellEls = Array.from({ length: engine.rows }, () => new Array(engine.cols));
+
+  for (let r = 0; r < engine.rows; r++) {
+    for (let c = 0; c < engine.cols; c++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ms-cell is-hidden';
+      btn.dataset.row = String(r);
+      btn.dataset.col = String(c);
+      btn.setAttribute('role', 'gridcell');
+      btn.setAttribute('aria-label', `Row ${r + 1} column ${c + 1}, hidden`);
+      cellEls[r][c] = btn;
+      frag.appendChild(btn);
+    }
+  }
+
+  boardEl.appendChild(frag);
+  if (isFitZoom) {
+    fitBoardToViewport();
+  }
+}
+
+function syncCellDom(row, col, { animateFlag = false } = {}) {
+  const cell = engine.getCell(row, col);
+  const el = cellEls[row]?.[col];
+  if (!cell || !el) return;
+
+  el.className = 'ms-cell';
+  delete el.dataset.num;
+
+  if (cell.wrongFlag) {
+    el.classList.add('is-revealed', 'is-wrong-flag');
+    el.innerHTML = ICON_WRONG_FLAG;
+    el.setAttribute('aria-label', `Row ${row + 1} column ${col + 1}, wrong flag`);
+    return;
+  }
+
+  if (!cell.isRevealed) {
+    el.classList.add('is-hidden');
+    if (cell.isFlagged) {
+      if (animateFlag) el.classList.add('just-flagged');
+      el.innerHTML = ICON_FLAG;
+      el.setAttribute('aria-label', `Row ${row + 1} column ${col + 1}, flagged`);
+    } else {
+      el.innerHTML = '';
+      el.setAttribute('aria-label', `Row ${row + 1} column ${col + 1}, hidden`);
+    }
+    return;
+  }
+
+  // Revealed
+  el.classList.add('is-revealed');
+  if (cell.isMine) {
+    if (cell.exploded) el.classList.add('is-exploded');
+    el.innerHTML = ICON_MINE;
+    el.setAttribute('aria-label', `Row ${row + 1} column ${col + 1}, mine`);
+    return;
+  }
+
+  if (cell.adjacentMines > 0) {
+    el.classList.add(`n-${cell.adjacentMines}`);
+    el.dataset.num = String(cell.adjacentMines);
+    el.textContent = String(cell.adjacentMines);
+    el.setAttribute('aria-label', `Row ${row + 1} column ${col + 1}, ${cell.adjacentMines} adjacent mines`);
+  } else {
+    el.innerHTML = '';
+    el.setAttribute('aria-label', `Row ${row + 1} column ${col + 1}, empty`);
+  }
+}
+
+function syncAllCells() {
+  for (let r = 0; r < engine.rows; r++) {
+    for (let c = 0; c < engine.cols; c++) {
+      syncCellDom(r, c);
+    }
+  }
+}
+
+function hideBanner() {
+  bannerEl.hidden = true;
+  bannerEl.classList.remove('is-win', 'is-loss');
+}
+
+function showBanner(type, message) {
+  bannerEl.hidden = false;
+  bannerEl.classList.toggle('is-win', type === 'win');
+  bannerEl.classList.toggle('is-loss', type === 'loss');
+  bannerTextEl.textContent = message;
+}
+
+function recordGameResult(won) {
+  const stats = storage.getGameStats('minesweeper');
+  const prevExtra = stats.extra || {};
+  const bestTimes = { ...(prevExtra.bestTimes || {}) };
+  let currentStreak = prevExtra.currentStreak || 0;
+  let bestStreak = stats.bestStreak || 0;
+  let highScore = stats.highScore || 0;
+  let bestTime = stats.bestTime;
+
+  const gamesPlayed = (stats.gamesPlayed || 0) + 1;
+  let gamesWon = stats.gamesWon || 0;
+  let isNewBest = false;
+
+  if (won) {
+    const finalSeconds = Math.max(
+      1,
+      startTimestamp ? Math.floor((Date.now() - startTimestamp) / 1000) : elapsedSeconds
+    );
+    elapsedSeconds = Math.min(999, finalSeconds);
+    renderLedDigits(timerEl, elapsedSeconds);
+
+    gamesWon += 1;
+    currentStreak += 1;
+    if (currentStreak > bestStreak) bestStreak = currentStreak;
+
+    if (currentPreset !== 'custom') {
+      const prevPresetBest = bestTimes[currentPreset];
+      if (prevPresetBest == null || finalSeconds < prevPresetBest) {
+        bestTimes[currentPreset] = finalSeconds;
+        isNewBest = true;
+      }
+      if (bestTime == null || finalSeconds < bestTime) {
+        bestTime = finalSeconds;
+      }
+    }
+
+    const basePoints =
+      currentPreset === 'expert'
+        ? 5000
+        : currentPreset === 'intermediate'
+          ? 2500
+          : currentPreset === 'beginner'
+            ? 1000
+            : Math.min(3000, engine.mineCount * 30);
+    const runScore = Math.max(100, basePoints - finalSeconds * 4);
+    if (runScore > highScore) highScore = runScore;
+  } else {
+    currentStreak = 0;
+  }
+
+  storage.updateGameStats('minesweeper', {
+    highScore,
+    bestTime,
+    gamesPlayed,
+    gamesWon,
+    bestStreak,
+    extra: {
+      ...prevExtra,
+      bestTimes,
+      currentStreak,
+    },
+  });
+
+  updateMetaStrip();
+  return { isNewBest };
+}
+
+function handleActionResult(res, wasReady) {
+  if (!res.changed) return;
+
+  if (wasReady && engine.status === GAME_STATUS.PLAYING) {
+    startTimer();
+  }
+
+  if (res.action === 'boom') {
+    stopTimer();
+    syncAllCells();
+    setSmiley('dead');
+    updateCounters();
+    audio.play('mineBoom');
+    recordGameResult(false);
+    showBanner('loss', 'Boom! You hit a mine.');
+    return;
+  }
+
+  if (res.action === 'win') {
+    stopTimer();
+    syncAllCells();
+    setSmiley('cool');
+    updateCounters();
+    audio.play('mineWin');
+    const { isNewBest } = recordGameResult(true);
+    const bestLabel = isNewBest ? ' · New Best!' : '';
+    showBanner('win', `Cleared in ${elapsedSeconds}s!${bestLabel}`);
+    return;
+  }
+
+  for (const pos of res.revealedCells) {
+    syncCellDom(pos.row, pos.col);
+  }
+  updateCounters();
+  audio.play(res.action === 'cascade' ? 'mineCascade' : 'mineReveal');
+}
+
+function performReveal(row, col) {
+  const wasReady = engine.status === GAME_STATUS.READY;
+  const res = engine.reveal(row, col);
+  handleActionResult(res, wasReady);
+}
+
+function performChord(row, col) {
+  const res = engine.chord(row, col);
+  handleActionResult(res, false);
+}
+
+function performToggleFlag(row, col) {
+  const res = engine.toggleFlag(row, col);
+  if (!res.changed) return;
+  syncCellDom(row, col, { animateFlag: res.flagged });
+  updateCounters();
+  audio.play('mineFlag');
+}
+
+function startNewGame(preset = currentPreset) {
+  stopTimer();
+  startTimestamp = null;
+  elapsedSeconds = 0;
+  currentPreset = preset;
+
+  let cfg;
+  if (preset === 'custom') {
+    cfg = clampCustomConfig(customConfig);
+    customConfig = { rows: cfg.rows, cols: cfg.cols, mines: cfg.mines };
+  } else {
+    cfg = getPresetConfig(preset, { portrait: isPortraitViewport() });
+  }
+
+  engine.reset(cfg);
+  hideBanner();
+  setSmiley('happy');
+  buildBoardDom();
+  updateCounters();
+  updateMetaStrip();
+  viewportEl.scrollTo({ top: 0, left: 0 });
+}
+
+function clearPressedPreview() {
+  for (const el of pressedCells) {
+    el.classList.remove('is-pressed');
+  }
+  pressedCells = [];
+}
+
+function showPressedPreview(row, col) {
+  clearPressedPreview();
+  const cell = engine.getCell(row, col);
+  if (!cell) return;
+
+  if (!cell.isRevealed && !cell.isFlagged && tapMode === 'dig') {
+    const el = cellEls[row][col];
+    el.classList.add('is-pressed');
+    pressedCells.push(el);
+    setSmiley('surprised');
+  } else if (cell.isRevealed && cell.adjacentMines > 0) {
+    for (const n of engine.getNeighbors(row, col)) {
+      if (!n.isRevealed && !n.isFlagged) {
+        const el = cellEls[n.row][n.col];
+        el.classList.add('is-pressed');
+        pressedCells.push(el);
+      }
+    }
+    if (pressedCells.length > 0) {
+      setSmiley('surprised');
+    }
+  }
+}
+
+function cancelActivePointer() {
+  if (activePointer?.timerId) {
+    clearTimeout(activePointer.timerId);
+  }
+  activePointer = null;
+  clearPressedPreview();
+  setSmiley(getDefaultSmileyForStatus());
+}
+
+// Board pointer interactions (supports tap, long-press to flag, chording, and smooth scroll)
+boardEl.addEventListener('pointerdown', (e) => {
+  if (e.button === 2) return; // Right-click handled in contextmenu
+  const target = e.target.closest('.ms-cell');
+  if (!target) return;
+  if (engine.status === GAME_STATUS.WON || engine.status === GAME_STATUS.LOST) return;
+
+  const row = Number(target.dataset.row);
+  const col = Number(target.dataset.col);
+  const cell = engine.getCell(row, col);
+  if (!cell) return;
+
+  cancelActivePointer();
+  showPressedPreview(row, col);
+
+  const state = {
+    pointerId: e.pointerId,
+    row,
+    col,
+    startX: e.clientX,
+    startY: e.clientY,
+    moved: false,
+    longPressTriggered: false,
+    timerId: null,
+  };
+
+  // Long-press (~350ms) toggles flag on hidden cells even in Dig mode
+  if (!cell.isRevealed) {
+    state.timerId = setTimeout(() => {
+      if (!activePointer || activePointer !== state || state.moved) return;
+      state.longPressTriggered = true;
+      lastLongPressAt = Date.now();
+      clearPressedPreview();
+      setSmiley(getDefaultSmileyForStatus());
+      performToggleFlag(row, col);
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(18);
+        } catch {
+          // ignore vibration errors
+        }
+      }
+    }, LONG_PRESS_MS);
+  }
+
+  activePointer = state;
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!activePointer || e.pointerId !== activePointer.pointerId) return;
+  const dx = e.clientX - activePointer.startX;
+  const dy = e.clientY - activePointer.startY;
+  if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
+    activePointer.moved = true;
+    if (activePointer.timerId) {
+      clearTimeout(activePointer.timerId);
+      activePointer.timerId = null;
+    }
+    clearPressedPreview();
+    setSmiley(getDefaultSmileyForStatus());
+  }
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!activePointer || e.pointerId !== activePointer.pointerId) return;
+  const state = activePointer;
+  if (state.timerId) clearTimeout(state.timerId);
+  activePointer = null;
+  clearPressedPreview();
+
+  if (!state.moved && !state.longPressTriggered) {
+    const cell = engine.getCell(state.row, state.col);
+    if (cell) {
+      if (cell.isRevealed && cell.adjacentMines > 0) {
+        performChord(state.row, state.col);
+      } else if (!cell.isRevealed) {
+        if (tapMode === 'flag') {
+          performToggleFlag(state.row, state.col);
+        } else {
+          performReveal(state.row, state.col);
+        }
+      }
+    }
+  }
+
+  setSmiley(getDefaultSmileyForStatus());
+});
+
+window.addEventListener('pointercancel', (e) => {
+  if (!activePointer || e.pointerId !== activePointer.pointerId) return;
+  cancelActivePointer();
+});
+
+// Right-click on desktop toggles flag (and suppresses mobile long-press context menu)
+boardEl.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (Date.now() - lastLongPressAt < 450) return; // Avoid double-toggle after touch long-press
+  const target = e.target.closest('.ms-cell');
+  if (!target) return;
+  const row = Number(target.dataset.row);
+  const col = Number(target.dataset.col);
+  performToggleFlag(row, col);
+});
+
+// Smiley & Banner reset buttons
+smileyBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  startNewGame(currentPreset);
+});
+
+bannerResetBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  startNewGame(currentPreset);
+});
+
+// Difficulty preset tabs
+function setActivePresetTab(preset) {
+  for (const btn of presetButtons) {
+    const active = btn.dataset.preset === preset;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  }
+}
+
+for (const btn of presetButtons) {
+  btn.addEventListener('click', () => {
+    audio.play('uiClick');
+    const preset = btn.dataset.preset;
+    setActivePresetTab(preset);
+    if (preset === 'custom') {
+      customPanelEl.hidden = false;
+      syncCustomLimits();
+      return;
+    }
+    customPanelEl.hidden = true;
+    isFitZoom = true;
+    startNewGame(preset);
+  });
+}
+
+function syncCustomLimits() {
+  const clamped = clampCustomConfig({
+    rows: customRowsInput.value,
+    cols: customColsInput.value,
+    mines: customMinesInput.value,
+  });
+  customMinesInput.max = String(clamped.maxMines);
+  customMinesMaxEl.textContent = `(1–${clamped.maxMines})`;
+}
+
+customRowsInput.addEventListener('input', syncCustomLimits);
+customColsInput.addEventListener('input', syncCustomLimits);
+
+customFormEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  audio.play('uiClick');
+  const clamped = clampCustomConfig({
+    rows: customRowsInput.value,
+    cols: customColsInput.value,
+    mines: customMinesInput.value,
+  });
+  customRowsInput.value = String(clamped.rows);
+  customColsInput.value = String(clamped.cols);
+  customMinesInput.value = String(clamped.mines);
+  syncCustomLimits();
+  customConfig = { rows: clamped.rows, cols: clamped.cols, mines: clamped.mines };
+  customPanelEl.hidden = true;
+  isFitZoom = true;
+  startNewGame('custom');
+});
+
+// Dig / Flag Mode Toggle
+function setTapMode(mode) {
+  tapMode = mode === 'flag' ? 'flag' : 'dig';
+  const isDig = tapMode === 'dig';
+  modeDigBtn.classList.toggle('is-active', isDig);
+  modeDigBtn.setAttribute('aria-pressed', String(isDig));
+  modeFlagBtn.classList.toggle('is-active', !isDig);
+  modeFlagBtn.setAttribute('aria-pressed', String(!isDig));
+}
+
+modeDigBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  setTapMode('dig');
+});
+
+modeFlagBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  setTapMode('flag');
+});
+
+// Zoom controls (- / Fit / +)
+zoomOutBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  applyCellSize(cellSize - ZOOM_STEP, false);
+});
+
+zoomInBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  applyCellSize(cellSize + ZOOM_STEP, false);
+});
+
+zoomFitBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  fitBoardToViewport();
+});
+
+// Keyboard shortcuts (desktop)
+window.addEventListener('keydown', (e) => {
+  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'r' || e.key === 'R') {
+    audio.play('uiClick');
+    startNewGame(currentPreset);
+  } else if (e.key === 'f' || e.key === 'F') {
+    audio.play('uiClick');
+    setTapMode(tapMode === 'dig' ? 'flag' : 'dig');
+  }
+});
+
+// Re-fit board on resize when in Fit mode
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  if (!isFitZoom) return;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    fitBoardToViewport();
+  }, 120);
+});
+
+// Boot game
+setTapMode('dig');
+startNewGame('beginner');

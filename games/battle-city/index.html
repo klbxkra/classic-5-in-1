@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0f19">
+  <title>Battle City — Classic 5-in-1</title>
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="bc-app" id="bc-app">
+    <section class="bc-cabinet">
+      <!-- Left Touch Control Column (Landscape) -->
+      <div class="bc-pad-col bc-pad-left" aria-label="Movement controls">
+        <div class="bc-dpad" id="bc-dpad" role="group" aria-label="4-way directional pad">
+          <div class="bc-dpad-arm bc-dpad-v"></div>
+          <div class="bc-dpad-arm bc-dpad-h"></div>
+          <div class="bc-dpad-zone bc-dir-up" data-dir="up" aria-label="Up">▲</div>
+          <div class="bc-dpad-zone bc-dir-down" data-dir="down" aria-label="Down">▼</div>
+          <div class="bc-dpad-zone bc-dir-left" data-dir="left" aria-label="Left">◀</div>
+          <div class="bc-dpad-zone bc-dir-right" data-dir="right" aria-label="Right">▶</div>
+          <div class="bc-dpad-hub"></div>
+        </div>
+      </div>
+
+      <!-- Center Battlefield + Classic HUD -->
+      <div class="bc-stage-wrap">
+        <!-- Compact Top HUD (Mobile Portrait / Landscape) -->
+        <div class="bc-top-hud" aria-label="Game status">
+          <div class="bc-hud-pill">
+            <span class="bc-hud-label">SCORE</span>
+            <span class="bc-hud-val" id="hud-score">0</span>
+          </div>
+          <div class="bc-hud-pill">
+            <span class="bc-hud-label">HI</span>
+            <span class="bc-hud-val bc-accent" id="hud-hi">0</span>
+          </div>
+          <div class="bc-hud-pill">
+            <span class="bc-hud-label">1P</span>
+            <span class="bc-hud-val" id="hud-lives">3</span>
+          </div>
+          <div class="bc-hud-pill">
+            <span class="bc-hud-label">TIER</span>
+            <span class="bc-hud-val bc-stars" id="hud-tier">★</span>
+          </div>
+          <div class="bc-hud-pill">
+            <span class="bc-hud-label">STG</span>
+            <span class="bc-hud-val" id="hud-stage">01</span>
+          </div>
+          <div class="bc-hud-pill bc-hud-enemies-compact">
+            <span class="bc-hud-label">FOES</span>
+            <span class="bc-hud-val" id="hud-foes-count">20</span>
+          </div>
+        </div>
+
+        <div class="bc-playfield-row">
+          <!-- Square Pixel Battlefield -->
+          <div class="bc-bezel">
+            <canvas id="bc-canvas" width="416" height="416" aria-label="Battle City battlefield"></canvas>
+
+            <!-- Active Power-Up Status Chips -->
+            <div class="bc-status-badges" id="bc-status-badges" aria-live="polite"></div>
+
+            <!-- Title / Stage Select Overlay -->
+            <div class="bc-overlay" id="overlay-title">
+              <div class="bc-title-logo">
+                <span class="bc-logo-sub">TANK 1990 ARCADE</span>
+                <h1>BATTLE CITY</h1>
+              </div>
+              <div class="bc-stage-selector">
+                <button type="button" class="bc-icon-btn" id="btn-stage-prev" aria-label="Previous stage">◀</button>
+                <div class="bc-stage-readout">
+                  <div class="bc-stage-num" id="title-stage-num">STAGE 01</div>
+                  <div class="bc-stage-name" id="title-stage-name">Classic Siege</div>
+                </div>
+                <button type="button" class="bc-icon-btn" id="btn-stage-next" aria-label="Next stage">▶</button>
+              </div>
+              <button type="button" class="bc-primary-btn" id="btn-start">START BATTLE</button>
+              <div class="bc-title-meta">
+                <span>HI-SCORE <strong id="title-hi">0</strong></span>
+                <span>BEST STAGE <strong id="title-best-streak">0</strong></span>
+              </div>
+              <p class="bc-key-hint">Arrows / WASD to Move • Space / Z to Fire • P to Pause</p>
+            </div>
+
+            <!-- Pause Overlay -->
+            <div class="bc-overlay hidden" id="overlay-pause">
+              <h2 class="bc-overlay-heading">PAUSED</h2>
+              <div class="bc-overlay-actions">
+                <button type="button" class="bc-primary-btn" id="btn-resume">RESUME</button>
+                <button type="button" class="bc-secondary-btn" id="btn-restart-stage">RESTART STAGE</button>
+                <button type="button" class="bc-secondary-btn" id="btn-quit-title">STAGE SELECT</button>
+              </div>
+            </div>
+
+            <!-- Stage Clear Kill-Tally Overlay -->
+            <div class="bc-overlay hidden" id="overlay-clear">
+              <div class="bc-clear-header">
+                <span class="bc-badge-win">STAGE CLEAR</span>
+                <h2 id="clear-stage-label">STAGE 01</h2>
+              </div>
+              <div class="bc-tally-table">
+                <div class="bc-tally-row">
+                  <span class="bc-tank-chip bc-chip-basic">BASIC</span>
+                  <span class="bc-tally-math" id="tally-basic">0 × 100 = 0</span>
+                </div>
+                <div class="bc-tally-row">
+                  <span class="bc-tank-chip bc-chip-fast">FAST</span>
+                  <span class="bc-tally-math" id="tally-fast">0 × 200 = 0</span>
+                </div>
+                <div class="bc-tally-row">
+                  <span class="bc-tank-chip bc-chip-power">POWER</span>
+                  <span class="bc-tally-math" id="tally-power">0 × 300 = 0</span>
+                </div>
+                <div class="bc-tally-row">
+                  <span class="bc-tank-chip bc-chip-armor">ARMOR</span>
+                  <span class="bc-tally-math" id="tally-armor">0 × 400 = 0</span>
+                </div>
+                <div class="bc-tally-total">
+                  <span>TOTAL KILLS</span>
+                  <strong id="tally-total">20</strong>
+                </div>
+              </div>
+              <button type="button" class="bc-primary-btn" id="btn-next-stage">NEXT STAGE ▶</button>
+            </div>
+
+            <!-- Game Over Overlay -->
+            <div class="bc-overlay hidden" id="overlay-gameover">
+              <h2 class="bc-overlay-heading bc-danger-text">GAME OVER</h2>
+              <p class="bc-gameover-reason" id="gameover-reason">BASE DESTROYED</p>
+              <div class="bc-gameover-stats">
+                <div><span>SCORE</span><strong id="go-score">0</strong></div>
+                <div><span>HI-SCORE</span><strong id="go-hi">0</strong></div>
+                <div><span>CLEARED</span><strong id="go-cleared">0</strong></div>
+              </div>
+              <div class="bc-overlay-actions">
+                <button type="button" class="bc-primary-btn" id="btn-retry">PLAY AGAIN</button>
+                <button type="button" class="bc-secondary-btn" id="btn-go-title">STAGE SELECT</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Classic NES Side HUD (Enemy Icon Grid, Lives, Flag) -->
+          <aside class="bc-side-hud" aria-label="Battlefield telemetry">
+            <div class="bc-side-section">
+              <div class="bc-side-label">ENEMIES</div>
+              <div class="bc-enemy-grid" id="hud-enemy-grid" aria-label="Remaining enemy tanks"></div>
+            </div>
+            <div class="bc-side-section bc-side-meta">
+              <div class="bc-side-stat">
+                <span class="bc-side-label">1P LIVES</span>
+                <span class="bc-side-big" id="side-lives">3</span>
+              </div>
+              <div class="bc-side-stat">
+                <span class="bc-side-label">POWER</span>
+                <span class="bc-side-stars" id="side-tier">★</span>
+              </div>
+              <div class="bc-side-stat">
+                <span class="bc-side-label">STAGE</span>
+                <span class="bc-side-flag" id="side-stage">⚑ 01</span>
+              </div>
+            </div>
+            <button type="button" class="bc-side-pause-btn" id="btn-side-pause">PAUSE</button>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Right Touch Control Column (Landscape) / Right Side of Bottom Controls (Portrait) -->
+      <div class="bc-pad-col bc-pad-right" aria-label="Action controls">
+        <button type="button" class="bc-fire-btn" id="btn-fire" aria-label="Fire cannon">
+          <span class="bc-fire-inner">FIRE</span>
+        </button>
+        <button type="button" class="bc-pause-btn" id="btn-pause" aria-label="Pause game">PAUSE</button>
+      </div>
+    </section>
+
+    <!-- Portrait Mobile Controls Deck (mirrors D-Pad + Fire/Pause cleanly below canvas) -->
+    <section class="bc-mobile-deck" id="bc-mobile-deck" aria-label="Touch arcade controls">
+      <div class="bc-dpad" id="bc-dpad-portrait" role="group" aria-label="4-way directional pad">
+        <div class="bc-dpad-arm bc-dpad-v"></div>
+        <div class="bc-dpad-arm bc-dpad-h"></div>
+        <div class="bc-dpad-zone bc-dir-up" data-dir="up" aria-label="Up">▲</div>
+        <div class="bc-dpad-zone bc-dir-down" data-dir="down" aria-label="Down">▼</div>
+        <div class="bc-dpad-zone bc-dir-left" data-dir="left" aria-label="Left">◀</div>
+        <div class="bc-dpad-zone bc-dir-right" data-dir="right" aria-label="Right">▶</div>
+        <div class="bc-dpad-hub"></div>
+      </div>
+      <div class="bc-action-cluster">
+        <button type="button" class="bc-fire-btn" id="btn-fire-portrait" aria-label="Fire cannon">
+          <span class="bc-fire-inner">FIRE</span>
+        </button>
+        <button type="button" class="bc-pause-btn" id="btn-pause-portrait" aria-label="Pause game">PAUSE</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
