@@ -110,3 +110,21 @@ test('hints and filling every square win the game; saved games restore', () => {
   assert.equal(last.status, 'won');
   assert.equal(g.setValue(0, 1).ok, false, 'no moves after winning');
 });
+
+test('undoing auto notes only restores notes; repeated numbers are reported as conflicts', () => {
+  const p = generatePuzzle('easy', mulberry32(21));
+  const g = new SudokuGame(p);
+  const open = g.values.findIndex((v) => v === 0);
+  g.autoNotes();
+  assert.ok(g.notes[open] !== 0);
+  assert.ok(g.undo().ok);
+  assert.equal(g.notes[open], 0);
+  assert.equal(Object.keys(g.values).length, 81, 'no stray entries on the board');
+  assert.equal(g.conflicts().size, 0);
+  // Put a given's number into an open square in the same row
+  const row = Math.floor(open / 9);
+  const given = Array.from({ length: 9 }, (_, c) => row * 9 + c).find((i) => g.isGiven(i));
+  g.setValue(open, g.values[given]);
+  const clashes = g.conflicts();
+  assert.ok(clashes.has(open) && clashes.has(given));
+});

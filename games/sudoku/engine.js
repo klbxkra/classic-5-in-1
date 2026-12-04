@@ -444,7 +444,8 @@ export class SudokuGame {
     if (this.status !== 'playing') return { ok: false };
     const last = this.history.pop();
     if (!last) return { ok: false };
-    this.values[last.i] = last.value;
+    // i = -1 marks an "Auto notes" step, which only changed notes
+    if (last.i >= 0) this.values[last.i] = last.value;
     this.notes = last.notes;
     return { ok: true, index: last.i };
   }
@@ -457,6 +458,25 @@ export class SudokuGame {
     const cand = candidatesFor(grid);
     for (let i = 0; i < 81; i++) if (!this.values[i]) this.notes[i] = cand[i];
     return { ok: true };
+  }
+
+  /** Cells whose number repeats in their row, column or box. */
+  conflicts() {
+    const out = new Set();
+    for (const unit of UNITS) {
+      const seen = new Map();
+      for (const i of unit) {
+        const v = this.values[i];
+        if (!v) continue;
+        if (seen.has(v)) {
+          out.add(i);
+          out.add(seen.get(v));
+        } else {
+          seen.set(v, i);
+        }
+      }
+    }
+    return out;
   }
 
   /** Units (row/column/box) through cell i that are now complete and correct. */

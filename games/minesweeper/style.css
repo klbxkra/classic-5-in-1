@@ -766,6 +766,11 @@
   .ms-tip {
     display: none;
   }
+
+  /* Small phones on their side: shorter buttons so the side panel fits */
+  .ms-app { row-gap: 0.3rem; }
+  .ms-preset-btn { min-height: 30px; padding: 3px 6px; }
+  .ms-mode-btn, .ms-zoom-btn { min-height: 38px; }
 }
 
 /* Colour-blind setting: numbers in a palette that avoids red/green pairs */

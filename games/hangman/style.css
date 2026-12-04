@@ -422,6 +422,9 @@
   gap: 0.5rem 0.85rem;
   padding: 0.25rem 0.2rem;
   min-height: 52px;
+  /* Never wider than the board: long words shrink instead (see fitWord in app.js) */
+  max-width: 100%;
+  min-width: 0;
 }
 
 .hm-word-group {
@@ -443,6 +446,16 @@
   color: var(--hm-chalk);
   text-shadow: 0 0 8px rgba(241, 245, 249, 0.24);
   transition: border-color 180ms ease, color 180ms ease;
+}
+
+/* Long words on narrow boards: the app sets --hm-slot-fit so the longest word fits */
+.hm-word.is-tight .hm-word-group {
+  gap: 2px;
+}
+
+.hm-word.is-tight .hm-slot {
+  width: var(--hm-slot-fit);
+  font-size: calc(var(--hm-slot-fit) * 0.95);
 }
 
 .hm-slot.is-revealed {
@@ -971,6 +984,37 @@
   }
   .hm-form-error,
   .hm-setup-actions { grid-column: 1 / -1; }
+}
+
+/* The narrowest phones (320 wide): mode and stats share a row, keys may shrink to fit */
+@media (max-width: 359px) {
+  .hm-stage-grid { grid-template-columns: 88px minmax(0, 1fr); }
+  .hm-svg { width: 88px; height: 78px; }
+  .hm-hint-btn { white-space: nowrap; }
+  .hm-topbar { flex-wrap: nowrap; gap: 0.3rem; justify-content: space-between; }
+  .hm-mode-btn { padding: 4px 6px; white-space: nowrap; }
+  .hm-stats { gap: 0.25rem; }
+  .hm-stat { padding: 3px 4px; font-size: 0.78rem; }
+  .hm-key { min-width: 0; min-height: 38px; }
+  .hm-kb-row { gap: 0.2rem; }
+}
+
+/* Small phones on their side (568×320 and similar): settings on two rows, smaller keys */
+@media (orientation: landscape) and (max-height: 400px) and (max-width: 720px) {
+  .hm-app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'top' 'controls' 'play' 'twop';
+    gap: 0.25rem;
+  }
+  .hm-topbar, .hm-controls { justify-content: space-between; }
+  .hm-play-area { gap: 0.5rem; }
+  .hm-stage { padding: 0.3rem 0.5rem 0.8rem; }
+  .hm-stage-grid { grid-template-columns: 84px minmax(0, 1fr); }
+  .hm-svg { width: 84px; height: 74px; }
+  .hm-word { min-height: 34px; }
+  .hm-key { min-width: 0; min-height: 32px; font-size: 0.85rem; }
+  .hm-kb-row { gap: 0.2rem; }
+  .hm-keyboard { gap: 0.22rem; }
 }
 
 /* Colour-blind setting: blue for right, orange for wrong */

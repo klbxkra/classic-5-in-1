@@ -910,6 +910,30 @@
   }
 }
 
+/* The smallest phones (320×568 and similar): tighter everything so the keyboard fits */
+@media (orientation: portrait) and (max-height: 600px) {
+  .pp-app { gap: 5px; padding-top: 5px; }
+  .mode-tab { min-height: 0; padding: 5px 4px; font-size: 0.74rem; line-height: 1.15; }
+  .hud-stats { gap: 5px; }
+  .stat-pill { padding: 3px 4px; min-height: 0; }
+  .stat-label { font-size: 0.58rem; }
+  .stat-value { font-size: 0.95rem; line-height: 1.1; }
+  .category-banner, .category-select { min-height: 0; height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  .category-kicker { display: none; }
+  .pp-stage-card { padding: 4px 8px; }
+  .pp-svg { width: 86px; height: 76px; }
+  .pp-stage-info { gap: 5px; }
+  .speech-bubble { font-size: 0.72rem; padding: 5px 8px; line-height: 1.25; }
+  .strikes-header { gap: 4px; }
+  .strikes-count { white-space: nowrap; }
+  .solve-btn { padding: 4px 8px; min-height: 0; white-space: nowrap; }
+  .strike-boxes { gap: 4px; }
+  .strike-box { height: 26px; }
+  .phrase-board-wrap { padding: 6px; min-height: 62px; }
+  .kb-key { height: 36px; }
+  .keyboard { gap: 5px; }
+}
+
 /* Phones on their side: status and penguin on the left, puzzle and keyboard on the right */
 @media (orientation: landscape) and (max-height: 540px) {
   .pp-app {
@@ -1177,6 +1201,31 @@
   .duo-error {
     min-height: 0;
   }
+}
+
+/* Small phones on their side (568×320 and similar): compact HUD, stage and keyboard */
+@media (orientation: landscape) and (max-height: 400px) {
+  .pp-app { gap: 5px; padding-top: 4px; padding-bottom: 4px; }
+  .mode-tabs { padding: 3px; }
+  .mode-tab { min-height: 0; padding: 4px; font-size: 0.7rem; line-height: 1.1; }
+  .hud-stats { gap: 4px; }
+  .stat-pill { padding: 2px 4px; min-height: 0; }
+  .stat-label { font-size: 0.56rem; }
+  .stat-value { font-size: 0.9rem; line-height: 1.1; }
+  .category-banner, .category-select { min-height: 0; height: 34px; padding-top: 1px; padding-bottom: 1px; }
+  .category-kicker { display: none; }
+  .pp-stage-card { padding: 3px 8px; }
+  .pp-svg { width: 72px; height: 64px; }
+  .pp-stage-info { gap: 4px; }
+  .speech-bubble { font-size: 0.68rem; padding: 4px 7px; line-height: 1.2; }
+  .strikes-header { gap: 4px; }
+  .strikes-count { white-space: nowrap; }
+  .solve-btn { padding: 3px 8px; min-height: 0; white-space: nowrap; }
+  .strike-boxes { gap: 4px; }
+  .strike-box { height: 22px; }
+  .phrase-board-wrap { padding: 6px; min-height: 0; }
+  .kb-key { height: 30px; }
+  .keyboard { gap: 4px; }
 }
 
 /* Colour-blind setting: blue for right, orange (struck through) for wrong */

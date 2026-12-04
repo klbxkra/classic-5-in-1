@@ -136,3 +136,25 @@ test('auto-finish, win bonus and saved games', () => {
   const back = KlondikeGame.fromJSON(JSON.parse(JSON.stringify(h.toJSON())));
   assert.deepEqual(back.toJSON(), h.toJSON());
 });
+
+test('Draw 3 fans only the cards from the last draw, and undo brings the fan back', () => {
+  const g = new KlondikeGame({ deck: shuffledDeck(mulberry32(5)), drawCount: 3 });
+  g.draw();
+  assert.equal(g.fan, 3);
+  // Make the top waste card playable, then play it: the fan shrinks to the two left
+  g.tableau[0] = [];
+  const top = g.waste[g.waste.length - 1];
+  g.waste[g.waste.length - 1] = card(13, suitOf(top));
+  assert.ok(g.move({ pile: 'waste' }, { pile: 'tableau', index: 0 }).ok);
+  assert.equal(g.fan, 2);
+  g.undo();
+  assert.equal(g.fan, 3);
+  g.draw();
+  assert.equal(g.fan, 3);
+  // Saved games keep the fan
+  assert.equal(KlondikeGame.fromJSON(JSON.parse(JSON.stringify(g.toJSON()))).fan, 3);
+  // Turning the deck over leaves nothing fanned
+  while (g.stock.length) g.draw();
+  g.draw();
+  assert.equal(g.fan, 0);
+});

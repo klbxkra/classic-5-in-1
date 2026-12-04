@@ -6,7 +6,8 @@
 SCOWL (Spell Checker Oriented Word Lists), release 2020.12.07,
 <http://wordlist.aspell.net/>. Only common 3–7 letter words are used, with names,
 abbreviations and offensive words removed. `games/five-guess/words.js` is built from
-that list by `tools/build-five-guess.mjs` (its 5-letter words). SCOWL's copyright notice
+that list by `tools/build-five-guess.mjs` (its 5-letter words as answers, plus SCOWL's
+5-letter words up to level 80 as accepted guesses). SCOWL's copyright notice
 and permission notice follow, as its licence requires.
 
 > Copyright 2000-2018 by Kevin Atkinson

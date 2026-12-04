@@ -77,3 +77,10 @@ test('a saved round restores exactly', () => {
   assert.deepEqual(back.guesses, g.guesses);
   assert.deepEqual(back.letterStates(), g.letterStates());
 });
+
+test('common openers and everyday words are accepted as guesses', () => {
+  for (const w of ['ADIEU', 'AUDIO', 'CRANE', 'SLATE', 'SALET', 'NINJA', 'VAPID', 'JAZZY', 'OUIJA', 'FJORD']) {
+    assert.ok(isValidWord(w), w);
+  }
+  assert.ok(!isValidWord('QWERT'));
+});

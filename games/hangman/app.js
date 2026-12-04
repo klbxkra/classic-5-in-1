@@ -314,7 +314,33 @@ function renderWord(maskedWord) {
     }
     els.word.appendChild(groupEl);
   }
+  fitWord();
 }
+
+/** Shrink the letter slots when the longest word is too wide for the board (e.g. 14 letters on a phone). */
+function fitWord() {
+  els.word.classList.remove('is-tight');
+  els.word.style.removeProperty('--hm-slot-fit');
+  const avail = els.word.clientWidth;
+  if (!avail) return;
+  let longest = null;
+  for (const g of els.word.children) if (!longest || g.children.length > longest.children.length) longest = g;
+  if (!longest || longest.scrollWidth <= avail) return;
+  const n = longest.children.length;
+  const gap = 2;
+  const size = Math.max(11, Math.floor((avail - 4 - gap * (n - 1)) / n));
+  els.word.classList.add('is-tight');
+  els.word.style.setProperty('--hm-slot-fit', `${size}px`);
+}
+
+let fitTimer = 0;
+const refit = () => {
+  window.clearTimeout(fitTimer);
+  fitTimer = window.setTimeout(fitWord, 60);
+};
+window.addEventListener('layoutchange', refit);
+window.addEventListener('resize', refit);
+window.addEventListener('classic5in1:settings', refit);
 
 function render() {
   const state = engine.getState();

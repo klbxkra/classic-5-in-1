@@ -57,6 +57,7 @@ export class KlondikeGame {
     this.score = 0;
     this.moves = 0;
     this.passes = 0; // times the waste went back into the stock
+    this.fan = 0; // waste cards still showing from the last draw (Draw 3 fans these out)
     this.undos = 0;
     this.elapsed = 0; // seconds, kept by the app
     this.status = 'playing';
@@ -80,6 +81,7 @@ export class KlondikeGame {
       score: this.score,
       moves: this.moves,
       passes: this.passes,
+      fan: this.fan,
     });
   }
 
@@ -100,6 +102,7 @@ export class KlondikeGame {
     this.score = s.score;
     this.moves = s.moves + 1; // undo still counts as a move
     this.passes = s.passes;
+    this.fan = s.fan ?? Math.min(this.drawCount, this.waste.length);
     this.undos += 1;
     return { ok: true };
   }
@@ -119,6 +122,7 @@ export class KlondikeGame {
     if (this.stock.length === 0) {
       this.stock = this.waste.slice().reverse();
       this.waste = [];
+      this.fan = 0;
       this.passes += 1;
       this.addScore(this.drawCount === 1 ? -100 : -20);
       this.moves += 1;
@@ -126,6 +130,7 @@ export class KlondikeGame {
     }
     const n = Math.min(this.drawCount, this.stock.length);
     for (let i = 0; i < n; i++) this.waste.push(this.stock.pop());
+    this.fan = n;
     this.moves += 1;
     return { ok: true, drawn: n };
   }
@@ -178,7 +183,11 @@ export class KlondikeGame {
     this.remember();
     const cards = this.cardsAt(src);
     // Take the cards off the source
-    if (src.pile === 'waste') this.waste.pop();
+    if (src.pile === 'waste') {
+      this.waste.pop();
+      // Playing a fanned card reveals the one under it; once the fan is used up, one card shows
+      this.fan = this.waste.length ? Math.max(1, this.fan - 1) : 0;
+    }
     else if (src.pile === 'foundation') this.foundations[src.index].pop();
     else this.tableau[src.index].splice(this.tableau[src.index].length - cards.length);
 
@@ -296,6 +305,7 @@ export class KlondikeGame {
       score: this.score,
       moves: this.moves,
       passes: this.passes,
+      fan: this.fan,
       undos: this.undos,
       elapsed: this.elapsed,
       status: this.status,
@@ -311,6 +321,7 @@ export class KlondikeGame {
     g.score = Number(data.score) || 0;
     g.moves = Number(data.moves) || 0;
     g.passes = Number(data.passes) || 0;
+    g.fan = Number.isFinite(data.fan) ? data.fan : Math.min(g.drawCount, g.waste.length);
     g.undos = Number(data.undos) || 0;
     g.elapsed = Number(data.elapsed) || 0;
     g.status = data.status === 'won' ? 'won' : 'playing';

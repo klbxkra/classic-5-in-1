@@ -59,7 +59,7 @@ Word Twister's list is generated from [SCOWL](http://wordlist.aspell.net/) (see 
 node tools/build-wordlist.mjs <path-to-scowl>/final
 ```
 
-Five Guess's list is built from Word Twister's (`node tools/build-five-guess.mjs`). Daily #n uses answer number n, so the script keeps the released order and only appends new words.
+Five Guess's answers come from Word Twister's common words, and its accepted guesses also take in SCOWL up to level 80 (about 11,000 words in all): `node tools/build-five-guess.mjs <path-to-scowl>/final`. Without the SCOWL path the script keeps the guesses already in the file. Daily #n uses answer number n, so the script keeps the released order and only appends new words.
 
 The home-screen icons are drawn by `python tools/build-icons.py` (needs Pillow and the Windows fonts it names).
 

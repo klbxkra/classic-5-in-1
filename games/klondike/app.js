@@ -246,7 +246,7 @@ function layoutCards() {
     cardInfo[id] = { src: { pile: 'stock' }, x: pos.stock.x - Math.floor(i / 8), y: pos.stock.y - Math.floor(i / 8), z: z++, up: false };
   });
   // Waste: the top cards fan out in Draw 3
-  const fanCount = game.drawCount === 3 ? Math.min(3, game.waste.length) : 1;
+  const fanCount = game.drawCount === 3 ? Math.min(Math.max(1, game.fan), game.waste.length) : 1;
   game.waste.forEach((id, i) => {
     const fromTop = game.waste.length - 1 - i;
     const k = fromTop < fanCount ? fanCount - 1 - fromTop : 0;
@@ -364,6 +364,7 @@ function tapCard(id) {
   if (busy || game.status !== 'playing') return;
   const info = cardInfo[id];
   if (!info || !info.src || !info.up) return;
+  if (info.src.pile === 'foundation') return;
   const dest = game.bestMove(info.src);
   if (!dest) {
     audio.play('wrong');

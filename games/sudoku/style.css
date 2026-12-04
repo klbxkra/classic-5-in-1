@@ -221,6 +221,11 @@ html[data-colorblind] {
   background: var(--sd-wrong-bg);
 }
 
+/* A correct or given number that a wrong one repeats */
+.sd-cell.is-conflict {
+  box-shadow: inset 0 0 0 2px var(--sd-wrong);
+}
+
 .sd-cell.is-wrong.is-selected {
   box-shadow: inset 0 0 0 2px var(--sd-wrong);
 }

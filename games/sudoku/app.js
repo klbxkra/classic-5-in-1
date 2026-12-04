@@ -180,6 +180,7 @@ function render() {
   const sel = selected;
   const selVal = sel >= 0 ? game.values[sel] : 0;
   const focusDigit = selVal || highlightDigit;
+  const clashes = game.conflicts();
   for (let i = 0; i < 81; i++) {
     const el = cellEls[i];
     const v = game.values[i];
@@ -187,6 +188,7 @@ function render() {
     const wrong = game.isWrong(i);
     el.classList.toggle('is-given', given);
     el.classList.toggle('is-wrong', wrong);
+    el.classList.toggle('is-conflict', clashes.has(i) && !wrong);
     el.classList.toggle('is-hinted', !given && hinted.has(i) && !wrong);
     el.classList.toggle('is-selected', i === sel);
     el.classList.toggle('is-peer', sel >= 0 && i !== sel && (rowOf(i) === rowOf(sel) || colOf(i) === colOf(sel) || boxOf(i) === boxOf(sel)));
@@ -203,7 +205,7 @@ function render() {
     }
     const where = `Row ${rowOf(i) + 1}, column ${colOf(i) + 1}`;
     const what = v
-      ? `${v}${given ? ', given' : wrong ? ', wrong' : ''}`
+      ? `${v}${given ? ', given' : wrong ? ', wrong' : ''}${clashes.has(i) && !wrong ? ', clashes' : ''}`
       : game.notes[i]
         ? `notes ${game.noteDigits(i).join(' ')}`
         : 'empty';
