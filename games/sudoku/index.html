@@ -20,6 +20,7 @@
         <button type="button" class="sd-level" data-diff="expert">Expert</button>
       </div>
       <button type="button" class="sd-new" id="sd-new">New</button>
+      <button type="button" class="sd-new sd-opt-btn" id="sd-options" aria-haspopup="dialog" aria-label="Options" title="Options">⚙︎</button>
     </section>
 
     <div class="sd-play">
@@ -52,6 +53,29 @@
       </section>
     </div>
   </main>
+
+  <div class="shell-modal-backdrop" id="sd-options-dialog" role="dialog" aria-modal="true" aria-labelledby="sd-options-title" hidden>
+    <div class="shell-modal sd-options-modal">
+      <div class="shell-modal-header">
+        <h2 class="shell-modal-title" id="sd-options-title">Sudoku options</h2>
+        <button type="button" class="shell-modal-close" id="sd-options-close" aria-label="Close options">×</button>
+      </div>
+      <div class="shell-modal-body settings-body">
+        <div class="set-row">
+          <div class="set-copy"><span class="set-label">Show mistakes right away</span><span class="set-hint">Off: wrong numbers look like any other until the grid is full.</span></div>
+          <label class="set-switch"><input type="checkbox" id="sd-show-mistakes" aria-label="Show mistakes right away"><span class="set-slider" aria-hidden="true"></span></label>
+        </div>
+        <div class="set-row">
+          <div class="set-copy"><span class="set-label">Mistake limit</span><span class="set-hint">With 3, the third mistake ends the puzzle. Starts with your next puzzle; not used in the daily.</span></div>
+          <div class="set-seg" role="radiogroup" aria-label="Mistake limit">
+            <button type="button" role="radio" data-limit="0">Off</button>
+            <button type="button" role="radio" data-limit="3">3</button>
+          </div>
+        </div>
+        <p class="set-hint sd-opt-tip">Tip: press and hold a number to pencil it in as a note.</p>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="./app.js"></script>
 </body>

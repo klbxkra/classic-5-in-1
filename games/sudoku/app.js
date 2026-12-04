@@ -2,6 +2,7 @@ import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
+import { showToast } from '../../shared/toast.js';
 import { SudokuGame, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
 
 const GAME_ID = 'sudoku';
@@ -10,8 +11,8 @@ const HELP_HTML = `
   <h3>How to Play</h3>
   <p>Fill the grid so every <strong>row</strong>, every <strong>column</strong> and every <strong>3×3 box</strong> holds the numbers 1 to 9 once each. Every puzzle has exactly one answer.</p>
   <ul>
-    <li><strong>Place a number:</strong> tap a square, then a number. Wrong numbers turn red and count as a mistake.</li>
-    <li><strong>Notes:</strong> turn on <em>Notes</em> to pencil in small candidates instead. <em>Auto notes</em> fills in every candidate for you.</li>
+    <li><strong>Place a number:</strong> tap a square, then a number. Wrong numbers turn red and count as a mistake. In <em>Options</em> (⚙) you can hide mistakes until the grid is full, or end a puzzle at 3 mistakes.</li>
+    <li><strong>Notes:</strong> turn on <em>Notes</em> to pencil in small candidates instead. <em>Auto notes</em> fills in every candidate for you. Press and hold a number to pencil it in without switching modes.</li>
     <li><strong>Hint:</strong> fills in the selected square, or the easiest open square if none is selected.</li>
     <li><strong>Difficulty:</strong> Easy and Medium need only simple steps; Hard needs pairs and box-line tricks; Expert needs longer chains.</li>
     <li><strong>Daily:</strong> one shared puzzle a day: Easy on Monday and Tuesday, Medium on Wednesday and Thursday, Hard on Friday and Saturday, Expert on Sunday. Your progress and time are saved.</li>
@@ -56,7 +57,31 @@ const els = {
   auto: document.getElementById('sd-auto'),
   hint: document.getElementById('sd-hint'),
   pad: document.getElementById('sd-pad'),
+  optionsBtn: document.getElementById('sd-options'),
+  options: document.getElementById('sd-options-dialog'),
+  optionsClose: document.getElementById('sd-options-close'),
+  showMistakes: document.getElementById('sd-show-mistakes'),
+  limitSegs: [...document.querySelectorAll('[data-limit]')],
 };
+
+const prefs = {
+  get showMistakes() {
+    return storage.get('sudoku:showMistakes', true) !== false;
+  },
+  set showMistakes(v) {
+    storage.set('sudoku:showMistakes', Boolean(v));
+  },
+  get mistakeLimit() {
+    return storage.get('sudoku:mistakeLimit', 0) === 3 ? 3 : 0;
+  },
+  set mistakeLimit(v) {
+    storage.set('sudoku:mistakeLimit', v === 3 ? 3 : 0);
+  },
+};
+
+/** The limit a new puzzle gets: free play only, and only while mistakes are shown. */
+const newLimit = () => (daily || !prefs.showMistakes ? 0 : prefs.mistakeLimit);
+let revealWrong = false; // set when a full grid is checked with "show mistakes" off
 
 let game = null;
 let selected = -1;
@@ -146,7 +171,29 @@ function buildPad() {
     btn.type = 'button';
     btn.className = 'sd-num';
     btn.innerHTML = `${d}<small></small>`;
-    btn.addEventListener('click', () => pressDigit(d));
+    let hold = 0;
+    let held = false;
+    btn.addEventListener('pointerdown', () => {
+      held = false;
+      window.clearTimeout(hold);
+      hold = window.setTimeout(() => {
+        held = true;
+        pressDigit(d, !notesMode);
+        if (navigator.vibrate && storage.getSettings().vibrate) navigator.vibrate(15);
+      }, 450);
+    });
+    const cancel = () => window.clearTimeout(hold);
+    btn.addEventListener('pointerup', cancel);
+    btn.addEventListener('pointerleave', cancel);
+    btn.addEventListener('pointercancel', cancel);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      if (held) {
+        held = false;
+        return;
+      }
+      pressDigit(d);
+    });
     els.pad.appendChild(btn);
     padEls.push(btn);
   }
@@ -185,7 +232,7 @@ function render() {
     const el = cellEls[i];
     const v = game.values[i];
     const given = game.isGiven(i);
-    const wrong = game.isWrong(i);
+    const wrong = game.isWrong(i) && (prefs.showMistakes || revealWrong || game.status !== 'playing');
     el.classList.toggle('is-given', given);
     el.classList.toggle('is-wrong', wrong);
     el.classList.toggle('is-conflict', clashes.has(i) && !wrong);
@@ -220,7 +267,9 @@ function render() {
     btn.classList.toggle('is-notes', notesMode);
     btn.setAttribute('aria-label', `${notesMode ? 'Note' : 'Place'} ${d}${left > 0 ? `, ${left} left` : ', all placed'}`);
   });
-  els.mistakes.textContent = String(game.mistakes);
+  els.mistakes.textContent = prefs.showMistakes || game.status !== 'playing'
+    ? `${game.mistakes}${game.mistakeLimit ? `/${game.mistakeLimit}` : ''}`
+    : '–';
   els.hints.textContent = String(game.hintsUsed);
   els.time.textContent = fmtTime(game.elapsed);
   els.diffLabel.textContent = DIFFICULTIES[game.difficulty]?.label || game.difficulty;
@@ -230,7 +279,11 @@ function render() {
   const over = game.status !== 'playing';
   for (const b of [els.undo, els.erase, els.notes, els.auto, els.hint]) b.disabled = over;
   els.result.hidden = !over;
-  if (over) {
+  if (over && game.status === 'lost') {
+    els.resultTitle.textContent = 'Out of mistakes';
+    els.resultSub.textContent = `${game.mistakeLimit} mistakes on this ${DIFFICULTIES[game.difficulty].label.toLowerCase()} puzzle.`;
+    els.again.textContent = 'Try again';
+  } else if (over) {
     els.resultTitle.textContent = 'Solved!';
     els.resultSub.textContent = `${DIFFICULTIES[game.difficulty].label} in ${fmtTime(game.elapsed)} · ${game.mistakes} mistake${game.mistakes === 1 ? '' : 's'} · ${game.hintsUsed} hint${game.hintsUsed === 1 ? '' : 's'}`;
     els.again.textContent = daily ? 'Free play' : 'New puzzle';
@@ -254,7 +307,8 @@ function flash(units) {
     void el.offsetWidth;
     el.classList.add('is-flash');
   }
-  audio.play('correct');
+  // The chime climbs as more of the board is finished (27 rows, columns and boxes)
+  audio.play('sdUnit', { step: Math.floor((game.completedUnitCount() / 27) * 7) });
 }
 
 // ---------- Actions ----------
@@ -264,7 +318,7 @@ function select(i) {
   highlightDigit = 0;
   cellEls.forEach((el, j) => { el.tabIndex = j === i ? 0 : -1; });
   cellEls[i].focus({ preventScroll: true });
-  audio.play('mineReveal');
+  audio.play('sdSelect');
   render();
 }
 
@@ -282,12 +336,23 @@ function afterMove(res) {
     win();
     return;
   }
+  if (res.status === 'lost') {
+    lose();
+    return;
+  }
+  if (game.isFullButWrong() && !prefs.showMistakes) {
+    revealWrong = true;
+    audio.play('wrong');
+    showToast('Not quite', { icon: '🔎', detail: 'The grid is full, but some numbers are wrong. They are marked in red.' });
+  }
   if (res.completedUnits && res.completedUnits.length) flash(res.completedUnits);
 }
 
 function pressDigit(d, asNote = notesMode) {
   if (game.status !== 'playing') return;
-  if (selected < 0 || game.isGiven(selected) || (game.values[selected] && game.values[selected] === game.solution[selected])) {
+  // A correct square is locked while mistakes are shown; with them hidden, locking it would give the answer away
+  const lockedRight = prefs.showMistakes && game.values[selected] && game.values[selected] === game.solution[selected];
+  if (selected < 0 || game.isGiven(selected) || lockedRight) {
     // No open square selected: highlight that number across the board instead
     highlightDigit = highlightDigit === d ? 0 : d;
     if (selected >= 0 && (game.isGiven(selected) || game.values[selected])) selected = -1;
@@ -297,11 +362,12 @@ function pressDigit(d, asNote = notesMode) {
   }
   if (asNote) {
     const res = game.toggleNote(selected, d);
-    if (res.ok) audio.play('tileTap');
+    if (res.ok) audio.play('sdNote');
     afterMove(res);
   } else {
     const res = game.setValue(selected, d);
-    if (res.ok) audio.play(res.correct ? 'chalkWrite' : 'wrong');
+    if (res.ok) audio.play(res.correct || !prefs.showMistakes ? 'chalkWrite' : 'wrong');
+    if (res.ok) revealWrong = false;
     afterMove(res);
   }
   render();
@@ -339,10 +405,17 @@ function hint() {
 }
 
 function autoNotes() {
-  const res = game.autoNotes();
+  const res = game.autoNotes({ useAllValues: !prefs.showMistakes });
   if (res.ok) audio.play('twist');
   afterMove(res);
   render();
+}
+
+function lose() {
+  stopTimer();
+  audio.play('lose');
+  recordAbandon();
+  saveProgress(true);
 }
 
 function win() {
@@ -396,7 +469,8 @@ function newPuzzle(difficulty, { confirmFirst = false } = {}) {
   const diff = DIFFICULTIES[difficulty] ? difficulty : 'medium';
   storage.set('sudoku:diff', diff);
   const p = generatePuzzle(diff);
-  game = new SudokuGame(p);
+  game = new SudokuGame({ ...p, mistakeLimit: newLimit() });
+  revealWrong = false;
   hinted = new Set();
   selected = -1;
   highlightDigit = 0;
@@ -445,6 +519,16 @@ els.newBtn.addEventListener('click', () => {
 });
 els.again.addEventListener('click', () => {
   audio.play('uiClick');
+  if (game.status === 'lost') {
+    game = game.restart();
+    hinted = new Set();
+    selected = -1;
+    revealWrong = false;
+    saveProgress(true);
+    startTimer();
+    render();
+    return;
+  }
   newPuzzle(daily ? storage.get('sudoku:diff', 'medium') : game.difficulty);
 });
 els.undo.addEventListener('click', undo);
@@ -500,6 +584,58 @@ window.addEventListener('keydown', (e) => {
     render();
   }
 });
+
+// ---------- Options ----------
+function renderOptions() {
+  els.showMistakes.checked = prefs.showMistakes;
+  els.limitSegs.forEach((b) => {
+    const on = Number(b.dataset.limit) === prefs.mistakeLimit;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-checked', String(on));
+    b.disabled = !prefs.showMistakes;
+  });
+}
+
+function closeOptions() {
+  if (els.options.hidden) return;
+  els.options.classList.remove('is-open');
+  window.setTimeout(() => {
+    if (!els.options.classList.contains('is-open')) els.options.hidden = true;
+  }, 170);
+  els.optionsBtn.focus();
+}
+
+els.optionsBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  renderOptions();
+  els.options.hidden = false;
+  requestAnimationFrame(() => {
+    els.options.classList.add('is-open');
+    els.optionsClose.focus();
+  });
+});
+els.optionsClose.addEventListener('click', closeOptions);
+els.options.addEventListener('click', (e) => {
+  if (e.target === els.options) closeOptions();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !els.options.hidden) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeOptions();
+  }
+}, true);
+els.showMistakes.addEventListener('change', () => {
+  prefs.showMistakes = els.showMistakes.checked;
+  audio.play('toggle');
+  renderOptions();
+  render();
+});
+els.limitSegs.forEach((b) => b.addEventListener('click', () => {
+  prefs.mistakeLimit = Number(b.dataset.limit);
+  audio.play('toggle');
+  renderOptions();
+}));
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveProgress(true);

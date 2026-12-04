@@ -9,16 +9,16 @@ A retro-style collection of word, puzzle, card and arcade games that runs entire
 | 3 | **Hangman** | Word | Classic six-strike word guessing: 675 words and phrases in 10 categories, difficulty levels, hints, and 2-player pass-and-play. |
 | 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, optional no-guess boards (always solvable by logic), per-board stats, safe first click, chording, flag mode, and zoom. |
 | 5 | **Iron Bastion** | Arcade | Top-down tank defense. Protect the Power Core through 20 sectors (conveyor belts and land mines from sector 11, a boss in sector 20), three difficulty levels, continue, game controller support, and a sector editor with shareable codes. |
-| 6 | **Five Guess** | Word | Find a hidden 5-letter word in six guesses. Each guess marks letters as right (blue), in the word but elsewhere (orange with a dot) or absent. 872 answer words and about 3,400 accepted guesses, an optional hard mode, and progress that survives a reload. |
-| 7 | **Klondike** | Cards | Traditional solitaire with Draw 1 or Draw 3, tap-to-move or drag-and-drop, undo (up to 300 moves back), hints, standard scoring with a time bonus, and auto-finish. "Winnable" deals (on by default) are checked by a built-in solver before you see them. |
-| 8 | **Sudoku Daily** | Logic | Freshly generated 9×9 puzzles in Easy, Medium, Hard and Expert, each with exactly one solution and graded by the techniques it needs. Notes, auto notes, hints, undo, mistake marking and per-difficulty best times. |
+| 6 | **Five Guess** | Word | Find a hidden 5-letter word in six guesses. Each guess marks letters as right (blue), in the word but elsewhere (orange with a dot) or absent. 872 answer words and about 11,000 accepted guesses, an optional hard mode, a chart of how many guesses your wins took, a Share button, and progress that survives a reload. |
+| 7 | **Klondike** | Cards | Traditional solitaire with Draw 1 or Draw 3, tap-to-move or drag-and-drop, undo (up to 300 moves back), hints, standard scoring with a time bonus or optional Vegas scoring, auto-finish, optional auto-move of safe cards, and four card backs. "Winnable" deals (on by default) are checked by a built-in solver before you see them. |
+| 8 | **Sudoku Daily** | Logic | Freshly generated 9×9 puzzles in Easy, Medium, Hard and Expert, each with exactly one solution and graded by the techniques it needs. Notes (press and hold a number for a quick note), auto notes, hints, undo, mistake marking that can be turned off, an optional 3-mistake limit, and per-difficulty best times. |
 
 ## Across the collection
 
 - **Daily challenge:** one shared puzzle per game per day (a Word Twister rack, a Penguin Plunge phrase, a Hangman word, a no-guess 16×16 Minesweeper board that opens itself, an Iron Bastion sector on Normal, a Five Guess word, a winnable Draw 1 Klondike deal, and a Sudoku whose difficulty follows the weekday: Easy Monday–Tuesday, Medium Wednesday–Thursday, Hard Friday–Saturday, Expert Sunday). Everyone gets the same puzzle on the same date. Results, day streaks and a countdown to the next one are shown after each daily, with a **Share result** button that copies a spoiler-free summary.
 - **Achievements:** 51 in all, six per game plus three for the whole collection. Unlocking one shows a notice; counts appear on each game's card.
 - **Stats & awards page** (`stats.html`): every game's records, daily streaks and achievements in one place, plus **Back up records** / **Restore…** to move everything to another browser or device.
-- **Settings** (⚙ in every header): sound and volume, optional chiptune music (off by default), text size, colour-blind friendly colours, reduce motion, CRT scanlines, and left-handed touch controls.
+- **Settings** (⚙ in every header): sound and volume, optional chiptune music (off by default), text size, colour-blind friendly colours, reduce motion, CRT scanlines, left-handed touch controls, and vibration on Android phones.
 
 Everything is saved in this browser's `localStorage`.
 

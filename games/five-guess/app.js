@@ -2,6 +2,8 @@ import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
+import { shareText } from '../../shared/share.js';
+import { showToast } from '../../shared/toast.js';
 import { FiveGuessGame, dailyAnswer, randomAnswer, WORD_LENGTH, MAX_GUESSES } from './engine.js';
 
 const GAME_ID = 'five-guess';
@@ -55,6 +57,8 @@ const els = {
   resultTitle: document.getElementById('fg-result-title'),
   resultSub: document.getElementById('fg-result-sub'),
   next: document.getElementById('fg-next'),
+  share: document.getElementById('fg-share'),
+  dist: document.getElementById('fg-dist'),
   keyboard: document.getElementById('fg-keyboard'),
 };
 
@@ -228,6 +232,49 @@ function renderResult() {
     : `The word was ${game.answer}`;
   els.resultSub.textContent = won ? `Solved in ${n}/${MAX_GUESSES}${game.hardMode ? ' on hard mode' : ''}.` : 'Out of guesses. Try another word.';
   els.next.textContent = daily ? 'Free play' : 'Next word';
+  // The daily has its own result dialog with sharing; free play shares here
+  els.share.hidden = Boolean(daily);
+  renderDist(won ? n : 0);
+}
+
+/** Small column chart of how many guesses past wins took. */
+function renderDist(now) {
+  const dist = getStats().extra.dist;
+  const counts = Array.from({ length: MAX_GUESSES }, (_, i) => Number(Array.isArray(dist) && dist[i]) || 0);
+  const top = Math.max(...counts);
+  els.dist.hidden = top === 0;
+  els.dist.replaceChildren();
+  if (!top) return;
+  els.dist.setAttribute('aria-label', `Past wins by guesses: ${counts.map((c, i) => `${i + 1}: ${c}`).join(', ')}`);
+  counts.forEach((c, i) => {
+    const col = document.createElement('div');
+    col.className = 'fg-dist-col';
+    col.classList.toggle('is-now', i + 1 === now);
+    col.title = `${c} win${c === 1 ? '' : 's'} in ${i + 1}`;
+    const bar = document.createElement('div');
+    bar.className = 'fg-dist-bar';
+    bar.style.height = `${Math.round((c / top) * 30)}px`;
+    bar.style.animationDelay = `${i * 40}ms`;
+    const label = document.createElement('span');
+    label.textContent = String(i + 1);
+    col.append(bar, label);
+    els.dist.appendChild(col);
+  });
+}
+
+const SITE_URL = new URL('../../', import.meta.url).href;
+
+async function shareFree() {
+  const won = game.status === 'won';
+  const text = [
+    `Classic Arcade · Five Guess${game.hardMode ? ' (hard mode)' : ''}`,
+    `${won ? '✅' : '❌'} ${won ? game.guesses.length : 'X'}/${MAX_GUESSES}`,
+    game.shareGrid(),
+    SITE_URL,
+  ].join('\n');
+  const how = await shareText(text);
+  if (how === 'copied') showToast('Result copied', { icon: '📋', detail: 'Paste it anywhere to share.' });
+  else if (how === 'failed') showToast('Could not copy', { icon: '⚠️', detail: 'Your browser blocked the clipboard.' });
 }
 
 function renderAll() {
@@ -291,13 +338,13 @@ function submit() {
   busy = animate;
   const delay = animate ? WORD_LENGTH * 260 + 200 : 0;
   if (animate) {
-    for (let c = 0; c < WORD_LENGTH; c++) window.setTimeout(() => audio.play('tick'), c * 260 + 180);
+    for (let c = 0; c < WORD_LENGTH; c++) window.setTimeout(() => audio.play('fgFlip', { mark: res.marks[c] }), c * 260 + 180);
   }
   window.setTimeout(() => {
     busy = false;
     renderKeyboard();
     if (res.status === 'won') {
-      audio.play('pangram');
+      audio.play('fgWin');
       if (animate) {
         rowEls[row].row.classList.add('is-win');
         rowEls[row].tiles.forEach((t, c) => {
@@ -312,7 +359,8 @@ function submit() {
       audio.play('lose');
       endRound(false);
     } else {
-      audio.play(res.marks.some((m) => m !== 'miss') ? 'correct' : 'tileTap');
+      // With motion off there were no tile flips, so give one summary sound
+      if (!animate) audio.play(res.marks.some((m) => m !== 'miss') ? 'correct' : 'tileTap');
       paintRow(game.guesses.length, '', null);
     }
     renderResult();
@@ -375,6 +423,10 @@ function nextRound() {
 }
 
 els.next.addEventListener('click', nextRound);
+els.share.addEventListener('click', () => {
+  audio.play('uiClick');
+  shareFree();
+});
 els.newBtn.addEventListener('click', () => {
   if (els.newBtn.disabled) return;
   if (game.status === 'playing' && game.guesses.length > 0 && !daily) {

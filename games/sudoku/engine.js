@@ -345,7 +345,9 @@ export function dailyDifficulty(dateKey) {
 /* ------------------------------------------------------------------ */
 
 export class SudokuGame {
-  constructor({ puzzle, solution, difficulty = 'medium' }) {
+  /** @param {{puzzle:number[], solution?:number[], difficulty?:string, mistakeLimit?:number}} opts mistakeLimit 0 = none */
+  constructor({ puzzle, solution, difficulty = 'medium', mistakeLimit = 0 }) {
+    this.mistakeLimit = Math.max(0, Math.floor(Number(mistakeLimit) || 0));
     this.puzzle = Array.from(puzzle);
     this.solution = Array.from(solution || solve(puzzle));
     this.difficulty = difficulty;
@@ -388,8 +390,9 @@ export class SudokuGame {
       for (const p of PEERS[i]) this.notes[p] &= ~bit(d);
     } else {
       this.mistakes += 1;
+      if (this.mistakeLimit && this.mistakes >= this.mistakeLimit) this.status = 'lost';
     }
-    this.checkDone();
+    if (this.status === 'playing') this.checkDone();
     return { ok: true, correct, status: this.status, completedUnits: correct ? this.completedUnitsAt(i) : [] };
   }
 
@@ -451,10 +454,11 @@ export class SudokuGame {
   }
 
   /** Fill every empty cell's notes with the numbers that could still go there. */
-  autoNotes() {
+  autoNotes({ useAllValues = false } = {}) {
     if (this.status !== 'playing') return { ok: false };
     this.history.push({ i: -1, value: 0, notes: this.notes.slice() });
-    const grid = this.values.map((v, j) => (v === this.solution[j] ? v : 0));
+    // useAllValues: count wrong numbers too, so the notes don't reveal which ones are wrong
+    const grid = useAllValues ? this.values.slice() : this.values.map((v, j) => (v === this.solution[j] ? v : 0));
     const cand = candidatesFor(grid);
     for (let i = 0; i < 81; i++) if (!this.values[i]) this.notes[i] = cand[i];
     return { ok: true };
@@ -488,6 +492,11 @@ export class SudokuGame {
     return out;
   }
 
+  /** How many rows, columns and boxes are complete and correct (0..27). */
+  completedUnitCount() {
+    return UNITS.filter((u) => u.every((j) => this.values[j] === this.solution[j])).length;
+  }
+
   /** How many of each digit are placed correctly (for the number pad). */
   digitCounts() {
     const counts = new Array(10).fill(0);
@@ -500,6 +509,16 @@ export class SudokuGame {
     return this.status;
   }
 
+  /** Every square filled, but not all correctly. */
+  isFullButWrong() {
+    return this.status === 'playing' && this.values.every(Boolean) && this.values.some((v, i) => v !== this.solution[i]);
+  }
+
+  /** The same puzzle from the start (after running out of mistakes). */
+  restart() {
+    return new SudokuGame({ puzzle: this.puzzle, solution: this.solution, difficulty: this.difficulty, mistakeLimit: this.mistakeLimit });
+  }
+
   toJSON() {
     return {
       puzzle: this.puzzle.join(''),
@@ -508,6 +527,7 @@ export class SudokuGame {
       values: this.values.join(''),
       notes: this.notes,
       mistakes: this.mistakes,
+      mistakeLimit: this.mistakeLimit,
       hintsUsed: this.hintsUsed,
       elapsed: this.elapsed,
       status: this.status,
@@ -516,7 +536,7 @@ export class SudokuGame {
 
   static fromJSON(data) {
     const digits = (s) => String(s).split('').map(Number);
-    const game = new SudokuGame({ puzzle: digits(data.puzzle), solution: digits(data.solution), difficulty: data.difficulty });
+    const game = new SudokuGame({ puzzle: digits(data.puzzle), solution: digits(data.solution), difficulty: data.difficulty, mistakeLimit: data.mistakeLimit });
     const values = digits(data.values);
     if (values.length === 81) game.values = values;
     if (Array.isArray(data.notes) && data.notes.length === 81) game.notes = data.notes.map((n) => Number(n) & ALL);
@@ -524,6 +544,7 @@ export class SudokuGame {
     game.hintsUsed = Number(data.hintsUsed) || 0;
     game.elapsed = Number(data.elapsed) || 0;
     game.checkDone();
+    if (data.status === 'lost' && game.status === 'playing') game.status = 'lost';
     return game;
   }
 }

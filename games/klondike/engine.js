@@ -7,6 +7,10 @@
  * Scoring (standard): waste→tableau +5, to a foundation +10, turning a tableau card +5,
  * foundation→tableau −15, going through the deck again −100 (Draw 1) or −20 (Draw 3).
  * A win adds a time bonus of 700,000 ÷ seconds for games of 30 seconds or more.
+ *
+ * Vegas scoring (optional): the deal costs 52 points, each card on a foundation earns 5
+ * (taking one back costs 5), the score can go below zero, and the deck may be gone
+ * through once in Draw 1 or three times in Draw 3.
  */
 
 export const SUITS = ['♠', '♥', '♦', '♣'];
@@ -45,10 +49,11 @@ export function fitsFoundation(card, foundation) {
 
 export class KlondikeGame {
   /**
-   * @param {{deck?:number[], drawCount?:1|3}} opts deck order: the last 24 cards form the stock
+   * @param {{deck?:number[], drawCount?:1|3, scoring?:'standard'|'vegas'}} opts deck order: the last 24 cards form the stock
    */
-  constructor({ deck = shuffledDeck(), drawCount = 1 } = {}) {
+  constructor({ deck = shuffledDeck(), drawCount = 1, scoring = 'standard' } = {}) {
     this.drawCount = drawCount === 3 ? 3 : 1;
+    this.scoring = scoring === 'vegas' ? 'vegas' : 'standard';
     this.deck = deck.slice();
     this.tableau = Array.from({ length: 7 }, () => []);
     this.foundations = [[], [], [], []];
@@ -62,6 +67,7 @@ export class KlondikeGame {
     this.elapsed = 0; // seconds, kept by the app
     this.status = 'playing';
     this.history = [];
+    if (this.scoring === 'vegas') this.score = -52;
 
     let k = 0;
     for (let c = 0; c < 7; c++) {
@@ -92,9 +98,11 @@ export class KlondikeGame {
 
   undo() {
     if (this.status !== 'playing') return { ok: false };
-    const last = this.history.pop();
+    // Automatic moves (marked "~") go back together with the move that set them off
+    let last = this.history.pop();
+    while (last && last.startsWith('~') && this.history.length) last = this.history.pop();
     if (!last) return { ok: false };
-    const s = JSON.parse(last);
+    const s = JSON.parse(last.replace(/^~/, ''));
     this.tableau = s.t;
     this.foundations = s.f;
     this.waste = s.w;
@@ -108,12 +116,19 @@ export class KlondikeGame {
   }
 
   addScore(n) {
-    this.score = Math.max(0, this.score + n);
+    this.score = this.scoring === 'vegas' ? this.score + n : Math.max(0, this.score + n);
+  }
+
+  /** How many times the waste may go back into the stock (Infinity outside Vegas). */
+  get maxPasses() {
+    if (this.scoring !== 'vegas') return Infinity;
+    return this.drawCount === 3 ? 2 : 0;
   }
 
   /* ---------------- Stock ---------------- */
   canDraw() {
-    return this.stock.length > 0 || this.waste.length > 0;
+    if (this.stock.length > 0) return true;
+    return this.waste.length > 0 && this.passes < this.maxPasses;
   }
 
   draw() {
@@ -124,7 +139,7 @@ export class KlondikeGame {
       this.waste = [];
       this.fan = 0;
       this.passes += 1;
-      this.addScore(this.drawCount === 1 ? -100 : -20);
+      if (this.scoring === 'standard') this.addScore(this.drawCount === 1 ? -100 : -20);
       this.moves += 1;
       return { ok: true, recycled: true };
     }
@@ -177,10 +192,14 @@ export class KlondikeGame {
     return false;
   }
 
-  /** @returns {{ok:boolean, flipped?:boolean, status?:string, to?:object}} */
-  move(src, dest) {
+  /**
+   * @param {{auto?:boolean}} [opts] auto: made by the game (auto-move), undone with the move before it
+   * @returns {{ok:boolean, flipped?:boolean, status?:string, to?:object}}
+   */
+  move(src, dest, { auto = false } = {}) {
     if (!this.canMove(src, dest)) return { ok: false };
     this.remember();
+    if (auto) this.history[this.history.length - 1] = `~${this.history[this.history.length - 1]}`;
     const cards = this.cardsAt(src);
     // Take the cards off the source
     if (src.pile === 'waste') {
@@ -196,9 +215,10 @@ export class KlondikeGame {
     if (to.pile === 'foundation') this.foundations[to.index].push(cards[0]);
     else this.tableau[to.index].push(...cards.map((id) => ({ id, up: true })));
 
-    if (to.pile === 'foundation') this.addScore(10);
-    else if (src.pile === 'waste') this.addScore(5);
-    else if (src.pile === 'foundation') this.addScore(-15);
+    const vegas = this.scoring === 'vegas';
+    if (to.pile === 'foundation') this.addScore(vegas ? 5 : 10);
+    else if (src.pile === 'waste') this.addScore(vegas ? 0 : 5);
+    else if (src.pile === 'foundation') this.addScore(vegas ? -5 : -15);
 
     // Turn over the newly exposed tableau card
     let flipped = false;
@@ -206,7 +226,7 @@ export class KlondikeGame {
       const col = this.tableau[src.index];
       if (col.length && !col[col.length - 1].up) {
         col[col.length - 1].up = true;
-        this.addScore(5);
+        if (!vegas) this.addScore(5);
         flipped = true;
       }
     }
@@ -277,7 +297,7 @@ export class KlondikeGame {
   checkWin() {
     if (this.foundations.every((f) => f.length === 13)) {
       this.status = 'won';
-      if (this.elapsed >= 30) this.score += Math.round(700000 / this.elapsed);
+      if (this.scoring === 'standard' && this.elapsed >= 30) this.score += Math.round(700000 / this.elapsed);
     }
     return this.status;
   }
@@ -297,6 +317,7 @@ export class KlondikeGame {
     return {
       v: 1,
       drawCount: this.drawCount,
+      scoring: this.scoring,
       deck: this.deck,
       tableau: this.tableau,
       foundations: this.foundations,
@@ -313,7 +334,7 @@ export class KlondikeGame {
   }
 
   static fromJSON(data) {
-    const g = new KlondikeGame({ deck: data.deck, drawCount: data.drawCount });
+    const g = new KlondikeGame({ deck: data.deck, drawCount: data.drawCount, scoring: data.scoring });
     g.tableau = data.tableau;
     g.foundations = data.foundations;
     g.waste = data.waste;
@@ -342,6 +363,8 @@ function solverStateFrom(game) {
     cols: game.tableau.map((col) => ({ down: col.filter((c) => !c.up).map((c) => c.id), up: col.filter((c) => c.up).map((c) => c.id) })),
     stock: game.stock.slice(),
     waste: game.waste.slice(),
+    p: game.passes,
+    lim: Number.isFinite(game.maxPasses) ? game.maxPasses : null,
   };
 }
 
@@ -353,12 +376,12 @@ const fitsT = (col, id) => {
 };
 
 function cloneState(s) {
-  return { f: s.f.slice(), cols: s.cols.map((c) => ({ down: c.down.slice(), up: c.up.slice() })), stock: s.stock.slice(), waste: s.waste.slice() };
+  return { f: s.f.slice(), cols: s.cols.map((c) => ({ down: c.down.slice(), up: c.up.slice() })), stock: s.stock.slice(), waste: s.waste.slice(), p: s.p, lim: s.lim };
 }
 
 function stateKey(s) {
   const cols = s.cols.map((c) => `${c.down.length}.${c.up.join(',')}`).sort().join('|');
-  return `${s.f.join(',')}#${cols}#${s.stock.join(',')}/${s.waste.join(',')}`;
+  return `${s.f.join(',')}#${cols}#${s.stock.join(',')}/${s.waste.join(',')}${s.lim == null ? '' : `#${s.p}`}`;
 }
 
 function flipTop(col) {
@@ -458,10 +481,11 @@ function solverMoves(s, drawCount) {
       const k = Math.min(drawCount, n.stock.length);
       for (let i = 0; i < k; i++) n.waste.push(n.stock.pop());
     });
-  } else if (s.waste.length) {
+  } else if (s.waste.length && (s.lim == null || s.p < s.lim)) {
     push({ t: 'd' }, (n) => {
       n.stock = n.waste.reverse();
       n.waste = [];
+      n.p += 1;
     });
   }
   return out;
@@ -483,8 +507,8 @@ function quickHasMove(s, drawCount) {
  *   exhausted = gave up on the budget; path = the winning steps when `trace` is set
  *   (it stops once every card is face up with the stock empty, as the rest plays itself)
  */
-export function solveDeal(deck, drawCount = 1, { budget = 60000, trace = false } = {}) {
-  const game = new KlondikeGame({ deck, drawCount });
+export function solveDeal(deck, drawCount = 1, { budget = 60000, trace = false, scoring = 'standard' } = {}) {
+  const game = new KlondikeGame({ deck, drawCount, scoring });
   const start = solverStateFrom(game);
   start.acts = [];
   playSafe(start, trace ? start.acts : null);
@@ -542,11 +566,11 @@ export function replayPath(game, path) {
  * Deal a game that the solver has proved winnable (or the last try, if none was
  * proved within `maxTries`).
  */
-export function winnableDeck(rng = Math.random, drawCount = 1, { maxTries = 30, budget = 60000 } = {}) {
+export function winnableDeck(rng = Math.random, drawCount = 1, { maxTries = 30, budget = 60000, scoring = 'standard' } = {}) {
   let deck = null;
   for (let i = 0; i < maxTries; i++) {
     deck = shuffledDeck(rng);
-    if (solveDeal(deck, drawCount, { budget }).solved) return { deck, proven: true, tries: i + 1 };
+    if (solveDeal(deck, drawCount, { budget, scoring }).solved) return { deck, proven: true, tries: i + 1 };
   }
   return { deck, proven: false, tries: maxTries };
 }

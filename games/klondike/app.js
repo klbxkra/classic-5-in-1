@@ -25,8 +25,8 @@ const HELP_HTML = `
     <li><strong>Columns:</strong> build down in alternating colours (a red 9 on a black 10). You can move a whole run at once. Only a King can go into an empty column.</li>
     <li><strong>Stock:</strong> tap the deck to turn over 1 or 3 cards. When it runs out, tap again to turn the pile back over.</li>
     <li><strong>Tap a card</strong> to send it to the best place, or <strong>drag</strong> it where you want it.</li>
-    <li><strong>Winnable:</strong> when this is on, every deal has been checked and can be won.</li>
-    <li><strong>Scoring:</strong> +10 to a foundation, +5 from the deck to a column, +5 for turning a card, −15 for taking a card back off a foundation, −100 (Draw 1) or −20 (Draw 3) each time you go through the deck again, plus a time bonus when you win.</li>
+    <li><strong>Options:</strong> winnable deals (on by default: every deal has been checked and can be won), auto-move safe cards, Vegas scoring and the card back.</li>
+    <li><strong>Scoring:</strong> +10 to a foundation, +5 from the deck to a column, +5 for turning a card, −15 for taking a card back off a foundation, −100 (Draw 1) or −20 (Draw 3) each time you go through the deck again, plus a time bonus when you win. <em>Vegas:</em> the deal costs 52, each card home earns 5, and the deck goes round once (Draw 1) or three times (Draw 3).</li>
     <li><strong>Daily:</strong> one shared Draw 1 deal a day that is always winnable. <em>New</em> during a daily gives it up.</li>
   </ul>
   <h3>Keyboard</h3>
@@ -56,6 +56,12 @@ const els = {
   cols: [...document.querySelectorAll('.kl-col-slot')],
   drawSegs: [...document.querySelectorAll('.kl-seg[data-draw]')],
   winnable: document.getElementById('kl-winnable'),
+  automove: document.getElementById('kl-automove'),
+  optionsBtn: document.getElementById('kl-options'),
+  options: document.getElementById('kl-options-dialog'),
+  optionsClose: document.getElementById('kl-options-close'),
+  scoringSegs: [...document.querySelectorAll('[data-scoring]')],
+  backSwatches: [...document.querySelectorAll('.kl-back-swatch')],
   score: document.getElementById('kl-score'),
   moves: document.getElementById('kl-moves'),
   time: document.getElementById('kl-time'),
@@ -95,7 +101,28 @@ const prefs = {
   set winnable(v) {
     storage.set('klondike:winnable', Boolean(v));
   },
+  get autoMove() {
+    return storage.get('klondike:automove', false) === true;
+  },
+  set autoMove(v) {
+    storage.set('klondike:automove', Boolean(v));
+  },
+  get scoring() {
+    return storage.get('klondike:scoring', 'standard') === 'vegas' ? 'vegas' : 'standard';
+  },
+  set scoring(v) {
+    storage.set('klondike:scoring', v === 'vegas' ? 'vegas' : 'standard');
+  },
+  get back() {
+    const b = storage.get('klondike:back', 'navy');
+    return ['navy', 'crimson', 'forest', 'plum'].includes(b) ? b : 'navy';
+  },
+  set back(v) {
+    storage.set('klondike:back', v);
+  },
 };
+
+const fmtScore = (g) => (g.scoring === 'vegas' ? `${g.score < 0 ? '−' : ''}$${Math.abs(g.score)}` : String(g.score));
 
 // ---------- Saving and records ----------
 function saveProgress(force = false) {
@@ -112,14 +139,17 @@ function recordWin() {
   const prev = storage.getGameStats(GAME_ID);
   const x = prev.extra || {};
   const streak = (Number(x.streak) || 0) + 1;
+  const vegas = game.scoring === 'vegas';
   storage.updateGameStats(GAME_ID, {
     gamesPlayed: (prev.gamesPlayed || 0) + 1,
     gamesWon: (prev.gamesWon || 0) + 1,
     bestTime: game.elapsed,
-    highScore: game.score,
+    // Vegas points are a different scale, so they keep their own best
+    ...(vegas ? {} : { highScore: game.score }),
     bestStreak: streak,
     extra: {
       streak,
+      ...(vegas ? { vegasBest: x.vegasBest == null ? game.score : Math.max(Number(x.vegasBest), game.score) } : {}),
       draw3Wins: (Number(x.draw3Wins) || 0) + (game.drawCount === 3 ? 1 : 0),
       noUndoWins: (Number(x.noUndoWins) || 0) + (game.undos === 0 ? 1 : 0),
       fewestMoves: x.fewestMoves == null ? game.moves : Math.min(Number(x.fewestMoves), game.moves),
@@ -310,21 +340,21 @@ function render({ animate = true } = {}) {
 }
 
 function renderHud() {
-  els.score.textContent = String(game.score);
+  els.score.textContent = fmtScore(game);
   els.moves.textContent = String(game.moves);
   els.time.textContent = fmtTime(game.elapsed);
   els.drawSegs.forEach((b) => b.classList.toggle('is-active', Number(b.dataset.draw) === game.drawCount));
-  els.winnable.setAttribute('aria-pressed', String(prefs.winnable));
+  els.app.dataset.back = prefs.back;
   els.undo.disabled = game.status !== 'playing' || game.history.length === 0;
   els.hint.disabled = game.status !== 'playing';
   const won = game.status === 'won';
   els.result.hidden = !won;
   if (won) {
     els.resultTitle.textContent = 'You won!';
-    els.resultSub.textContent = `${fmtTime(game.elapsed)} · ${game.moves} moves · score ${game.score.toLocaleString()}`;
+    els.resultSub.textContent = `${fmtTime(game.elapsed)} · ${game.moves} moves · score ${game.scoring === 'vegas' ? fmtScore(game) : game.score.toLocaleString()}`;
     els.again.textContent = daily ? 'Free play' : 'Deal again';
   }
-  shell.setStatusText(daily ? dailyLabel(daily) : `Draw ${game.drawCount}`);
+  shell.setStatusText(daily ? dailyLabel(daily) : `Draw ${game.drawCount}${game.scoring === 'vegas' ? ' · Vegas' : ''}`);
 }
 
 function say(text, ms = 1800) {
@@ -357,7 +387,24 @@ function afterMove(res, { sound = 'place' } = {}) {
     autoFinish();
     return;
   }
-  if (!game.hasMoves()) say('No moves left: undo, or deal again', 4000);
+  if (autoMoveSafe()) return;
+  if (!game.hasMoves()) say(noMovesText(), 4000);
+}
+
+function noMovesText() {
+  return game.scoring === 'vegas' && !game.canDraw() && game.waste.length ? 'Deck used up: undo, or deal again' : 'No moves left: undo, or deal again';
+}
+
+/** With "Auto-move safe cards" on, send home one card no column could still need; afterMove repeats it. */
+function autoMoveSafe() {
+  if (!prefs.autoMove || busy || game.status !== 'playing' || !game.safeFoundationMove()) return false;
+  busy = true;
+  window.setTimeout(() => {
+    busy = false;
+    const src = game.status === 'playing' ? game.safeFoundationMove() : null;
+    if (src) afterMove(game.move(src, { pile: 'foundation' }, { auto: true }));
+  }, 150);
+  return true;
 }
 
 function tapCard(id) {
@@ -367,7 +414,7 @@ function tapCard(id) {
   if (info.src.pile === 'foundation') return;
   const dest = game.bestMove(info.src);
   if (!dest) {
-    audio.play('wrong');
+    audio.play('cardReject');
     const el = cardEls[id];
     el.classList.remove('is-shake');
     void el.offsetWidth;
@@ -382,10 +429,11 @@ function draw() {
   const res = game.draw();
   if (!res.ok) return;
   beginPlay();
-  audio.play(res.recycled ? 'twist' : 'cardFlip');
+  audio.play(res.recycled ? 'cardRecycle' : 'cardFlip');
   render();
   saveProgress(true);
-  if (!game.hasMoves()) say('No moves left: undo, or deal again', 4000);
+  if (autoMoveSafe()) return;
+  if (!game.hasMoves()) say(noMovesText(), 4000);
 }
 
 function undo() {
@@ -448,13 +496,30 @@ function celebrate() {
       const el = cardEls[id];
       const info = cardInfo[id];
       el.style.transition = 'transform 700ms cubic-bezier(0.3, -0.2, 0.6, 1)';
+      el.style.zIndex = String(2000 + i);
       el.style.transform = `translate(${Math.round(info.x + (Math.random() - 0.5) * geo.W * 0.6)}px, ${Math.round(geo.H - geo.h * 0.6)}px) rotate(${Math.round((Math.random() - 0.5) * 50)}deg)`;
+      for (let k = 1; k <= 5; k++) window.setTimeout(() => leaveTrail(el, 1999 + i), k * 110);
       window.setTimeout(() => {
+        el.style.zIndex = '';
         el.style.transition = '';
         el.style.transform = `translate(${Math.round(info.x)}px, ${Math.round(info.y)}px)`;
       }, 900);
     }, i * 30);
   });
+}
+
+/** A fading copy of a card where it is right now (for the win cascade). */
+function leaveTrail(el, z) {
+  const ghost = el.cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.tabIndex = -1;
+  ghost.classList.add('kl-ghost');
+  ghost.style.transition = 'none';
+  ghost.style.transform = getComputedStyle(el).transform;
+  ghost.style.zIndex = String(z);
+  el.parentNode.appendChild(ghost);
+  window.setTimeout(() => ghost.remove(), 520);
 }
 
 // ---------- Hints ----------
@@ -491,7 +556,7 @@ function showHint() {
   const h = findHint();
   document.querySelectorAll('.is-hint, .is-target').forEach((el) => el.classList.remove('is-hint', 'is-target'));
   if (!h) {
-    say('No moves left: undo, or deal again', 3000);
+    say(noMovesText(), 3000);
     audio.play('wrong');
     return;
   }
@@ -556,16 +621,48 @@ function onPointerMove(e) {
   if (!drag.moved) {
     if (Math.hypot(dx, dy) < 7 || !drag.ids.length) return;
     drag.moved = true;
+    audio.play('cardPick');
+    const head = cardInfo[drag.ids[0]];
     drag.ids.forEach((id, i) => {
       cardEls[id].classList.add('is-dragging');
       cardEls[id].style.zIndex = String(1000 + i);
+      // Every card in the stack turns about the same point: the top middle of the first card
+      cardEls[id].style.transformOrigin = `50% ${Math.round(head.y - cardInfo[id].y)}px`;
     });
+    drag.lastDx = 0;
+    drag.vx = 0;
+    drag.tilt = 0;
   }
+  drag.vx += dx - drag.lastDx;
+  drag.lastDx = dx;
+  drag.dx = dx;
+  drag.dy = dy;
+  placeDragged();
+  if (!drag.raf && !reduceMotion()) drag.raf = requestAnimationFrame(tiltStep);
+  highlightDrop(dropTarget(dx, dy));
+}
+
+function reduceMotion() {
+  return document.documentElement.hasAttribute('data-reduce-motion') ||
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+}
+
+function placeDragged() {
+  const rot = drag.tilt ? ` rotate(${drag.tilt.toFixed(2)}deg)` : '';
   for (const id of drag.ids) {
     const info = cardInfo[id];
-    cardEls[id].style.transform = `translate(${Math.round(info.x + dx)}px, ${Math.round(info.y + dy)}px)`;
+    cardEls[id].style.transform = `translate(${Math.round(info.x + drag.dx)}px, ${Math.round(info.y + drag.dy)}px)${rot}`;
   }
-  highlightDrop(dropTarget(dx, dy));
+}
+
+function tiltStep() {
+  if (!drag || !drag.moved) return;
+  const target = Math.max(-8, Math.min(8, drag.vx * 0.35));
+  drag.vx *= 0.55;
+  drag.tilt += (target - drag.tilt) * 0.3;
+  if (Math.abs(drag.tilt) < 0.05 && Math.abs(drag.vx) < 0.05) drag.tilt = 0;
+  placeDragged();
+  drag.raf = requestAnimationFrame(tiltStep);
 }
 
 function dropTarget(dx, dy) {
@@ -611,7 +708,11 @@ function onPointerUp(e) {
   const d = drag;
   drag = null;
   highlightDrop(null);
-  d.ids.forEach((id) => cardEls[id].classList.remove('is-dragging'));
+  if (d.raf) cancelAnimationFrame(d.raf);
+  d.ids.forEach((id) => {
+    cardEls[id].classList.remove('is-dragging');
+    cardEls[id].style.transformOrigin = '';
+  });
   if (!d.moved) {
     tapCard(d.id);
     return;
@@ -622,7 +723,7 @@ function onPointerUp(e) {
   if (dest) {
     afterMove(game.move(d.src, dest));
   } else {
-    audio.play('uiHover');
+    audio.play('cardReject');
     render();
   }
 }
@@ -663,7 +764,7 @@ function dealAnimation() {
   order.forEach((id, i) => { cardEls[id].style.transitionDelay = `${i * 22}ms`; });
   render();
   window.setTimeout(() => order.forEach((id) => { cardEls[id].style.transitionDelay = ''; }), order.length * 22 + 300);
-  audio.play('twist');
+  audio.play('cardShuffle');
 }
 
 function setGame(g, { wasStarted = false } = {}) {
@@ -674,9 +775,9 @@ function setGame(g, { wasStarted = false } = {}) {
   els.message.textContent = '';
 }
 
-function makeDeck(rng, drawCount) {
+function makeDeck(rng, drawCount, scoring = 'standard') {
   if (!prefs.winnable && !daily) return shuffledDeck(rng);
-  return winnableDeck(rng, drawCount, { budget: SOLVER_BUDGET, maxTries: 40 }).deck;
+  return winnableDeck(rng, drawCount, { budget: SOLVER_BUDGET, maxTries: 40, scoring }).deck;
 }
 
 /** Deal a new free-play game (leaving the daily, if any). */
@@ -696,7 +797,8 @@ function deal({ confirmGiveUp = false } = {}) {
   say('Shuffling…', 0);
   window.setTimeout(() => {
     const drawCount = prefs.draw;
-    setGame(new KlondikeGame({ deck: makeDeck(Math.random, drawCount), drawCount }));
+    const scoring = prefs.scoring;
+    setGame(new KlondikeGame({ deck: makeDeck(Math.random, drawCount, scoring), drawCount, scoring }));
     busy = false;
     say('');
     saveProgress(true);
@@ -742,7 +844,8 @@ function resumeOrDeal() {
     render({ animate: false });
   } else {
     const drawCount = prefs.draw;
-    setGame(new KlondikeGame({ deck: makeDeck(Math.random, drawCount), drawCount }));
+    const scoring = prefs.scoring;
+    setGame(new KlondikeGame({ deck: makeDeck(Math.random, drawCount, scoring), drawCount, scoring }));
     saveProgress(true);
     dealAnimation();
   }
@@ -776,12 +879,90 @@ els.drawSegs.forEach((b) => b.addEventListener('click', () => {
   if (daily && !daily.finished && !daily.existing) saveProgress(true);
   deal();
 }));
-els.winnable.addEventListener('click', () => {
-  prefs.winnable = !prefs.winnable;
+// ---------- Options ----------
+function renderOptions() {
+  els.winnable.checked = prefs.winnable;
+  els.automove.checked = prefs.autoMove;
+  els.scoringSegs.forEach((b) => {
+    const on = b.dataset.scoring === prefs.scoring;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+  els.backSwatches.forEach((b) => {
+    const on = b.dataset.back === prefs.back;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+}
+
+function openOptions() {
+  renderOptions();
+  els.options.hidden = false;
+  requestAnimationFrame(() => {
+    els.options.classList.add('is-open');
+    els.optionsClose.focus();
+  });
+}
+
+function closeOptions() {
+  if (els.options.hidden) return;
+  els.options.classList.remove('is-open');
+  window.setTimeout(() => {
+    if (!els.options.classList.contains('is-open')) els.options.hidden = true;
+  }, 170);
+  els.optionsBtn.focus();
+}
+
+els.optionsBtn.addEventListener('click', () => {
+  audio.play('uiClick');
+  openOptions();
+});
+els.optionsClose.addEventListener('click', closeOptions);
+els.options.addEventListener('click', (e) => {
+  if (e.target === els.options) closeOptions();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !els.options.hidden) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeOptions();
+  }
+}, true);
+els.winnable.addEventListener('change', () => {
+  prefs.winnable = els.winnable.checked;
   audio.play('toggle');
   say(prefs.winnable ? 'New deals can always be won' : 'New deals are fully random (some can’t be won)', 2600);
-  renderHud();
 });
+els.automove.addEventListener('change', () => {
+  prefs.autoMove = els.automove.checked;
+  audio.play('toggle');
+  if (prefs.autoMove && game && !busy) {
+    closeOptions();
+    autoMoveSafe();
+  }
+});
+els.scoringSegs.forEach((b) => b.addEventListener('click', () => {
+  const s = b.dataset.scoring;
+  if (s === prefs.scoring) return;
+  if (!daily && game.status === 'playing' && game.moves > 0 && !window.confirm(`Switch to ${s === 'vegas' ? 'Vegas' : 'Standard'} scoring? This deal will count as a loss.`)) return;
+  audio.play('uiClick');
+  prefs.scoring = s;
+  renderOptions();
+  closeOptions();
+  if (daily && !daily.finished && !daily.existing) {
+    say('The daily always uses standard scoring; this applies to your next deal', 3200);
+    return;
+  }
+  // An automatic move may be under way; deal as soon as it has finished
+  const dealWhenFree = () => (busy ? window.setTimeout(dealWhenFree, 80) : deal());
+  dealWhenFree();
+}));
+els.backSwatches.forEach((b) => b.addEventListener('click', () => {
+  prefs.back = b.dataset.back;
+  audio.play('toggle');
+  renderOptions();
+  renderHud();
+}));
 
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.altKey) return;

@@ -4,7 +4,7 @@
  * Sound, music, display and comfort options in one place. Every change is saved
  * straight away and applies to the whole collection.
  */
-import { audio } from './audio.js';
+import { audio, canVibrate } from './audio.js';
 import { storage } from './storage.js';
 
 const STATS_URL = new URL('../stats.html', import.meta.url).href;
@@ -45,6 +45,7 @@ function build() {
         ${row('Volume', '', range('volume', 'Volume'))}
         ${row('Music', 'Chiptune loops while you play.', toggle('music', 'Music'))}
         ${row('Music volume', '', range('musicVolume', 'Music volume'))}
+        ${canVibrate() ? row('Vibration', 'A short buzz on mistakes and wins.', toggle('vibrate', 'Vibration')) : ''}
 
         <h3 class="set-group">Display</h3>
         ${row('Text size', '', `
@@ -91,6 +92,7 @@ function build() {
     } else {
       storage.setSettings({ [name]: e.target.checked });
       audio.play('toggle');
+      if (name === 'vibrate' && e.target.checked && canVibrate()) navigator.vibrate(30);
     }
     render();
   });
@@ -121,6 +123,7 @@ function render() {
   q('reduceMotion').checked = s.reduceMotion;
   q('crt').checked = s.crt;
   q('leftHanded').checked = s.leftHanded;
+  if (q('vibrate')) q('vibrate').checked = s.vibrate;
   for (const btn of backdrop.querySelectorAll('[data-text]')) {
     const on = btn.dataset.text === s.textSize;
     btn.classList.toggle('is-active', on);

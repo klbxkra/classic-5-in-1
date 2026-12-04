@@ -60,10 +60,13 @@ html[data-colorblind] {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   flex: 1 1 auto;
+  min-width: 0;
   max-width: 420px;
 }
 
 .sd-level {
+  min-width: 0;
+  padding: 0 0.15rem;
   min-height: 34px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -92,6 +95,19 @@ html[data-colorblind] {
   color: #fce7f3;
   font-weight: 800;
   font-size: 0.82rem;
+}
+
+.sd-opt-btn {
+  padding: 0.3rem 0.65rem;
+  font-size: 1rem;
+}
+
+.sd-options-modal {
+  width: min(420px, calc(100vw - 1.5rem));
+}
+
+.sd-opt-tip {
+  margin: 0.4rem 0 0;
 }
 
 /* ---------- Layout ---------- */
@@ -438,6 +454,18 @@ html[data-left-handed][data-layout='wide'] .sd-play {
 }
 
 @media (max-width: 380px) {
+  .sd-toolbar {
+    gap: 0.3rem;
+  }
+  .sd-level {
+    font-size: 0.72rem;
+  }
+  .sd-new {
+    padding: 0.3rem 0.6rem;
+  }
+  .sd-opt-btn {
+    padding: 0.3rem 0.45rem;
+  }
   .sd-tool small {
     font-size: 0.58rem;
   }
@@ -474,6 +502,16 @@ html[data-layout='short-landscape'] .sd-toolbar {
   grid-column: 2;
   grid-row: 1;
   max-width: 400px;
+  min-width: 0;
+  gap: 0.3rem;
+}
+
+html[data-layout='short-landscape'] .sd-level {
+  font-size: 0.72rem;
+}
+
+html[data-layout='short-landscape'] .sd-new {
+  padding: 0.3rem 0.55rem;
 }
 
 html[data-layout='short-landscape'] .sd-side {

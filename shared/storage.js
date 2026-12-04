@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   colorblind: false,
   leftHanded: false,
   textSize: 'normal',
+  vibrate: false,
 });
 
 export const TEXT_SIZES = Object.freeze(['normal', 'large', 'larger']);
@@ -78,6 +79,7 @@ function normalizeSettings(raw) {
   next.colorblind = Boolean(next.colorblind);
   next.leftHanded = Boolean(next.leftHanded);
   next.textSize = TEXT_SIZES.includes(next.textSize) ? next.textSize : 'normal';
+  next.vibrate = Boolean(next.vibrate);
   return next;
 }
 

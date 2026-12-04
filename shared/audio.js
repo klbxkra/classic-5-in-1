@@ -343,6 +343,62 @@ const SOUNDS = {
     playMarimba(ac, 987.77, 0.07, 0.2, 0.12);
   },
 
+  cardPick(ac) {
+    playNoise(ac, { start: 0, duration: 0.04, gain: 0.06, filterType: 'highpass', freq: 2600, q: 0.9 });
+    playTone(ac, { type: 'sine', freq: 520, endFreq: 640, start: 0, duration: 0.035, gain: 0.05 });
+  },
+
+  cardReject(ac) {
+    playNoise(ac, { start: 0, duration: 0.07, gain: 0.08, filterType: 'lowpass', freq: 700, endFreq: 300, q: 0.7 });
+    playTone(ac, { type: 'sine', freq: 180, endFreq: 140, start: 0, duration: 0.08, gain: 0.08 });
+  },
+
+  /** A riffle: a quick run of soft card clicks */
+  cardShuffle(ac) {
+    for (let i = 0; i < 14; i++) {
+      playNoise(ac, { start: i * 0.022, duration: 0.03, gain: 0.05 + (i % 3) * 0.012, filterType: 'bandpass', freq: 2200 + (i % 4) * 260, q: 1.6 });
+    }
+    playNoise(ac, { start: 0.32, duration: 0.09, gain: 0.08, filterType: 'lowpass', freq: 1400, endFreq: 500 });
+  },
+
+  /** Turning the waste back over onto the stock: one soft sweep */
+  cardRecycle(ac) {
+    playNoise(ac, { start: 0, duration: 0.18, gain: 0.08, filterType: 'bandpass', freq: 900, endFreq: 2600, q: 0.8 });
+    playMarimba(ac, 392, 0.12, 0.1, 0.07);
+  },
+
+  /* ---------------- Five Guess ---------------- */
+  /** One tile turning over; the pitch tells the result (opts.mark: hit | near | miss) */
+  fgFlip(ac, { mark = 'miss' } = {}) {
+    playNoise(ac, { start: 0, duration: 0.03, gain: 0.05, filterType: 'highpass', freq: 2000 });
+    if (mark === 'hit') playMarimba(ac, 880, 0.01, 0.16, 0.13);
+    else if (mark === 'near') playMarimba(ac, 659.25, 0.01, 0.14, 0.11);
+    else playTone(ac, { type: 'triangle', freq: 300, endFreq: 260, start: 0.01, duration: 0.08, gain: 0.08, filterFreq: 1200 });
+  },
+
+  fgWin(ac) {
+    const notes = [659.25, 783.99, 987.77, 1318.5];
+    notes.forEach((n, i) => playMarimba(ac, n, i * 0.07, 0.3, 0.15));
+    playMarimba(ac, 1567.98, 0.34, 0.5, 0.1);
+  },
+
+  /* ---------------- Sudoku ---------------- */
+  sdSelect(ac) {
+    playTone(ac, { type: 'sine', freq: 1240, endFreq: 1100, start: 0, duration: 0.025, gain: 0.05 });
+  },
+
+  sdNote(ac) {
+    playNoise(ac, { start: 0, duration: 0.035, gain: 0.05, filterType: 'bandpass', freq: 3200, q: 2 });
+  },
+
+  /** A row, column or box finished; opts.step (0..) raises the pitch each time */
+  sdUnit(ac, { step = 0 } = {}) {
+    const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5];
+    const base = scale[Math.min(scale.length - 1, Math.max(0, step))];
+    playMarimba(ac, base, 0, 0.2, 0.14);
+    playMarimba(ac, base * 1.5, 0.06, 0.26, 0.11);
+  },
+
   gameOver(ac) {
     const notes = [
       [392.0, 0.00, 0.16],
@@ -370,6 +426,37 @@ function bindGestureUnlock() {
 }
 
 bindGestureUnlock();
+
+/* ---------------- Vibration (Android; iPhone browsers ignore it) ---------------- */
+const HAPTICS = {
+  wrong: 30,
+  chalkWrong: 30,
+  phraseMiss: 40,
+  cardReject: 20,
+  lose: [60, 40, 60],
+  phraseLose: [60, 40, 60],
+  gameOver: [60, 40, 60],
+  mineBoom: [80, 40, 120],
+  win: [20, 40, 20, 40, 40],
+  pangram: [20, 40, 20, 40, 40],
+  phraseWin: [20, 40, 20, 40, 40],
+  mineWin: [20, 40, 20, 40, 40],
+  fgWin: [20, 40, 20, 40, 40],
+};
+
+export function canVibrate() {
+  return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+}
+
+function buzz(name) {
+  const pattern = HAPTICS[name];
+  if (!pattern || !canVibrate() || !storage.getSettings().vibrate) return;
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // Some browsers refuse vibration without a recent tap
+  }
+}
 
 export const audio = {
   isMuted() {
@@ -418,7 +505,9 @@ export const audio = {
     return true;
   },
 
-  play(name) {
+  /** @param {string} name @param {object} [opts] passed to sounds that take options (e.g. pitch) */
+  play(name, opts) {
+    buzz(name);
     if (muted) return;
     const synth = SOUNDS[name];
     if (!synth) return;
@@ -428,7 +517,7 @@ export const audio = {
       ac.resume().catch(() => {});
     }
     try {
-      synth(ac);
+      synth(ac, opts || {});
     } catch {
       // Ignore synthesis errors in restricted environments
     }

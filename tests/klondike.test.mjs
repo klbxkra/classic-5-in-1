@@ -158,3 +158,65 @@ test('Draw 3 fans only the cards from the last draw, and undo brings the fan bac
   g.draw();
   assert.equal(g.fan, 0);
 });
+
+test('Vegas scoring: the deal costs 52, foundations pay 5, and the deck goes round a limited number of times', () => {
+  const g1 = new KlondikeGame({ deck: shuffledDeck(mulberry32(3)), drawCount: 1, scoring: 'vegas' });
+  assert.equal(g1.score, -52);
+  assert.equal(g1.maxPasses, 0);
+  for (let i = 0; i < 24; i++) g1.draw();
+  assert.equal(g1.canDraw(), false, 'Draw 1 Vegas: one time through');
+  const g3 = new KlondikeGame({ deck: shuffledDeck(mulberry32(3)), drawCount: 3, scoring: 'vegas' });
+  assert.equal(g3.maxPasses, 2);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < 8; i++) g3.draw();
+    if (pass < 2) {
+      assert.ok(g3.canDraw());
+      g3.draw();
+    }
+  }
+  assert.equal(g3.canDraw(), false, 'Draw 3 Vegas: three times through');
+  assert.equal(g3.score, -52, 'no recycle penalty in Vegas');
+  const saved = KlondikeGame.fromJSON(JSON.parse(JSON.stringify(g3.toJSON())));
+  assert.equal(saved.scoring, 'vegas');
+  assert.equal(saved.canDraw(), false);
+
+  for (let s = 1; s < 3000; s++) {
+    const g = new KlondikeGame({ deck: shuffledDeck(mulberry32(s)), scoring: 'vegas' });
+    const i = g.tableau.findIndex((col) => rankOf(col[col.length - 1].id ?? col[col.length - 1]) === 1);
+    if (i < 0) continue;
+    assert.equal(g.move({ pile: 'tableau', index: i }, { pile: 'foundation' }).ok, true);
+    assert.equal(g.score, -47, 'a card to a foundation pays 5; turning a card pays nothing');
+    return;
+  }
+  assert.fail('no deal with an Ace showing');
+});
+
+test('automatic moves undo together with the move that set them off', () => {
+  for (let s = 1; s < 5000; s++) {
+    const g = new KlondikeGame({ deck: shuffledDeck(mulberry32(s)) });
+    const ace = g.tableau.findIndex((col) => rankOf(col[col.length - 1].id ?? col[col.length - 1]) === 1);
+    if (ace < 0) continue;
+    let move = null;
+    for (let i = 1; i < 7 && !move; i++) {
+      if (i === ace) continue;
+      for (let j = 0; j < 7; j++) {
+        if (j !== ace && g.canMove({ pile: 'tableau', index: i }, { pile: 'tableau', index: j })) {
+          move = [i, j];
+          break;
+        }
+      }
+    }
+    if (!move) continue;
+    const before = JSON.stringify(g.toJSON());
+    g.move({ pile: 'tableau', index: move[0] }, { pile: 'tableau', index: move[1] });
+    assert.equal(g.move({ pile: 'tableau', index: ace }, { pile: 'foundation' }, { auto: true }).ok, true);
+    g.undo();
+    const after = g.toJSON();
+    const b = JSON.parse(before);
+    assert.deepEqual(after.tableau, b.tableau);
+    assert.deepEqual(after.foundations, b.foundations);
+    assert.equal(g.undos, 1);
+    return;
+  }
+  assert.fail('no suitable deal found');
+});

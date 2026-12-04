@@ -128,3 +128,45 @@ test('undoing auto notes only restores notes; repeated numbers are reported as c
   const clashes = g.conflicts();
   assert.ok(clashes.has(open) && clashes.has(given));
 });
+
+test('a mistake limit ends the puzzle; restart gives the same puzzle back', () => {
+  const p = generatePuzzle('easy', mulberry32(21));
+  const g = new SudokuGame({ ...p, mistakeLimit: 3 });
+  const open = p.puzzle.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  for (let k = 0; k < 3; k++) {
+    const i = open[k];
+    const wrong = p.solution[i] === 9 ? 1 : p.solution[i] + 1;
+    g.setValue(i, wrong);
+    assert.equal(g.status, k < 2 ? 'playing' : 'lost');
+  }
+  assert.equal(g.setValue(open[3], p.solution[open[3]]).ok, false, 'no more moves once lost');
+  const saved = SudokuGame.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
+  assert.equal(saved.status, 'lost');
+  assert.equal(saved.mistakeLimit, 3);
+  const again = g.restart();
+  assert.equal(again.status, 'playing');
+  assert.equal(again.mistakes, 0);
+  assert.equal(again.mistakeLimit, 3);
+  assert.deepEqual(again.values, p.puzzle);
+
+  const free = new SudokuGame(p);
+  for (let k = 0; k < 5; k++) free.setValue(open[k], p.solution[open[k]] === 9 ? 1 : p.solution[open[k]] + 1);
+  assert.equal(free.status, 'playing', 'no limit by default');
+});
+
+test('a full grid with a wrong number is spotted; finished units are counted', () => {
+  const p = generatePuzzle('easy', mulberry32(22));
+  const g = new SudokuGame(p);
+  const start = g.completedUnitCount();
+  assert.ok(start < 27);
+  const open = p.puzzle.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  const last = open.pop();
+  for (const i of open) g.setValue(i, p.solution[i]);
+  assert.equal(g.isFullButWrong(), false);
+  g.setValue(last, p.solution[last] === 9 ? 1 : p.solution[last] + 1);
+  assert.equal(g.isFullButWrong(), true);
+  assert.ok(g.completedUnitCount() < 27 && g.completedUnitCount() >= 24);
+  g.setValue(last, p.solution[last]);
+  assert.equal(g.status, 'won');
+  assert.equal(g.completedUnitCount(), 27);
+});

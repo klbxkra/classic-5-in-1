@@ -16,7 +16,7 @@
       <div class="kl-group" role="group" aria-label="Cards per draw">
         <button type="button" class="kl-seg is-active" data-draw="1">Draw 1</button>
         <button type="button" class="kl-seg" data-draw="3">Draw 3</button>
-        <button type="button" class="kl-seg kl-winnable" id="kl-winnable" aria-pressed="true" title="Only deal games that can be won">Winnable</button>
+        <button type="button" class="kl-seg" id="kl-options" aria-haspopup="dialog" title="Table options">⚙︎ Options</button>
       </div>
       <div class="kl-info" aria-live="off">
         <span>Score <strong id="kl-score">0</strong></span>
@@ -56,6 +56,41 @@
       <button type="button" class="btn btn-primary" id="kl-again">Deal again</button>
     </div>
   </main>
+
+  <div class="shell-modal-backdrop kl-options-backdrop" id="kl-options-dialog" role="dialog" aria-modal="true" aria-labelledby="kl-options-title" hidden>
+    <div class="shell-modal kl-options-modal">
+      <div class="shell-modal-header">
+        <h2 class="shell-modal-title" id="kl-options-title">Table options</h2>
+        <button type="button" class="shell-modal-close" id="kl-options-close" aria-label="Close options">×</button>
+      </div>
+      <div class="shell-modal-body settings-body">
+        <div class="set-row">
+          <div class="set-copy"><span class="set-label">Winnable deals</span><span class="set-hint">Every new deal is checked and can be won.</span></div>
+          <label class="set-switch"><input type="checkbox" id="kl-winnable" aria-label="Winnable deals"><span class="set-slider" aria-hidden="true"></span></label>
+        </div>
+        <div class="set-row">
+          <div class="set-copy"><span class="set-label">Auto-move safe cards</span><span class="set-hint">Cards no column could still need go home by themselves.</span></div>
+          <label class="set-switch"><input type="checkbox" id="kl-automove" aria-label="Auto-move safe cards"><span class="set-slider" aria-hidden="true"></span></label>
+        </div>
+        <div class="set-row">
+          <div class="set-copy"><span class="set-label">Scoring</span><span class="set-hint">Vegas: the deal costs 52, each card home earns 5, and the deck goes round once (Draw 1) or three times (Draw 3). Changing it starts a new deal.</span></div>
+          <div class="set-seg" role="radiogroup" aria-label="Scoring">
+            <button type="button" role="radio" data-scoring="standard">Standard</button>
+            <button type="button" role="radio" data-scoring="vegas">Vegas</button>
+          </div>
+        </div>
+        <div class="set-row kl-backs-row">
+          <div class="set-copy"><span class="set-label">Card back</span></div>
+          <div class="kl-backs" role="radiogroup" aria-label="Card back">
+            <button type="button" role="radio" class="kl-back-swatch" data-back="navy" aria-label="Navy"></button>
+            <button type="button" role="radio" class="kl-back-swatch" data-back="crimson" aria-label="Crimson"></button>
+            <button type="button" role="radio" class="kl-back-swatch" data-back="forest" aria-label="Forest"></button>
+            <button type="button" role="radio" class="kl-back-swatch" data-back="plum" aria-label="Plum"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="./app.js"></script>
 </body>

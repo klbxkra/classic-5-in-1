@@ -913,6 +913,22 @@
   }
 }
 
+/* Portrait phones: the word gets the full width, so long words keep full-size letters;
+   the drawing sits under it, beside the misses and the hint button */
+@media (max-width: 679px) and (orientation: portrait) {
+  .hm-stage-grid {
+    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-areas: 'word word' 'art wrong' 'art action';
+    gap: 0.35rem 0.5rem;
+  }
+  .hm-word-column { display: contents; }
+  .hm-word { grid-area: word; justify-self: center; }
+  .hm-gallows-wrap { grid-area: art; }
+  .hm-wrong-bar { grid-area: wrong; justify-self: center; margin: 0; }
+  .hm-action-row { grid-area: action; justify-self: center; margin: 0; }
+  .hm-svg { width: 104px; height: 92px; }
+}
+
 /* Short portrait phones (iPhone SE class) */
 @media (max-height: 700px) and (orientation: portrait) {
   .hm-app {
@@ -988,8 +1004,8 @@
 
 /* The narrowest phones (320 wide): mode and stats share a row, keys may shrink to fit */
 @media (max-width: 359px) {
-  .hm-stage-grid { grid-template-columns: 88px minmax(0, 1fr); }
-  .hm-svg { width: 88px; height: 78px; }
+  .hm-stage-grid { grid-template-columns: 84px minmax(0, 1fr); }
+  .hm-svg { width: 84px; height: 74px; }
   .hm-hint-btn { white-space: nowrap; }
   .hm-topbar { flex-wrap: nowrap; gap: 0.3rem; justify-content: space-between; }
   .hm-mode-btn { padding: 4px 6px; white-space: nowrap; }

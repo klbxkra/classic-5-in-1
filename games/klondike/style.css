@@ -75,13 +75,28 @@ html[data-colorblind] {
   color: #dcfce7;
 }
 
-.kl-winnable::before {
-  content: '✓ ';
-  opacity: 0;
+/* ---------- Options dialog ---------- */
+.kl-options-modal {
+  width: min(440px, calc(100vw - 1.5rem));
 }
 
-.kl-winnable[aria-pressed='true']::before {
-  opacity: 1;
+.kl-backs {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.kl-back-swatch {
+  width: 30px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.kl-back-swatch.is-active {
+  outline: 3px solid #fde047;
+  outline-offset: 2px;
 }
 
 .kl-info {
@@ -221,6 +236,16 @@ html[data-colorblind] {
   transition: none;
 }
 
+.kl-card.kl-ghost {
+  pointer-events: none;
+  animation: klGhost 500ms ease-out forwards;
+}
+
+@keyframes klGhost {
+  from { opacity: 0.55; }
+  to { opacity: 0; }
+}
+
 .kl-card.is-dragging {
   cursor: grabbing;
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.2);
@@ -310,15 +335,43 @@ html[data-colorblind] {
   font-size: 0.7em;
 }
 
-/* Back of a card: navy with a gold lattice */
-.kl-card.is-down {
-  cursor: default;
+/* Back of a card: a gold lattice over the chosen colour (Options → Card back) */
+.kl-app,
+.kl-back-swatch {
+  --kl-back-1: #1e3a8a;
+  --kl-back-2: #172554;
+}
+
+.kl-app[data-back='crimson'],
+.kl-back-swatch[data-back='crimson'] {
+  --kl-back-1: #9f1239;
+  --kl-back-2: #4c0519;
+}
+
+.kl-app[data-back='forest'],
+.kl-back-swatch[data-back='forest'] {
+  --kl-back-1: #15803d;
+  --kl-back-2: #052e16;
+}
+
+.kl-app[data-back='plum'],
+.kl-back-swatch[data-back='plum'] {
+  --kl-back-1: #7e22ce;
+  --kl-back-2: #3b0764;
+}
+
+.kl-card.is-down,
+.kl-back-swatch {
   background:
     radial-gradient(circle at 50% 50%, rgba(253, 224, 71, 0.25) 0 18%, transparent 19%),
     repeating-linear-gradient(45deg, rgba(253, 224, 71, 0.16) 0 2px, transparent 2px 9px),
     repeating-linear-gradient(-45deg, rgba(253, 224, 71, 0.16) 0 2px, transparent 2px 9px),
-    linear-gradient(160deg, #1e3a8a, #172554);
+    linear-gradient(160deg, var(--kl-back-1), var(--kl-back-2));
   box-shadow: inset 0 0 0 3px #f8fafc, inset 0 0 0 4px #1e293b, 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.kl-card.is-down {
+  cursor: default;
 }
 
 .kl-card.is-down > * {

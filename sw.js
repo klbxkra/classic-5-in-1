@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v10';
+const CACHE_NAME = 'classic-arcade-v11';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
