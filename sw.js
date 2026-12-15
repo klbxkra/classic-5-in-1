@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v11';
+const CACHE_NAME = 'classic-arcade-v12';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -133,7 +133,10 @@ self.addEventListener('message', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+    // Other apps can share this web address, so only clear out our own old copies
+    await Promise.all(keys
+      .filter((key) => /^classic-(5in1|arcade)-/.test(key) && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
