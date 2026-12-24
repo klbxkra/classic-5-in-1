@@ -86,6 +86,14 @@ function buildWave(counts) {
   return queue;
 }
 
+// Give a new defender a few scouts to practice on before the first specialist.
+// Spacing also puts the two specialists on different arrival pads.
+function trainingWave(type) {
+  const wave = Array(ENEMIES_PER_STAGE).fill('scout');
+  wave[4] = wave[11] = type;
+  return wave;
+}
+
 export const STAGES = [
   {
     id: 1,
@@ -105,7 +113,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ scout: 14, raider: 2, gunner: 0, heavy: 0 }),
+    wave: trainingWave('raider'),
   },
   {
     id: 2,
@@ -125,7 +133,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ scout: 11, raider: 3, gunner: 0, heavy: 2 }),
+    wave: trainingWave('heavy'),
   },
   {
     id: 3,
@@ -145,7 +153,7 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ scout: 11, raider: 3, gunner: 2, heavy: 0 }),
+    wave: trainingWave('gunner'),
   },
   {
     id: 4,
@@ -285,7 +293,8 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ scout: 2, raider: 5, gunner: 4, heavy: 5 }),
+    boss: true,
+    wave: [...buildWave({ scout: 2, raider: 5, gunner: 4, heavy: 4 }), 'siege'],
   },
   {
     id: 11,
@@ -385,7 +394,8 @@ export const STAGES = [
       '.............',
       '......E......',
     ],
-    wave: buildWave({ scout: 2, raider: 6, gunner: 5, heavy: 3 }),
+    boss: true,
+    wave: [...buildWave({ scout: 2, raider: 6, gunner: 5, heavy: 2 }), 'viper'],
   },
   {
     id: 16,

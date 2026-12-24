@@ -3,7 +3,8 @@ import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { blocks } from '../../shared/share.js';
-import { CHALLENGES, challengeGame, starsFor } from './challenges.js';
+import { updateRecords, practice, settle, balance } from './club.js';
+import { CHALLENGES, CHAPTERS, chapterOf, challengeGame, goalLabel, goalMet, starsFor } from './challenges.js';
 import { search } from './search.js';
 import {
   KlondikeGame,
@@ -31,7 +32,7 @@ const HELP_HTML = `
     <li><strong>Options:</strong> winnable deals (on by default: every deal has been checked and can be won), auto-move safe cards, Vegas scoring and the card back.</li>
     <li><strong>Scoring:</strong> +10 to a foundation, +5 from the deck to a column, +5 for turning a card, −15 for taking a card back off a foundation, −100 (Draw 1) or −20 (Draw 3) each time you go through the deck again, plus a time bonus when you win. <em>Vegas:</em> the deal costs 52, each card home earns 5, and the deck goes round once (Draw 1) or three times (Draw 3).</li>
     <li><strong>Daily:</strong> one shared Draw 1 deal a day that is always winnable. <em>New</em> during a daily gives it up.</li>
-    <li>Choose <strong>★ Challenges</strong> in free play for six fixed deals. Try to beat par and win without hints or undo. Every draw, recycle, undo, redo and automatic move counts. Restart a deal in Options.</li>
+    <li>Choose <strong>★ Challenges</strong> in free play for 18 deals, practice, records, numbered games and a Vegas series. Win, meet par and complete the listed goal for three stars. Every draw, recycle, undo, redo and automatic move counts. Restart a deal in Options.</li>
   </ul>
   <h3>Keyboard</h3>
   <ul>
@@ -135,7 +136,7 @@ const prefs = {
   },
   get back() {
     const b = storage.get('klondike:back', 'navy');
-    return ['navy', 'crimson', 'forest', 'plum'].includes(b) ? b : 'navy';
+    return ['navy', 'crimson', 'forest', 'plum', 'amber'].includes(b) ? b : 'navy';
   },
   set back(v) {
     storage.set('klondike:back', v);
@@ -152,6 +153,12 @@ function saveProgress(force = false) {
   lastSave = now;
   const data = { ...game.toJSON({ history: game.status === 'playing' }), started };
   if (daily) storage.set('klondike:daily', { key: daily.key, game: data });
+  else if (challenge?.series) {
+    if (game.status === 'playing') {
+      challenge.series.game = data;
+      storage.set(seriesKey, challenge.series);
+    }
+  } else if (challenge?.numbered) storage.set(numberKey, { seed: challenge.seed, game: data });
   else if (challenge) storage.set(challengeKey(challenge), data);
   else storage.set('klondike:current', data);
 }
@@ -170,6 +177,7 @@ function recordWin() {
     bestStreak: streak,
     extra: {
       streak,
+      ...(!daily ? { byRules: updateRecords(x.byRules, game, true) } : {}),
       ...(vegas ? { vegasBest: x.vegasBest == null ? game.score : Math.max(Number(x.vegasBest), game.score) } : {}),
       draw3Wins: (Number(x.draw3Wins) || 0) + (game.drawCount === 3 ? 1 : 0),
       noUndoWins: (Number(x.noUndoWins) || 0) + (game.undos === 0 ? 1 : 0),
@@ -180,7 +188,9 @@ function recordWin() {
 
 function recordLoss() {
   const prev = storage.getGameStats(GAME_ID);
-  storage.updateGameStats(GAME_ID, { gamesPlayed: (prev.gamesPlayed || 0) + 1, extra: { streak: 0 } });
+  storage.updateGameStats(GAME_ID, { gamesPlayed: (prev.gamesPlayed || 0) + 1, extra: {
+    streak: 0, ...(!daily ? { byRules: updateRecords(prev.extra.byRules, game, false) } : {}),
+  } });
 }
 
 // ---------- Cards ----------
@@ -318,6 +328,7 @@ function layoutCards() {
     const top = i === game.waste.length - 1;
     cardInfo[id] = {
       src: top ? { pile: 'waste' } : null,
+      covered: !top && fromTop < fanCount,
       strip: geo.side && !top ? pos.waste.fan.dy : 0,
       x: pos.waste.x + k * pos.waste.fan.dx,
       y: pos.waste.y + k * pos.waste.fan.dy,
@@ -362,6 +373,7 @@ function render({ animate = true, layoutOnly = false } = {}) {
       el.style.zIndex = String(info.z);
       if (!animate) el.style.transform = t;
     }
+    el.classList.toggle('is-covered', Boolean(info.covered));
     el.classList.toggle('is-stacked', Boolean(info.strip));
     if (info.strip) el.style.setProperty('--kl-strip', `${Math.max(8, info.strip - 2)}px`);
     el.classList.toggle('is-down', !info.up);
@@ -382,16 +394,21 @@ function render({ animate = true, layoutOnly = false } = {}) {
   els.stock.classList.toggle('is-empty', !n);
   els.stock.classList.toggle('can-recycle', recycle);
   els.count.textContent = n || (recycle ? 'Recycle' : game.waste.length ? 'Limit' : 'Empty');
-  els.stock.setAttribute('aria-label', n ? `Stock: ${n} cards, draw` : recycle ? 'Recycle waste into stock' : stockMessage());
+  const cost = game.scoring === 'vegas' ? (game.maxPasses - game.passes) + ' left' : game.drawCount === 1 ? '−100' : '−20';
+  if (recycle) els.count.innerHTML = 'Recycle<small>' + cost + '</small>';
+  els.stock.setAttribute('aria-label', n ? `Stock: ${n} cards, draw` : recycle ? 'Recycle waste into stock · ' + cost : stockMessage());
   els.stock.title = els.stock.getAttribute('aria-label');
   renderHud();
 }
 
 function renderHud() {
   els.score.textContent = fmtScore(game);
-  els.moves.textContent = challenge ? `${game.moves}/${challenge.par}` : String(game.moves);
+  els.moves.textContent = challenge?.par ? `${game.moves}/${challenge.par}` : String(game.moves);
   els.home.textContent = `${game.foundationCount()}/52`;
   els.pass.textContent = game.scoring === 'vegas' ? `Pass ${game.passes + 1}/${game.maxPasses + 1}` : '';
+  if (challenge?.flips) els.pass.textContent = `Flips ${game.firstFlips}/${challenge.flips}`;
+  if (challenge?.passes) els.pass.textContent = `Pass ${game.passes + 1}/${challenge.passes}`;
+  if (challenge?.series) els.pass.textContent = `Hand ${challenge.hand + 1}/5 · Total ${balance(challenge.series) + (game.status === 'playing' ? game.score : 0)}`;
   els.time.textContent = fmtTime(game.elapsed);
   els.drawSegs.forEach((b) => {
     const active = Number(b.dataset.draw) === game.drawCount;
@@ -408,18 +425,21 @@ function renderHud() {
   els.undo.disabled = game.status !== 'playing' || game.history.length === 0;
   els.redo.disabled = game.status !== 'playing' || game.future.length === 0;
   els.hint.disabled = game.status !== 'playing';
-  const won = game.status === 'won';
+  const won = game.status !== 'playing';
   els.result.hidden = !won;
   if (won) {
-    els.resultTitle.textContent = challenge ? `${challenge.name} · ${starLabel(starsFor(game, challenge))}` : 'You won!';
+    els.resultTitle.textContent = challenge?.par ? `${challenge.name} · ${starLabel(starsFor(game, challenge))}` : 'You won!';
     els.resultSub.textContent = `${fmtTime(game.elapsed)} · ${game.moves} moves · score ${game.scoring === 'vegas' ? fmtScore(game) : game.score.toLocaleString()}`;
-    if (challenge) {
-      const goals = [game.moves <= challenge.par ? 'Par met' : 'Over par', game.hints || game.undos ? 'Assisted' : 'Unassisted'];
+    if (challenge?.series) {
+      els.resultTitle.textContent = challenge.series.scores.length === 5 ? 'Series complete' : 'Hand banked';
+      els.resultSub.textContent = 'Balance · ' + balance(challenge.series) + ' points';
+    } else if (challenge?.par) {
+      const goals = [game.moves <= challenge.par ? 'Par met' : 'Over par', (goalMet(game, challenge) ? '✓ ' : '✗ ') + goalLabel(challenge)];
       els.resultSub.textContent = `${game.moves} moves · ${goals.join(' · ')}`;
     }
-    els.again.textContent = challenge ? 'Challenges' : daily ? 'Free play' : 'Deal again';
+    els.again.textContent = challenge?.series ? 'Scorecard' : challenge ? 'Challenges' : daily ? 'Free play' : 'Deal again';
   }
-  shell.setStatusText(daily ? dailyLabel(daily) : challenge ? `${challenge.name} · Par ${challenge.par}` : `Draw ${game.drawCount}${game.scoring === 'vegas' ? ' · Vegas' : ''}`);
+  shell.setStatusText(daily ? dailyLabel(daily) : challenge ? challenge.name : `Draw ${game.drawCount}${game.scoring === 'vegas' ? ' · Vegas' : ''}`);
 }
 
 function say(text, ms = 1800) {
@@ -587,14 +607,15 @@ function autoFinish() {
 function win() {
   stopTimer();
   audio.play('mineWin');
-  if (challenge) {
+  if (challenge?.series) closeHand();
+  else if (challenge?.par) {
     const key = challengeKey(challenge) + ':best';
     const best = storage.get(key, {});
     storage.set(key, {
       stars: Math.max(best.stars || 0, starsFor(game, challenge)),
       moves: Math.min(best.moves ?? Infinity, game.moves),
     });
-  } else recordWin();
+  } else if (!challenge) recordWin();
   saveProgress(true);
   renderHud();
   celebrate();
@@ -615,6 +636,13 @@ function celebrate() {
   const winner = game;
   if (document.documentElement.hasAttribute('data-reduce-motion')) return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (challenge?.par && starsFor(game, challenge) === 3) {
+    els.result.animate([
+      { boxShadow: '0 0 0 0 #facc1500' },
+      { boxShadow: '0 0 24px 3px #facc1599', borderColor: '#fde68a' },
+      { boxShadow: '0 0 0 0 #facc1500' },
+    ], { duration: 1100, iterations: 2 });
+  }
   const order = [];
   for (let r = 13; r >= 1; r--) for (let s = 0; s < 4; s++) order.push(s * 13 + r - 1);
   order.forEach((id, i) => {
@@ -698,9 +726,10 @@ function targetElement(dest, id) {
 function showHint() {
   if (busy || drag || game.status !== 'playing') return;
   clearHint();
-  say('Looking for a move…', 0);
-  runSearch({ position: game.toJSON({ history: false }) }, (action) => {
-    hint = action ? actionHint(game, action) : tacticalHint(game);
+  const solver = byId('solver').checked;
+  const display = (action) => {
+    const label = action ? 'Winning path' : solver ? 'Suggestion' : 'Visible tip';
+    hint = action ? actionHint(game, action) : tacticalHint(game, { visibleOnly: !solver });
     if (!hint) {
       say(noMovesText(), 3000);
       audio.play('wrong');
@@ -711,7 +740,7 @@ function showHint() {
     audio.play('hint');
     if (hint.draw) {
       els.stock.classList.add('is-target');
-      say(game.stock.length ? 'Draw from the deck' : 'Tap ↻ Recycle to turn the pile over', 4000);
+      say(label + (game.stock.length ? ' · Draw from the deck' : ' · Tap ↻ Recycle'), 4000);
     } else {
       const { src, dest } = hint;
       const ids = game.cardsAt(src);
@@ -721,10 +750,13 @@ function showHint() {
       const target = !col ? 'foundation' : col.length ? cardLabel(col[col.length - 1].id) : 'empty column';
       const below = src.pile === 'tableau' ? game.tableau[src.index][(src.card ?? game.tableau[src.index].length - 1) - 1] : null;
       const reason = below && !below.up ? ' · Reveal a card' : src.pile === 'foundation' ? ' · Build a new run' : '';
-      say(`${cardLabel(ids[0])}${ids.length > 1 ? ' run' : ''} → ${target}${reason}`, 4000);
+      say(`${label} · ${cardLabel(ids[0])}${ids.length > 1 ? ' run' : ''} → ${target}${reason}`, 4000);
     }
     hintTimer = window.setTimeout(clearHint, 4000);
-  });
+  };
+  if (!solver) return display(null);
+  say('Checking for a winning path…', 0);
+  runSearch({ position: game.toJSON({ history: false }) }, display);
 }
 
 // ---------- Dragging ----------
@@ -1011,60 +1043,182 @@ function resumeOrDeal() {
 }
 
 // ---------- Challenge selection ----------
+const seriesKey = 'klondike:series';
+const numberKey = 'klondike:numbered';
+const byId = (id) => document.getElementById('kl-' + id);
 const challengeKey = (level) => `klondike:challenge:${level.seed}`;
 const starLabel = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const numbered = (seed) => ({ name: 'Deal #' + seed, numbered: true, seed, drawCount: 1 });
+const isNumber = (seed) => Number.isInteger(seed) && seed > 0 && seed <= 999999;
+function seriesLevel(series) {
+  const hand = series.scores.length;
+  return { series, hand, name: 'Vegas ' + (hand + 1) + '/5', scoring: 'vegas', drawCount: 3 };
+}
 
-function switchChallenge(level) {
+function switchChallenge(level, restart = false) {
   if (busy || drag || daily) return;
+  if (restart && !window.confirm('Reset this attempt? Your best result will be kept.')) return;
   els.levels.close();
-  if (level === challenge && game?.status === 'playing') return;
+  if (!restart && level === challenge && game?.status === 'playing') return;
   saveProgress(true);
   clearHint();
   challenge = level;
   const url = new URL(location.href);
-  if (level) url.searchParams.set('challenge', level.seed);
-  else url.searchParams.delete('challenge');
+  for (const k of ['challenge', 'deal', 'series']) url.searchParams.delete(k);
+  if (level?.series) url.searchParams.set('series', '1');
+  else if (level) url.searchParams.set(level.numbered ? 'deal' : 'challenge', level.seed);
   history.replaceState(history.state, '', url);
-  if (!level) {
-    resumeOrDeal();
-    return;
-  }
-  const saved = storage.get(challengeKey(level));
-  if (saved?.status === 'playing') resume(saved);
+  if (!level) return resumeOrDeal();
+  const data = level.numbered ? storage.get(numberKey) : null;
+  const saved = level.series ? level.series.game : level.numbered
+    ? (data?.seed === level.seed ? data.game : null) : storage.get(challengeKey(level));
+  if (!restart && saved?.status === 'playing') resume(saved);
   else {
-    setGame(challengeGame(level));
+    setGame(level.series ? new KlondikeGame(level) : challengeGame(level));
     saveProgress(true);
     dealAnimation();
   }
 }
 
+function showSection(name) {
+  for (const tab of els.levels.querySelectorAll('[data-view]')) {
+    const active = name === tab.dataset.view;
+    tab.setAttribute('aria-pressed', String(active));
+    byId(tab.dataset.view).hidden = !active;
+  }
+  els.levels.querySelector('.shell-modal-body').scrollTop = 0;
+}
+for (const tab of els.levels.querySelectorAll('[data-view]')) {
+  tab.onclick = () => showSection(tab.dataset.view);
+}
+
+function renderMap() {
+  els.levelList.replaceChildren();
+  let total = 0;
+  CHAPTERS.forEach((title, chapter) => {
+    const heading = document.createElement('h3');
+    heading.textContent = (chapter + 1) + ' · ' + title;
+    els.levelList.append(heading);
+    CHALLENGES.filter((_, i) => chapterOf(i) === chapter).forEach((level, i) => {
+      const key = challengeKey(level);
+      const best = storage.get(key + ':best', {});
+      const saved = storage.get(key);
+      const active = saved?.status === 'playing' && saved.moves > 0;
+      const row = document.createElement('div');
+      row.className = 'kl-level-row';
+      const button = document.createElement('button');
+      button.className = 'kl-level';
+      button.setAttribute('aria-current', String(challenge === level));
+      const mode = level.scoring === 'vegas' ? 'Vegas · ' : '';
+      const stars = Math.max(0, Math.min(3, Number(best.stars) || 0));
+      total += stars;
+      const last = best.moves ? ' · Best ' + Number(best.moves) : '';
+      button.innerHTML = `<span><strong>${chapter * 6 + i + 1}. ${level.name}</strong>
+        <small>${mode}Draw ${level.drawCount} · Par ${level.par}${last}</small>
+        <small>${active ? 'Resume · ' : ''}${goalLabel(level)}</small></span>
+        <span aria-label="${stars} of 3 stars">${starLabel(stars)}</span>`;
+      button.onclick = () => switchChallenge(level);
+      row.append(button);
+      if (active) {
+        const retry = document.createElement('button');
+        retry.className = 'kl-btn';
+        retry.textContent = '↺';
+        retry.setAttribute('aria-label', 'Retry ' + level.name);
+        retry.onclick = () => switchChallenge(level, true);
+        row.append(retry);
+      }
+      els.levelList.append(row);
+    });
+  });
+  byId('stars').textContent = total + ' / 54 stars';
+}
+
+function renderClub() {
+  const series = storage.get(seriesKey, { scores: [] });
+  const count = series.scores.length;
+  const playing = challenge?.series && game.status === 'playing';
+  byId('number').value = storage.get(numberKey)?.seed || 1;
+  byId('link').textContent = '';
+  byId('ledger').textContent = (count === 5 ? 'Final' : 'Banked') + ' · ' + balance(series) +
+    ' points · ' + count + '/5 hands' + (count ? ' (' + series.scores.join(', ') + ')' : '') +
+    (series.game ? ' · Current hand ' + series.game.score : '');
+  byId('bank').hidden = !playing;
+  byId('bank').textContent = 'Bank ' + game.score + ' points';
+  byId('series').textContent = series.game ? 'Resume hand' : count && count < 5 ? 'Next hand' : 'Start series';
+  byId('series').onclick = () => {
+    if (playing) return els.levels.close();
+    switchChallenge(seriesLevel(count === 5 ? { scores: [] } : series));
+  };
+  const records = storage.getGameStats(GAME_ID).extra.byRules || {};
+  const rows = ['standard1','standard3','vegas1','vegas3'].map((key) => {
+    const r = records[key];
+    return `<tr><td>${key.startsWith('vegas') ? 'Vegas' : 'Standard'} · ${key.at(-1)}</td>
+      <td>${Number(r?.wins || 0)}/${Number(r?.played || 0)}</td>
+      <td>${r?.time != null ? fmtTime(Number(r.time)) : '—'}</td><td>${Number(r?.moves) || '—'}</td></tr>`;
+  });
+  byId('records').innerHTML = `<h3>Free play</h3><table><thead><tr><th>Rules · draw</th><th>Wins / plays</th><th>Time</th><th>Moves</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table><p>Best time and fewest moves since this update. Earlier results remain in Stats.</p>`;
+}
+
+function closeHand() {
+  const { series, hand } = challenge;
+  challenge.series = settle(series, hand, game.score);
+  storage.set(seriesKey, challenge.series);
+}
+byId('bank').onclick = () => {
+  if (!challenge?.series || game.status !== 'playing' || !window.confirm('End this hand and bank ' + game.score + ' points?')) return;
+  closeHand();
+  game.status = 'banked';
+  stopTimer();
+  render();
+  renderClub();
+};
+
+byId('number-form').onsubmit = (e) => {
+  e.preventDefault();
+  const seed = byId('number').valueAsNumber;
+  if (!isNumber(seed)) return;
+  openNumber(seed);
+};
+
+function openNumber(seed) {
+  const previous = storage.get(numberKey);
+  if (previous?.seed !== seed && previous?.game.status === 'playing' && previous.game.moves &&
+      !window.confirm('Replace your previous numbered deal?')) {
+    if (!game) switchChallenge(numbered(previous.seed));
+    return;
+  }
+  switchChallenge(numbered(seed));
+}
+byId('copy').onclick = async () => {
+  if (!byId('number-form').reportValidity()) return;
+  const url = location.origin + location.pathname + '?deal=' + byId('number').valueAsNumber;
+  try {
+    await navigator.clipboard.writeText(url);
+    byId('link').textContent = 'Link copied';
+  } catch { byId('link').textContent = url; }
+};
+CHAPTERS.forEach((name, index) => {
+  const button = document.createElement('button');
+  button.className = 'kl-level';
+  button.textContent = 'Try · ' + name;
+  button.onclick = () => practice(byId('practice'), index);
+  byId('lessons').append(button);
+});
 function openChallenges() {
   if (busy || drag || daily) return;
-  els.levelList.replaceChildren();
-  CHALLENGES.forEach((level, i) => {
-    const key = challengeKey(level);
-    const best = storage.get(key + ':best', {});
-    const saved = storage.get(key);
-    const playing = saved?.status === 'playing' && saved.moves > 0;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'kl-level';
-    button.setAttribute('aria-current', String(challenge === level));
-    const mode = level.scoring === 'vegas' ? 'Vegas · ' : '';
-    const caption = playing ? 'Resume · ' : best.moves ? `Best ${Number(best.moves)} · ` : '';
-    const stars = Math.max(0, Math.min(3, Number(best.stars) || 0));
-    button.innerHTML = `<span><strong>${i + 1}. ${level.name}</strong><small>${caption}${mode}Draw ${level.drawCount} · Par ${level.par}</small></span><span aria-label="${stars} of 3 stars">${starLabel(stars)}</span>`;
-    button.addEventListener('click', () => switchChallenge(level));
-    els.levelList.appendChild(button);
-  });
+  clearHint();
+  renderMap();
+  renderClub();
   els.free.hidden = !challenge;
   els.levels.showModal();
+  showSection(challenge?.series || challenge?.numbered ? 'extra' : 'map');
 }
 
 els.challenges.addEventListener('click', openChallenges);
 els.free.addEventListener('click', () => switchChallenge(null));
 els.restart.addEventListener('click', () => {
-  if (busy || daily || drag) return;
+  if (busy || daily || drag || challenge?.series) return;
   if (game.moves && game.status === 'playing') {
     const loss = challenge ? '' : ' This attempt will count as a loss.';
     if (!window.confirm(`Restart this deal from the beginning?${loss}`)) return;
@@ -1114,7 +1268,7 @@ els.drawSegs.forEach((b) => b.addEventListener('click', () => {
 // ---------- Options ----------
 function renderOptions() {
   els.choose.checked = chooseDestination;
-  els.restart.hidden = Boolean(daily);
+  els.restart.hidden = Boolean(daily || challenge?.series);
   document.getElementById('kl-scoring-row').hidden = Boolean(challenge || daily);
   els.winnable.closest('.set-row').hidden = Boolean(challenge || daily);
   els.winnable.checked = prefs.winnable;
@@ -1240,6 +1394,19 @@ window.addEventListener('layoutchange', relayout);
 window.addEventListener('classic5in1:settings', relayout);
 if (typeof ResizeObserver === 'function') new ResizeObserver(relayout).observe(els.table);
 
+byId('solver').checked = storage.get('klondike:solver', true);
+byId('solver').onchange = () => storage.set('klondike:solver', byId('solver').checked);
+for (const name of ['face','felt']) {
+  const control = byId(name);
+  const target = name === 'felt' ? document.body : els.app;
+  control.value = storage.get('klondike:' + name, control.value);
+  target.dataset[name] = control.value;
+  control.onchange = () => {
+    target.dataset[name] = control.value;
+    storage.set('klondike:' + name, control.value);
+  };
+}
+
 // ---------- Boot ----------
 buildCards();
 applyGeometry();
@@ -1254,6 +1421,11 @@ if (daily && !daily.existing) {
 } else {
   const seed = Number(new URL(location.href).searchParams.get('challenge'));
   const level = CHALLENGES.find((c) => c.seed === seed);
-  if (level) switchChallenge(level);
+  const params = new URL(location.href).searchParams;
+  const number = Number(params.get('deal'));
+  const series = storage.get(seriesKey);
+  if (params.has('series') && series && series.scores.length < 5) switchChallenge(seriesLevel(series));
+  else if (isNumber(number)) openNumber(number);
+  else if (level) switchChallenge(level);
   else resumeOrDeal();
 }

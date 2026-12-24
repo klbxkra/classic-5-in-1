@@ -144,6 +144,16 @@
     </p>
   </main>
 
+  <dialog class="ms-stats-dialog" id="ms-retry" aria-labelledby="ms-retry-title">
+    <form method="dialog">
+      <h3 id="ms-retry-title">No verified layout found</h3>
+      <p>The search ran out of time or attempts. Standard boards may require guesses.</p>
+      <button class="ms-meta-btn" value="retry">Retry</button>
+      <button class="ms-meta-btn" value="lower" id="ms-lower">Fewer mines</button>
+      <button class="ms-meta-btn" value="standard">Play standard</button>
+      <button class="ms-meta-btn" value="cancel">Cancel</button>
+    </form>
+  </dialog>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

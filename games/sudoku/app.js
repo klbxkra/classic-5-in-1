@@ -3,7 +3,7 @@ import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { showToast } from '../../shared/toast.js';
-import { SudokuGame, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
+import { SudokuGame, gradePuzzle, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
 
 const GAME_ID = 'sudoku';
 
@@ -14,7 +14,7 @@ const HELP_HTML = `
     <li><strong>Place a number:</strong> tap a square, then a number. Wrong numbers turn red and count as a mistake. In <em>Options</em> (⚙) you can hide mistakes until the grid is full, or end a puzzle at 3 mistakes.</li>
     <li><strong>Notes:</strong> turn on <em>Notes</em> to pencil in small candidates instead. <em>Auto notes</em> fills in every candidate for you. Press and hold a number to pencil it in without switching modes.</li>
     <li><strong>Hint:</strong> fills in the selected square, or the easiest open square if none is selected.</li>
-    <li><strong>Difficulty:</strong> Easy and Medium need only simple steps; Hard needs pairs and box-line tricks; Expert needs longer chains.</li>
+    <li><strong>Difficulty:</strong> Easy and Medium need only simple steps; Hard uses locked candidates, pairs or triples. Expert goes beyond those techniques.</li>
     <li><strong>Daily:</strong> one shared puzzle a day: Easy on Monday and Tuesday, Medium on Wednesday and Thursday, Hard on Friday and Saturday, Expert on Sunday. Your progress and time are saved.</li>
   </ul>
   <h3>Keyboard</h3>
@@ -112,12 +112,18 @@ function saveProgress(force = false) {
 
 function restore(data) {
   const g = SudokuGame.fromJSON(data);
+  // Regrade older fallback puzzles without changing their givens or notes.
+  const level = gradePuzzle(g.puzzle).level;
+  const spec = DIFFICULTIES[g.difficulty];
+  if (level < spec.minLevel || level > spec.maxLevel) {
+    g.difficulty = level === 1 ? 'medium' : level === 4 ? 'expert' : 'hard';
+  }
   hinted = new Set(Array.isArray(data.hinted) ? data.hinted : []);
   return g;
 }
 
 function hasProgress() {
-  return game && game.status === 'playing' && game.values.some((v, i) => v !== game.puzzle[i]);
+  return game && game.status === 'playing' && (game.values.some((v, i) => v !== game.puzzle[i]) || game.notes.some(Boolean));
 }
 
 function recordWin() {
@@ -273,7 +279,11 @@ function render() {
   els.hints.textContent = String(game.hintsUsed);
   els.time.textContent = fmtTime(game.elapsed);
   els.diffLabel.textContent = DIFFICULTIES[game.difficulty]?.label || game.difficulty;
-  els.levels.forEach((b) => b.classList.toggle('is-active', !daily && b.dataset.diff === game.difficulty));
+  els.levels.forEach((b) => {
+    b.disabled = Boolean(daily);
+    b.classList.toggle('is-active', !daily && b.dataset.diff === game.difficulty);
+  });
+  els.newBtn.disabled = Boolean(daily);
   els.notes.setAttribute('aria-pressed', String(notesMode));
   els.notesState.textContent = notesMode ? 'ON' : 'OFF';
   const over = game.status !== 'playing';
@@ -432,7 +442,7 @@ function win() {
       headline: `Solved in ${t}`,
       summary: `${label} · ${t} · ${game.mistakes} mistake${game.mistakes === 1 ? '' : 's'} · ${game.hintsUsed} hint${game.hintsUsed === 1 ? '' : 's'}`,
       grid: `${'⭐'.repeat(['easy', 'medium', 'hard', 'expert'].indexOf(game.difficulty) + 1)} ${game.mistakes === 0 && game.hintsUsed === 0 ? '✨ clean solve' : ''}`.trim(),
-    }, { onFreePlay: () => newPuzzle(storage.get('sudoku:diff', 'medium')) });
+    }, { onFreePlay: returnToFree });
   }
 }
 
@@ -456,56 +466,77 @@ function stopTimer() {
 }
 
 // ---------- Puzzles ----------
+function returnToFree() {
+  if (!daily) return;
+  saveProgress(true);
+  daily = null;
+  leaveDailyUrl();
+  resumeOrNew();
+}
+
+function generate(difficulty) {
+  stopTimer();
+  game = null;
+  els.app.inert = true;
+  els.app.setAttribute('aria-busy', 'true');
+  els.diffLabel.textContent = 'Generating…';
+  let worker;
+  const ready = (p) => {
+    worker?.terminate();
+    game = new SudokuGame({ ...p, mistakeLimit: newLimit() });
+    hinted = new Set();
+    els.app.inert = false;
+    els.app.removeAttribute('aria-busy');
+    showPuzzle();
+  };
+  const fallback = () => ready(generatePuzzle(difficulty, daily?.rng ?? Math.random));
+  try {
+    worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => ready(data);
+    worker.onerror = fallback;
+    worker.postMessage({ difficulty, date: daily?.key });
+  } catch {
+    fallback();
+  }
+}
+
+function showPuzzle() {
+  selected = -1;
+  highlightDigit = 0;
+  revealWrong = false;
+  notesMode = false;
+  saveProgress(true);
+  if (game.status === 'playing') startTimer();
+  render();
+  fit();
+  if (daily && game.status === 'won' && !daily.existing) win();
+}
+
 function newPuzzle(difficulty, { confirmFirst = false } = {}) {
-  if (confirmFirst && !daily && hasProgress()) {
+  if (daily) return;
+  if (confirmFirst && hasProgress()) {
     if (!window.confirm('Start a new puzzle? Your current one will be lost.')) return;
     recordAbandon();
   }
-  if (daily) {
-    saveProgress(true);
-    daily = null;
-    leaveDailyUrl();
-  }
   const diff = DIFFICULTIES[difficulty] ? difficulty : 'medium';
   storage.set('sudoku:diff', diff);
-  const p = generatePuzzle(diff);
-  game = new SudokuGame({ ...p, mistakeLimit: newLimit() });
-  revealWrong = false;
-  hinted = new Set();
-  selected = -1;
-  highlightDigit = 0;
-  saveProgress(true);
-  startTimer();
-  render();
+  generate(diff);
 }
 
 function startDaily() {
   const saved = storage.get('sudoku:daily', null);
-  if (saved && saved.key === daily.key && saved.game) {
+  if (saved?.key === daily.key && saved.game) {
     game = restore(saved.game);
-  } else {
-    const diff = dailyDifficulty(daily.key);
-    const p = generatePuzzle(diff, daily.rng);
-    game = new SudokuGame(p);
-    hinted = new Set();
-  }
-  selected = -1;
-  saveProgress(true);
-  if (game.status === 'playing') startTimer();
-  render();
-  if (game.status === 'won' && !daily.existing) win();
+    showPuzzle();
+  } else generate(dailyDifficulty(daily.key));
 }
 
 function resumeOrNew() {
   const saved = storage.get('sudoku:current', null);
-  if (saved && saved.status === 'playing' && saved.puzzle) {
+  if (saved?.status === 'playing' && saved.puzzle) {
     game = restore(saved);
-    selected = -1;
-    startTimer();
-    render();
-  } else {
-    newPuzzle(storage.get('sudoku:diff', 'medium'));
-  }
+    showPuzzle();
+  } else newPuzzle(storage.get('sudoku:diff', 'medium'));
 }
 
 // ---------- Events ----------
@@ -518,6 +549,7 @@ els.newBtn.addEventListener('click', () => {
   newPuzzle(daily ? storage.get('sudoku:diff', 'medium') : game.difficulty, { confirmFirst: true });
 });
 els.again.addEventListener('click', () => {
+  if (daily) return;
   audio.play('uiClick');
   if (game.status === 'lost') {
     game = game.restart();
@@ -542,7 +574,7 @@ els.notes.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.altKey) return;
+  if (!game || e.metaKey || e.altKey) return;
   if (isHelpOpen() || document.querySelector('.shell-modal-backdrop.is-open')) return;
   const t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;

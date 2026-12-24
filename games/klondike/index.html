@@ -67,9 +67,38 @@
       <form method="dialog"><button class="shell-modal-close" aria-label="Close challenges">×</button></form>
     </div>
     <div class="shell-modal-body">
-      <p>Earn a star for winning, one for finishing at or under par, and one for winning without hints or undo. Each deal saves separately.</p>
-      <div id="kl-level-list"></div>
-      <button type="button" class="kl-btn" id="kl-free">Return to free play</button>
+      <button type="button" class="kl-btn" id="kl-free">↩ Return to free play</button>
+      <nav class="kl-tabs" aria-label="Challenge views">
+        <button class="kl-seg" data-view="map">Campaign</button>
+        <button class="kl-seg" data-view="learn">Practice</button>
+        <button class="kl-seg" data-view="extra">More deals</button>
+        <button class="kl-seg" data-view="records">Records</button>
+      </nav>
+      <section id="kl-map">
+        <p id="kl-stars"></p>
+        <p>Earn one star for a win, one for meeting par and one for the listed goal. Each deal saves separately.</p>
+        <div id="kl-level-list"></div>
+      </section>
+      <section id="kl-learn" hidden>
+        <div id="kl-lessons"></div>
+        <div id="kl-practice"></div>
+      </section>
+      <section id="kl-extra" hidden>
+        <h3>Numbered deals</h3>
+        <p>Play the same Draw 1 shuffle with a friend. These random layouts can be unwinnable. Only the last numbered game is saved.</p>
+        <form id="kl-number-form">
+          <input id="kl-number" aria-label="Deal number" type="number" min="1" max="999999" required value="1">
+          <button class="kl-btn">Play</button>
+          <button class="kl-btn" type="button" id="kl-copy">Copy link</button>
+        </form>
+        <p id="kl-link" role="status"></p>
+        <h3>Vegas series</h3>
+        <p>Five random Draw 3 hands. Each costs 52 points. Earn 5 per card home. Bank the current score to finish a hand early. Leaving the table saves it.</p>
+        <p id="kl-ledger"></p>
+        <button class="kl-btn kl-btn-primary" id="kl-series">Start series</button>
+        <button class="kl-btn" id="kl-bank">Bank hand</button>
+      </section>
+      <section id="kl-records" hidden></section>
     </div>
   </dialog>
 
@@ -81,6 +110,10 @@
       </div>
       <div class="shell-modal-body settings-body">
         <button type="button" class="kl-btn" id="kl-restart">Restart this deal</button>
+        <div class="set-row">
+          <div class="set-copy"><span class="set-label">Solver hints</span><span class="set-hint">Searches hidden cards for a winning path. Turn off for tips based only on visible cards.</span></div>
+          <label class="set-switch"><input type="checkbox" id="kl-solver" aria-label="Solver hints"><span class="set-slider" aria-hidden="true"></span></label>
+        </div>
         <div class="set-row">
           <div class="set-copy"><span class="set-label">Choose destination</span><span class="set-hint">Tap a card or run, then tap a highlighted pile. Dragging still works.</span></div>
           <label class="set-switch"><input type="checkbox" id="kl-choose" aria-label="Choose destination"><span class="set-slider" aria-hidden="true"></span></label>
@@ -107,8 +140,11 @@
             <button type="button" role="radio" class="kl-back-swatch" data-back="crimson" aria-label="Crimson"></button>
             <button type="button" role="radio" class="kl-back-swatch" data-back="forest" aria-label="Forest"></button>
             <button type="button" role="radio" class="kl-back-swatch" data-back="plum" aria-label="Plum"></button>
+            <button type="button" role="radio" class="kl-back-swatch" data-back="amber" aria-label="Amber"></button>
           </div>
         </div>
+        <div class="set-row"><label for="kl-felt">Table</label><select id="kl-felt" class="kl-btn"><option value="green">Evergreen</option><option value="blue">Midnight</option><option value="wine">Burgundy</option></select></div>
+        <div class="set-row"><label for="kl-face">Card faces</label><select id="kl-face" class="kl-btn"><option value="classic">Classic</option><option value="large">Large index</option><option value="linen">Antique</option></select></div>
       </div>
     </div>
   </div>

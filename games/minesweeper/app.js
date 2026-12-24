@@ -20,7 +20,7 @@ const HELP_HTML = `
     <li><strong>Numbers (1–8):</strong> Show how many mines touch that tile in its 8 surrounding neighbors.</li>
     <li><strong>Dig / Flag Toggle:</strong> Switch between digging and flagging below the board for effortless one-handed play.</li>
     <li><strong>Quick Flag:</strong> Hold any hidden tile (~0.35s) on touchscreens or right-click on desktop to toggle a flag.</li>
-    <li><strong>Chording:</strong> Tap a revealed number once you have placed that many flags around it to open all remaining safe neighbors at once.</li>
+    <li>Tap a number with matching flags to open its remaining neighbors. A misplaced flag can trigger a mine.</li>
     <li><strong>Zoom:</strong> Use <strong>− / Fit / +</strong> to resize tiles for larger grids.</li>
     <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared 16×16 board a day. It opens itself and never needs a guess; the clock starts on your first move.</li>
     <li><strong>Keyboard:</strong> Tab to the board, move with the <strong>arrow keys</strong>, <strong>Enter</strong>/<strong>Space</strong> to dig (or chord a number), <strong>X</strong> to flag. <strong>F</strong> switches Dig/Flag mode, <strong>R</strong> starts a new game.</li>
@@ -502,6 +502,10 @@ function recordGameResult(won) {
     p.streak = 0;
   }
   byPreset[currentPreset] = p;
+  const byMode = { ...(prevExtra.byMode || {}) };
+  const mode = engine.lastDealNoGuess ? 'verified' : 'standard';
+  const result = byMode[mode] || { played: 0, won: 0 };
+  byMode[mode] = { played: result.played + 1, won: result.won + Number(won) };
 
   storage.updateGameStats('minesweeper', {
     highScore,
@@ -514,6 +518,7 @@ function recordGameResult(won) {
       bestTimes,
       currentStreak,
       byPreset,
+      byMode,
     },
   });
 
@@ -561,9 +566,34 @@ function handleActionResult(res, wasReady) {
   audio.play(res.action === 'cascade' ? 'mineCascade' : 'mineReveal');
 }
 
+const retryDialog = document.getElementById('ms-retry');
+let opening;
+retryDialog.addEventListener('close', () => {
+  const action = retryDialog.returnValue;
+  if (!opening || !['retry', 'lower', 'standard'].includes(action)) return;
+  const [row, col] = opening;
+  if (action === 'lower') {
+    customConfig = { rows: engine.rows, cols: engine.cols, mines: Math.max(1, Math.floor(engine.mineCount * 0.75)) };
+    customRowsInput.value = engine.rows;
+    customColsInput.value = engine.cols;
+    customMinesInput.value = customConfig.mines;
+    startNewGame('custom');
+  }
+  if (action === 'standard') engine.noGuess = false;
+  performReveal(row, col);
+});
+
 function performReveal(row, col) {
   const wasReady = engine.status === GAME_STATUS.READY;
   const res = engine.reveal(row, col);
+  if (res.action === 'unverified') {
+    opening = [row, col];
+    document.getElementById('ms-lower').disabled = engine.mineCount <= 1;
+    retryDialog.returnValue = '';
+    retryDialog.showModal();
+    return;
+  }
+  renderNoGuess();
   handleActionResult(res, wasReady);
 }
 
@@ -608,6 +638,7 @@ function startNewGame(preset = currentPreset) {
     engine.deterministic = false;
   }
   engine.reset({ ...cfg, noGuess: playDaily ? true : noGuess });
+  renderNoGuess();
   hideBanner();
   setSmiley('happy');
   buildBoardDom();
@@ -619,7 +650,14 @@ function startNewGame(preset = currentPreset) {
     // Everyone starts from the same opened cell; the clock waits for your first move
     const r = 5 + Math.floor(engine.rng() * 6);
     const c = 5 + Math.floor(engine.rng() * 6);
-    handleActionResult(engine.reveal(r, c), false);
+    let result = engine.reveal(r, c);
+    if (result.action === 'unverified') {
+      // A fixed, solver-checked daily opening for the attempt-limit case.
+      engine.rng = dailyRng('minesweeper', '2026-12-04');
+      result = engine.reveal(8, 8);
+    }
+    renderNoGuess();
+    handleActionResult(result, false);
     dailyAwaitingStart = true;
     shell.setStatusText(dailyLabel(daily));
   }
@@ -812,18 +850,18 @@ boardEl.addEventListener('contextmenu', (e) => {
 
 // No-guess toggle
 function renderNoGuess() {
-  noGuessBtn.setAttribute('aria-pressed', String(noGuess));
-  noGuessBtn.classList.toggle('is-active', noGuess);
-  noGuessBtn.textContent = noGuess ? 'No-guess: On' : 'No-guess: Off';
+  noGuessBtn.disabled = Boolean(daily);
+  noGuessBtn.setAttribute('aria-pressed', String(engine.noGuess));
+  noGuessBtn.classList.toggle('is-active', engine.noGuess);
+  noGuessBtn.textContent = engine.lastDealNoGuess ? '✓ Verified' : engine.noGuess ? 'No-guess: On' : 'Standard';
 }
 
 noGuessBtn.addEventListener('click', () => {
   audio.play('toggle');
-  noGuess = !noGuess;
+  if (engine.status === GAME_STATUS.PLAYING && !window.confirm('Change board mode and restart this game?')) return;
+  noGuess = !engine.noGuess;
   storage.set('minesweeper:noGuess', noGuess);
-  renderNoGuess();
-  // Applies to the next deal; a board already in play keeps its mines
-  if (engine.status === GAME_STATUS.READY) startNewGame(currentPreset);
+  startNewGame(currentPreset);
 });
 
 // Stats panel
@@ -839,6 +877,10 @@ function renderStats() {
     const best = bestTimes[id] != null ? bestTimes[id] + 's' : '--';
     return `<tr><th scope="row">${PRESET_LABELS[id]}</th><td>${p.played}</td><td>${p.won}</td><td>${rate}</td><td>${id === 'custom' ? '--' : best}</td><td>${p.streak} / ${p.bestStreak}</td></tr>`;
   });
+  const modes = ['verified', 'standard'].map(mode => {
+    const result = stats.extra?.byMode?.[mode];
+    return (mode === 'verified' ? 'Verified' : 'Standard') + ' ' + (result?.won || 0) + '/' + (result?.played || 0);
+  });
   const totalPlayed = stats.gamesPlayed || 0;
   const totalWon = stats.gamesWon || 0;
   statsBody.innerHTML = `
@@ -846,7 +888,7 @@ function renderStats() {
       <thead><tr><th scope="col">Board</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Best time</th><th scope="col">Streak / best</th></tr></thead>
       <tbody>${rows.join('')}</tbody>
     </table>
-    <p class="ms-stats-note">All boards: ${totalPlayed} played, ${totalWon} won. Games before this update count in the totals only.</p>`;
+    <p class="ms-stats-note">All boards: ${totalPlayed} played, ${totalWon} won. Wins by mode since this update · ${modes.join(' · ')}.</p>`;
 }
 
 statsBtn.addEventListener('click', () => {
@@ -969,7 +1011,7 @@ zoomFitBtn.addEventListener('click', () => {
 
 // Keyboard shortcuts (desktop)
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen() || statsDialog.open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || isHelpOpen() || statsDialog.open || retryDialog.open) return;
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'r' || e.key === 'R') {
     audio.play('uiClick');

@@ -319,7 +319,6 @@ function digPuzzle(solution, spec, rng) {
 export function generatePuzzle(difficulty = 'medium', rng = Math.random, { maxAttempts = 12 } = {}) {
   const id = DIFFICULTIES[difficulty] ? difficulty : 'medium';
   const spec = DIFFICULTIES[id];
-  let best = null;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const solution = generateSolved(rng);
     const puzzle = digPuzzle(solution, spec, rng);
@@ -327,10 +326,18 @@ export function generatePuzzle(difficulty = 'medium', rng = Math.random, { maxAt
     const clues = puzzle.filter(Boolean).length;
     const candidate = { puzzle, solution, difficulty: id, level, clues };
     if (level >= spec.minLevel && level <= spec.maxLevel) return candidate;
-    // Keep the closest miss in case no attempt hits the target exactly
-    if (!best || Math.abs(level - spec.minLevel) < Math.abs(best.level - spec.minLevel)) best = candidate;
   }
-  return best;
+  // Relabelling digits preserves uniqueness and the required techniques.
+  const templates = {
+    easy: '804000109960000000070290860000050916590607043621030000039026070000000031705000602',
+    medium: '000000109960000000070200860000050916090607040621030000039006070000000031705000000',
+    hard: '090004000400190000107200009010070598900050006785040020800009104000028003000400080',
+    expert: '040900085000750000290000600050000748000205000983000050004000063000012000860003090',
+  };
+  const digits = [0, ...shuffle([1,2,3,4,5,6,7,8,9], rng)];
+  const puzzle = [...templates[id]].map((n) => digits[n]);
+  const { level } = gradePuzzle(puzzle);
+  return { puzzle, solution: solve(puzzle), difficulty: id, level, clues: puzzle.filter(Boolean).length };
 }
 
 /** Daily difficulty by weekday: Mon–Tue Easy, Wed–Thu Medium, Fri–Sat Hard, Sun Expert. */

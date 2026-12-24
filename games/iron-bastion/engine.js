@@ -1,6 +1,7 @@
 // Iron Bastion - Pure Deterministic Simulation Engine
 // Zero DOM / Canvas references. Driven by step(dt, input) -> { events, state }.
 
+import { heading } from './tactics.js';
 import {
   TILE_EMPTY,
   TILE_BRICK,
@@ -58,6 +59,8 @@ export const ENEMY_SPECS = {
   raider:  { hp: 1, speed: 62, bulletSpeed: 135, points: 200, fireMin: 0.9, fireMax: 1.9 },
   gunner: { hp: 1, speed: 40, bulletSpeed: 192, points: 300, fireMin: 0.8, fireMax: 1.6 },
   heavy: { hp: 4, speed: 36, bulletSpeed: 130, points: 400, fireMin: 1.0, fireMax: 2.0 },
+  siege: { hp: 10, speed: 23, bulletSpeed: 144, points: 1600, fireMin: 0.7, fireMax: 1.1, boss: true },
+  viper: { hp: 8, speed: 56, bulletSpeed: 185, points: 2200, fireMin: 1.1, fireMax: 1.5, maxBullets: 2, boss: true },
   // Sector 20 boss: slow, heavily armoured, two shells in flight, shrugs off EMP and mines
   titan: { hp: 16, speed: 28, bulletSpeed: 175, points: 3000, fireMin: 0.45, fireMax: 0.9, maxBullets: 2, boss: true },
 };
@@ -72,6 +75,7 @@ export const BOSS_BLAST_DAMAGE = 4;
 export const DIFFICULTY = {
   easy: { id: 'easy', label: 'Easy', lives: 5, enemySpeed: 0.85, enemyFire: 1.4 },
   normal: { id: 'normal', label: 'Normal', lives: 3, enemySpeed: 1, enemyFire: 1 },
+  blitz: { id: 'blitz', label: 'Blitz', lives: 3, enemySpeed: 1.1, enemyFire: 0.9, spawnInterval: 1.25 },
   hard: { id: 'hard', label: 'Hard', lives: 2, enemySpeed: 1.15, enemyFire: 0.75 },
 };
 
@@ -79,7 +83,7 @@ export const DIFFICULTY = {
 export const CONVEYOR_SPEED = 26;
 
 function emptyKills() {
-  return { scout: 0, raider: 0, gunner: 0, heavy: 0, titan: 0 };
+  return { scout: 0, raider: 0, gunner: 0, heavy: 0, siege: 0, viper: 0, titan: 0 };
 }
 
 export const POWERUP_TYPES = ['upgrade', 'shield', 'fortify', 'freeze', 'emp', 'life'];
@@ -147,7 +151,11 @@ export class BastionEngine {
     this.stagesCleared = 0;
     this.baseDestroyed = false;
     this.grid = buildStageGrid(this.stage);
+    this.coop = false;
     this.player = null;
+    this.player2 = null;
+    this.remainder = this.stageSeconds = 0;
+    this.lostTank = this.coverHit = false;
     this.enemies = [];
     this.bullets = [];
     this.powerUps = [];
@@ -171,8 +179,9 @@ export class BastionEngine {
 
   startGame(stageNumber = this.selectedStage, options = {}) {
     this.customLayout = null;
+    this.coop = Boolean(options.coop);
     this.score = 0;
-    this.lives = this.difficultySpec.lives;
+    this.lives = this.difficultySpec.lives + Number(this.coop);
     this.nextExtraLifeScore = EXTRA_LIFE_EVERY;
     this.playerTier = 1;
     this.stagesCleared = 0;
@@ -189,6 +198,7 @@ export class BastionEngine {
     this.playerTier = 1;
     this.stagesCleared = 0;
     this.totalKills = 0;
+    this.coop = false;
     this.customLayout = layout.slice();
     return this.startStage(0, options);
   }
@@ -196,6 +206,10 @@ export class BastionEngine {
   startStage(stageNumber, options = {}) {
     const events = [];
     this.stage = stageNumber;
+    const { score, lives, playerTier, totalKills, nextExtraLifeScore } = this;
+    this.checkpoint = { score, lives, playerTier, totalKills, nextExtraLifeScore };
+    this.remainder = this.stageSeconds = this.time = 0;
+    this.coverHit = this.lostTank = false;
     this.grid = this.customLayout ? buildGridFromLayout(this.customLayout) : buildStageGrid(stageNumber);
     this.baseDestroyed = false;
     this.enemies = [];
@@ -217,7 +231,15 @@ export class BastionEngine {
     this.spawnPointIndex = 0;
     this.spawnCooldown = 0.25;
 
+    this.player2 = null;
     this.spawnPlayer(true);
+    if (this.coop) {
+      for (let y = 24; y < 26; y++) {
+        for (let x = 16; x < 18; x++) this.setSubTile(x, y, TILE_EMPTY);
+      }
+      this.spawnPlayer(true, true);
+      if (this.lives < 2) this.player2.alive = false;
+    }
 
     if (options.skipIntro) {
       this.phase = 'playing';
@@ -229,6 +251,20 @@ export class BastionEngine {
     }
 
     return events;
+  }
+
+  restartStage() {
+    Object.assign(this, this.checkpoint);
+    return this.startStage(this.stage);
+  }
+
+  medals() {
+    if (this.phase !== 'stage_clear') return [];
+    return [
+      ...(!this.coverHit ? ['Cover'] : []),
+      ...(!this.lostTank ? ['Survival'] : []),
+      ...(this.stageSeconds <= 75 ? ['Speed'] : []),
+    ];
   }
 
   nextStage(options = {}) {
@@ -249,10 +285,11 @@ export class BastionEngine {
     return false;
   }
 
-  spawnPlayer(initial = false) {
-    this.player = {
+  spawnPlayer(initial = false, second = false) {
+    this[second ? 'player2' : 'player'] = {
+      second,
       id: this.nextId++,
-      x: PLAYER_SPAWN.x,
+      x: second ? 8 * TILE_SIZE : PLAYER_SPAWN.x,
       y: PLAYER_SPAWN.y,
       dir: 'up',
       tier: this.playerTier,
@@ -339,6 +376,7 @@ export class BastionEngine {
       }
       return true;
     };
+    if (this.player2?.alive && this.player2.id !== excludeId && blocks(this.player2)) return true;
     if (this.player && this.player.alive && this.player.id !== excludeId && blocks(this.player)) {
       return true;
     }
@@ -395,12 +433,9 @@ export class BastionEngine {
       for (let attempt = 0; attempt < 40; attempt++) {
         const tx = 1 + Math.floor(this.rng() * 11);
         const ty = 1 + Math.floor(this.rng() * 10);
-        const sx = tx * 2;
-        const sy = ty * 2;
-        const t0 = this.getSubTile(sx, sy);
-        if (t0 === TILE_WATER || t0 === TILE_CORE || t0 === TILE_CORE_DEAD) continue;
         const cx = tx * TILE_SIZE;
         const cy = ty * TILE_SIZE;
+        if (this.tankOverlapsTerrain(cx, cy) || this.player2?.alive && Math.hypot(cx - this.player2.x, cy - this.player2.y) < 24) continue;
         if (this.player && this.player.alive && Math.hypot(cx - this.player.x, cy - this.player.y) < 24) {
           continue;
         }
@@ -408,7 +443,8 @@ export class BastionEngine {
         break;
       }
       if (!chosen) {
-        chosen = { x: 6 * TILE_SIZE, y: 6 * TILE_SIZE };
+        // An open spawn pad is guaranteed even on a dense editor map.
+        chosen = PLAYER_SPAWN;
       }
       px = chosen.x;
       py = chosen.y;
@@ -425,21 +461,23 @@ export class BastionEngine {
     return this.powerUps[0];
   }
 
-  applyPowerUp(type, events) {
+  applyPowerUp(type, events, collector = this.player) {
     events.push('powerup');
-    const px = this.player ? this.player.x + TANK_SIZE / 2 : WORLD_SIZE / 2;
-    const py = this.player ? this.player.y + TANK_SIZE / 2 : WORLD_SIZE / 2;
+    const px = collector ? collector.x + TANK_SIZE / 2 : WORLD_SIZE / 2;
+    const py = collector ? collector.y + TANK_SIZE / 2 : WORLD_SIZE / 2;
     this.addScore(500, px, py);
 
     switch (type) {
       case 'upgrade': {
         this.playerTier = Math.min(4, this.playerTier + 1);
+        if (this.player2) this.player2.tier = this.playerTier;
         if (this.player) {
           this.player.tier = this.playerTier;
         }
         break;
       }
       case 'shield': {
+        if (this.player2) this.player2.shieldTimer = 10;
         if (this.player) {
           this.player.shieldTimer = 10.0;
         }
@@ -525,11 +563,23 @@ export class BastionEngine {
         y: by,
         dir: tank.dir,
         speed: spec.bulletSpeed,
-        steelPiercing: false,
+        steelPiercing: tank.type === 'siege',
         alive: true,
       });
       return true;
     }
+  }
+
+  // Accumulate render time, retaining fractional ticks across frames.
+  advance(dt, input = {}) {
+    const events = [];
+    const tick = 1 / 120;
+    this.remainder += clamp(dt, 0, 0.1);
+    while (this.remainder + 1e-10 >= tick) {
+      this.remainder -= tick;
+      events.push(...this.step(tick, input).events);
+    }
+    return { events, phase: this.phase };
   }
 
   /**
@@ -541,7 +591,7 @@ export class BastionEngine {
   step(dt, input = {}) {
     const safeDt = clamp(dt, 0, 0.05);
     const events = [];
-    this.time += safeDt;
+    if (this.phase !== 'paused') this.time += safeDt;
 
     if (this.phase === 'title' || this.phase === 'paused' || this.phase === 'stage_clear' || this.phase === 'game_over') {
       return { events, phase: this.phase };
@@ -574,11 +624,14 @@ export class BastionEngine {
       return { events, phase: this.phase };
     }
 
+    this.stageSeconds += safeDt;
     this.updatePlayer(safeDt, input, events);
+    if (this.player2) this.updatePlayer(safeDt, input.p2 || {}, events, this.player2);
     this.updateEnemySpawning(safeDt);
     this.updateEnemies(safeDt, events);
     this.updateBullets(safeDt, events);
     this.checkPowerUpPickup(events);
+    if (this.player2) this.checkPowerUpPickup(events, this.player2);
     this.checkStageClear(safeDt);
 
     return { events, phase: this.phase };
@@ -686,14 +739,15 @@ export class BastionEngine {
     return moved;
   }
 
-  updatePlayer(dt, input, events) {
-    const p = this.player;
+  updatePlayer(dt, input, events, p = this.player) {
     if (!p) return;
 
     if (!p.alive) {
       p.respawnTimer -= dt;
-      if (p.respawnTimer <= 0 && this.lives > 0) {
-        this.spawnPlayer(false);
+      const other = p.second ? this.player : this.player2;
+      if (p.respawnTimer <= 0 && this.lives > (other?.alive ? 1 : 0)) {
+        const x = p.second ? 8 * TILE_SIZE : PLAYER_SPAWN.x;
+        if (this.canTankOccupy(x, PLAYER_SPAWN.y, -1)) this.spawnPlayer(false, p.second);
       }
       return;
     }
@@ -767,9 +821,9 @@ export class BastionEngine {
         }
         this.addExplosion((tx + 1) * SUB_SIZE, (ty + 1) * SUB_SIZE, 'big');
         events.push('tankBoom');
-        if (tank === this.player) {
+        if (tank === this.player || tank === this.player2) {
           if (tank.shieldTimer > 0) return false;
-          this.killPlayer(events);
+          this.killPlayer(events, tank);
           return true;
         }
         // Enemies: bosses take damage, others are destroyed (no points for the player)
@@ -785,13 +839,15 @@ export class BastionEngine {
     return false;
   }
 
-  killPlayer(events) {
-    const p = this.player;
+  killPlayer(events, p = this.player) {
     if (!p || !p.alive) return;
     p.alive = false;
     this.addExplosion(p.x + TANK_SIZE / 2, p.y + TANK_SIZE / 2, 'big');
     events.push('tankBoom');
+    this.lostTank = true;
     this.lives -= 1;
+    if (this.player) this.player.tier = 1;
+    if (this.player2) this.player2.tier = 1;
     this.playerTier = 1;
     if (this.lives <= 0) {
       this.triggerGameOver(events);
@@ -806,7 +862,8 @@ export class BastionEngine {
     for (const sp of this.spawnEffects) {
       sp.timer -= dt;
       if (sp.timer <= 0) {
-        finished.push(sp);
+        if (this.canTankOccupy(sp.x, sp.y, -1)) finished.push(sp);
+        else sp.timer = 0.2;
       }
     }
     this.spawnEffects = this.spawnEffects.filter((sp) => sp.timer > 0);
@@ -855,7 +912,7 @@ export class BastionEngine {
           timer: 0.65,
           duration: 0.65,
         });
-        this.spawnCooldown = 2.4;
+        this.spawnCooldown = this.difficultySpec.spawnInterval || 2.4;
         break;
       }
     }
@@ -891,25 +948,62 @@ export class BastionEngine {
     return valid[Math.floor(this.rng() * valid.length)];
   }
 
+  planAttack(enemy) {
+    const hunter = enemy.type === 'gunner' || enemy.type === 'viper';
+    const target = hunter && [this.player, this.player2].filter(p => p?.alive)
+      .sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y))[0];
+    const x = Math.round(enemy.x / TILE_SIZE), y = Math.round(enemy.y / TILE_SIZE);
+    const tx = target ? Math.round(target.x / TILE_SIZE) : 6;
+    const ty = target ? Math.round(target.y / TILE_SIZE) : 12;
+    const direct = enemy.type === 'heavy' || enemy.type === 'siege';
+    return (!direct && heading(this.grid, x, y, tx, ty, false))
+      || heading(this.grid, x, y, tx, ty, true, enemy.type === 'siege');
+  }
+
   updateEnemies(dt, events) {
     if (this.freezeTimer > 0) return;
 
     for (const enemy of this.enemies.slice()) {
       const spec = ENEMY_SPECS[enemy.type];
-      const moved = this.moveTank(enemy, enemy.dir, spec.speed * this.difficultySpec.enemySpeed, dt);
+      const speed = spec.speed * this.difficultySpec.enemySpeed;
+      enemy.hitTimer = Math.max(0, (enemy.hitTimer || 0) - dt);
+      // Decide once at each junction. Keep aiming through destructible walls.
+      const x = Math.round(enemy.x / TILE_SIZE) * TILE_SIZE;
+      const y = Math.round(enemy.y / TILE_SIZE) * TILE_SIZE;
+      const junction = x + y * WORLD_SIZE;
+      if (enemy.type !== 'scout' && enemy.junction !== junction &&
+          Math.hypot(x - enemy.x, y - enemy.y) <= speed * dt * 0.75 && this.canTankOccupy(x, y, enemy.id)) {
+        enemy.x = x;
+        enemy.y = y;
+        enemy.junction = junction;
+        enemy.dir = this.planAttack(enemy) || this.pickEnemyDirection(enemy, false);
+        enemy.aiTurnTimer = 3;
+      }
+      const moved = this.moveTank(enemy, enemy.dir, speed, dt);
       this.applyConveyor(enemy, dt);
       if (this.checkMine(enemy, events)) continue;
 
       enemy.aiTurnTimer -= dt;
-      if (!moved || enemy.aiTurnTimer <= 0) {
+      const v = DIR_VEC[enemy.dir];
+      const front = this.getSubTile(Math.floor((enemy.x + 8 + v.x * 10) / SUB_SIZE),
+        Math.floor((enemy.y + 8 + v.y * 10) / SUB_SIZE));
+      const breaching = !moved && enemy.type !== 'scout' &&
+        (front === TILE_BRICK || front === TILE_STEEL && enemy.type === 'siege' || front === TILE_CORE);
+      if ((!moved && !breaching) || enemy.aiTurnTimer <= 0) {
         enemy.dir = this.pickEnemyDirection(enemy, !moved);
         enemy.aiTurnTimer = 1.2 + this.rng() * 2.2;
       }
 
       enemy.fireTimer -= dt;
       if (enemy.fireTimer <= 0) {
-        this.fireTankBullet(enemy, 'enemy', events);
-        enemy.fireTimer = (spec.fireMin + this.rng() * (spec.fireMax - spec.fireMin)) * this.difficultySpec.enemyFire;
+        const shot = this.fireTankBullet(enemy, 'enemy', events);
+        const enraged = enemy.type === 'titan' && enemy.hp <= spec.hp / 2;
+        enemy.fireTimer = (spec.fireMin + this.rng() * (spec.fireMax - spec.fireMin))
+          * this.difficultySpec.enemyFire * (enraged || breaching ? 0.7 : 1);
+        if (shot && enemy.type === 'viper') {
+          enemy.burst = !enemy.burst;
+          if (enemy.burst) enemy.fireTimer = 0.19;
+        }
       }
     }
   }
@@ -1014,6 +1108,8 @@ export class BastionEngine {
     let destroyedAny = false;
     for (const [sx, sy] of cellsToCarve.values()) {
       const t = this.getSubTile(sx, sy);
+      if ((t === TILE_BRICK || t === TILE_STEEL && bullet.steelPiercing)
+          && BASE_FORTRESS_CELLS.some(([x, y]) => x === sx && y === sy)) this.coverHit = true;
       if (t === TILE_BRICK) {
         this.setSubTile(sx, sy, TILE_EMPTY);
         destroyedAny = true;
@@ -1033,6 +1129,11 @@ export class BastionEngine {
   }
 
   updateBullets(dt, events) {
+    const steps = Math.max(1, Math.ceil(dt * 120));
+    for (let i = 0; i < steps; i++) this.moveBullets(dt / steps, events);
+  }
+
+  moveBullets(dt, events) {
     // Move bullets
     for (const b of this.bullets) {
       if (!b.alive) continue;
@@ -1053,6 +1154,7 @@ export class BastionEngine {
           a.alive = false;
           b.alive = false;
           this.addExplosion((a.x + b.x) / 2 + 2, (a.y + b.y) / 2 + 2, 'small');
+          break;
         }
       }
     }
@@ -1073,6 +1175,7 @@ export class BastionEngine {
               this.spawnPowerUp();
             }
             enemy.hp -= 1;
+            enemy.hitTimer = 0.12;
             if (enemy.hp <= 0) {
               const spec = ENEMY_SPECS[enemy.type];
               this.enemies.splice(i, 1);
@@ -1089,14 +1192,15 @@ export class BastionEngine {
           }
         }
       } else if (b.owner === 'enemy') {
-        const p = this.player;
-        if (p && p.alive && aabbOverlap(b.x, b.y, BULLET_SIZE, BULLET_SIZE, p.x, p.y, TANK_SIZE, TANK_SIZE)) {
+        const p = [this.player, this.player2].find(t => t?.alive &&
+          aabbOverlap(b.x, b.y, BULLET_SIZE, BULLET_SIZE, t.x, t.y, TANK_SIZE, TANK_SIZE));
+        if (p) {
           b.alive = false;
           if (p.shieldTimer > 0) {
             this.addExplosion(b.x + 2, b.y + 2, 'small');
             events.push('steelHit');
           } else {
-            this.killPlayer(events);
+            this.killPlayer(events, p);
           }
         }
       }
@@ -1105,15 +1209,14 @@ export class BastionEngine {
     this.bullets = this.bullets.filter((b) => b.alive);
   }
 
-  checkPowerUpPickup(events) {
-    const p = this.player;
+  checkPowerUpPickup(events, p = this.player) {
     if (!p || !p.alive || this.powerUps.length === 0) return;
 
     for (let i = this.powerUps.length - 1; i >= 0; i--) {
       const pu = this.powerUps[i];
       if (aabbOverlap(p.x, p.y, TANK_SIZE, TANK_SIZE, pu.x, pu.y, TILE_SIZE, TILE_SIZE)) {
         this.powerUps.splice(i, 1);
-        this.applyPowerUp(pu.type, events);
+        this.applyPowerUp(pu.type, events, p);
       }
     }
   }
@@ -1149,7 +1252,7 @@ export class BastionEngine {
       difficulty: this.difficulty,
       boss: (() => {
         const b = this.enemies.find((e) => ENEMY_SPECS[e.type].boss);
-        return b ? { hp: b.hp, maxHp: b.maxHp } : null;
+        return b ? { type: b.type, hp: b.hp, maxHp: b.maxHp } : null;
       })(),
       score: this.score,
       highScore: this.highScore,

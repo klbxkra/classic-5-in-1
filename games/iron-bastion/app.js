@@ -1,9 +1,10 @@
 // Iron Bastion - Game Controller, Input & HUD Wiring
 
+import { dailyRng } from '../../shared/daily.js';
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
-import { BastionEngine, ENEMY_SPECS, STAGES, DIFFICULTY } from './engine.js';
+import { BastionEngine, ENEMY_SPECS, STAGES } from './engine.js';
 import { BastionRenderer } from './renderer.js';
 import { getStageMeta, ENEMIES_PER_STAGE, decodeSectorCode } from './maps.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
@@ -18,6 +19,10 @@ const HELP_HTML = `
       <li><strong>Pause:</strong> P key or <strong>PAUSE</strong> button</li>
       <li><strong>Game controller:</strong> D-pad or left stick to move, A / B / triggers to fire, Start to pause</li>
     </ul>
+    <p><strong>Local co-op</strong> on campaign sectors adds a tank. Teal uses WASD and Space, gold uses arrows and /. Two controllers work too. Tanks block one another. Friendly shells pass through teammates and can destroy your Core. Share lives, score and upgrades. Losing a tank resets both weapons.</p>
+    <h4>Threats and medals</h4>
+    <p>Red raiders race for the Core. Violet heavies cut through brick. Orange gunners hunt the nearest player. Siege pierces steel in sector 10, Viper fires pairs in 15, and Titan fires faster at half health in 20.</p>
+    <p>Earn Cover for keeping the fortress intact, Survival for losing no tanks and Speed for finishing within 75 seconds. Collect medals over multiple clears on each difficulty. Blitz sends the next tank in almost twice as fast.</p>
     <h4>Terrain</h4>
     <ul>
       <li><strong>Brick:</strong> Chips away in half-tiles when shot</li>
@@ -30,7 +35,7 @@ const HELP_HTML = `
     </ul>
     <h4>Campaign</h4>
     <ul>
-      <li>Sectors 1–10 are open from the start; 11–20 unlock as you reach them. Sector 20 ends with a boss.</li>
+      <li>Sectors 1–10 are open from the start; 11–20 unlock as you reach them. Bosses guard sectors 10, 15 and 20.</li>
       <li><strong>Continue</strong> starts from the furthest sector you've reached; <strong>Retry Sector</strong> replays the one you lost.</li>
       <li><strong>Difficulty:</strong> Easy = 5 lives and calmer enemies, Hard = 2 lives and faster, sharper enemies.</li>
       <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared sector a day on Normal. Clear it to keep your streak and share your result.</li>
@@ -42,7 +47,7 @@ const HELP_HTML = `
       <li><strong>Shield:</strong> 10s force field</li>
       <li><strong>Fortify (wall):</strong> 15s steel armor around the Power Core</li>
       <li><strong>Freeze (snowflake):</strong> Freeze all enemies for 10s</li>
-      <li><strong>EMP (bolt):</strong> Destroy every enemy on the field</li>
+      <li><strong>EMP (bolt):</strong> Destroy ordinary enemies and deal four damage to bosses</li>
       <li><strong>Life (heart):</strong> +1 extra life (you also earn one every 15,000 pts)</li>
     </ul>
   </div>
@@ -148,6 +153,12 @@ for (let i = 0; i < ENEMIES_PER_STAGE; i++) {
 
 // Input state
 const keyDirStack = [];
+const secondKeys = [];
+let secondFire = false;
+let team = false;
+const teamButton = document.getElementById('btn-coop');
+const medalKey = (stage) => `${team ? 'team' : 'solo'}-${engine.difficulty}-${stage}`;
+let hudKey = '';
 let keyFire = false;
 let touchDir = null;
 let touchFire = false;
@@ -164,17 +175,29 @@ function persistStats(wonStage = false) {
   // Editor-made sectors can be made trivially easy, so they don't count toward records
   if (engine.customLayout) return;
   const current = storage.getGameStats('iron-bastion');
+  const extra = {};
+  if (wonStage && !dailyInBattle) {
+    const key = medalKey(engine.stage);
+    const previous = current.extra?.medals || {};
+    extra.medals = { ...previous, [key]: [...new Set([...(previous[key] || []), ...engine.medals()])] };
+  }
+  if (engine.coop) {
+    extra.teamHigh = Math.max(current.extra?.teamHigh || 0, engine.score);
+    extra.teamBest = Math.max(current.extra?.teamBest || 0, engine.stagesCleared);
+    storage.updateGameStats('iron-bastion', { extra });
+    return;
+  }
   const finale = wonStage && !dailyInBattle && engine.stage >= STAGES.length;
   storage.updateGameStats('iron-bastion', {
     highScore: Math.max(current.highScore || 0, engine.highScore, engine.score),
     gamesWon: (current.gamesWon || 0) + (wonStage ? 1 : 0),
     bestStreak: Math.max(current.bestStreak || 0, engine.stagesCleared),
-    extra: { campaignClears: (current.extra?.campaignClears || 0) + (finale ? 1 : 0) },
+    extra: { ...extra, campaignClears: (current.extra?.campaignClears || 0) + (finale ? 1 : 0) },
   });
 }
 
 function recordGamePlayed() {
-  if (customLayout) return;
+  if (customLayout || team) return;
   const current = storage.getGameStats('iron-bastion');
   storage.updateGameStats('iron-bastion', {
     gamesPlayed: (current.gamesPlayed || 0) + 1,
@@ -213,6 +236,12 @@ function endDaily(won) {
 }
 
 function updateTitleMeta() {
+  const stats = storage.getGameStats('iron-bastion');
+  teamButton.hidden = Boolean(customLayout || daily);
+  teamButton.setAttribute('aria-pressed', String(team));
+  teamButton.textContent = team ? '2P CO-OP ✓' : '2P CO-OP';
+  engine.highScore = (team ? stats.extra?.teamHigh : stats.highScore) || 0;
+  engine.lives = engine.difficultySpec.lives + Number(team);
   if (daily && !customLayout) {
     const meta = getStageMeta(dailyStage);
     els.titleStageNum.textContent = `DAILY #${daily.number} · SECTOR ${String(dailyStage).padStart(2, '0')}`;
@@ -230,9 +259,12 @@ function updateTitleMeta() {
     const meta = getStageMeta(engine.selectedStage);
     els.titleStageNum.textContent = `SECTOR ${String(engine.selectedStage).padStart(2, '0')}`;
     els.titleStageName.textContent = meta.name + (meta.boss ? ' · BOSS' : '');
-    const unlocked = unlockedSectors();
-    els.titleNote.hidden = unlocked >= STAGES.length;
-    els.titleNote.textContent = `Sectors ${unlocked + 1}–${STAGES.length} unlock as you reach them`;
+    const earned = stats.extra?.medals?.[medalKey(engine.selectedStage)] || [];
+    els.titleNote.hidden = false;
+    const hint = team ? 'P1 WASD + Space · P2 arrows + Slash'
+      : ['Stop red raiders', 'Violet heavies breach brick', 'Orange gunners hunt you'][engine.selectedStage - 1]
+        || (meta.boss ? meta.wave.at(-1).toUpperCase() : 'Protect the Core');
+    els.titleNote.textContent = `${hint} · ${earned.length ? earned.join(' · ') : '0/3 medals'}`;
     const furthest = highestSector();
     els.btnContinue.hidden = furthest <= 1;
     els.btnContinue.textContent = `CONTINUE · SECTOR ${String(furthest).padStart(2, '0')}`;
@@ -242,12 +274,16 @@ function updateTitleMeta() {
     btn.classList.toggle('is-active', on);
     btn.setAttribute('aria-pressed', String(on));
   }
-  const stats = storage.getGameStats('iron-bastion');
-  els.titleHi.textContent = String(Math.max(stats.highScore || 0, engine.highScore));
-  els.titleBestStreak.textContent = String(stats.bestStreak || 0);
+  els.titleHi.textContent = String(engine.highScore);
+  els.titleBestStreak.textContent = String((team ? stats.extra?.teamBest : stats.bestStreak) || 0);
 }
 
 function syncOverlays(phase) {
+  lastPhase = phase;
+  for (const link of document.querySelectorAll('.edit-return')) {
+    link.hidden = !engine.customLayout;
+    if (engine.customLayout) link.href = `./editor.html?sector=${encodeURIComponent(sharedCode)}`;
+  }
   els.overlayTitle.classList.toggle('hidden', phase !== 'title');
   els.overlayPause.classList.toggle('hidden', phase !== 'paused');
   els.overlayClear.classList.toggle('hidden', phase !== 'stage_clear');
@@ -269,7 +305,13 @@ function syncOverlays(phase) {
     els.tallyRaider.textContent = `${k.raider} × ${ENEMY_SPECS.raider.points} = ${k.raider * ENEMY_SPECS.raider.points}`;
     els.tallyGunner.textContent = `${k.gunner} × ${ENEMY_SPECS.gunner.points} = ${k.gunner * ENEMY_SPECS.gunner.points}`;
     els.tallyHeavy.textContent = `${k.heavy} × ${ENEMY_SPECS.heavy.points} = ${k.heavy * ENEMY_SPECS.heavy.points}`;
-    els.tallyTotal.textContent = String(k.scout + k.raider + k.gunner + k.heavy + (k.titan || 0));
+    const boss = Object.keys(k).find(type => ENEMY_SPECS[type].boss && k[type]);
+    const row = document.getElementById('tally-boss');
+    row.hidden = !boss;
+    if (boss) row.textContent = `${boss.toUpperCase()} +${ENEMY_SPECS[boss].points}`;
+    els.tallyTotal.textContent = String(Object.values(k).reduce((a, b) => a + b, 0));
+    const medals = engine.medals();
+    document.getElementById('clear-medals').textContent = `${engine.stageSeconds.toFixed(1)}s · ${medals.length ? '★ ' + medals.join('  ★ ') : '0/3 medals'}`;
     persistStats(true);
   } else if (phase === 'game_over') {
     els.goReason.textContent = engine.baseDestroyed ? 'POWER CORE DESTROYED' : 'ALL TANKS LOST';
@@ -289,8 +331,17 @@ function syncOverlays(phase) {
 
 function syncHud() {
   const snap = engine.getSnapshot();
+  const shields = [engine.player, engine.player2].map(p => p?.alive ? Math.ceil(p.shieldTimer) : 0);
+  const danger = engine.enemies.some(e => e.y >= 144 && Math.abs(e.x - 96) < 42)
+    || engine.bullets.some(b => b.owner === 'enemy' && b.dir === 'down' && b.y >= 130 && Math.abs(b.x - 102) < 10);
+  const key = [snap.score, snap.highScore, snap.lives, snap.playerTier, snap.stage, snap.phase,
+    snap.remainingEnemies, ...shields, danger, Math.ceil(snap.freezeTimer), Math.ceil(snap.fortifyTimer), snap.boss?.hp].join(',');
+  if (hudKey === key) return;
+  hudKey = key;
   els.hudScore.textContent = String(snap.score);
   els.hudHi.textContent = String(snap.highScore);
+  els.hudLives.previousElementSibling.textContent = team ? 'TEAM' : '1P';
+  els.sideLives.previousElementSibling.textContent = team ? 'TEAM LIVES' : '1P LIVES';
   els.hudLives.textContent = String(Math.max(0, snap.lives));
   const stars = '★'.repeat(snap.playerTier);
   els.hudTier.textContent = stars;
@@ -312,6 +363,11 @@ function syncHud() {
 
   // Active power-up status chips
   const chips = [];
+  if (danger) chips.push('<span class="bc-status-chip danger">CORE AT RISK</span>');
+  if (snap.boss) chips.push(`<span class="bc-status-chip">${snap.boss.type.toUpperCase()} ${snap.boss.hp} HP</span>`);
+  shields.forEach((sec, i) => {
+    if (sec) chips.push(`<span class="bc-status-chip freeze">${engine.coop ? 'P' + (i + 1) : 'SHIELD'} ◇ ${sec}s</span>`);
+  });
   if (snap.freezeTimer > 0) {
     chips.push(`<span class="bc-status-chip freeze">❄ FREEZE ${Math.ceil(snap.freezeTimer)}s</span>`);
   }
@@ -326,15 +382,16 @@ function syncHud() {
 
 // Actions
 function startBattle(fromStage = engine.selectedStage) {
+  if (daily?.finished) return;
   audio.unlock();
   audio.play('uiClick');
   statsSavedForRun = false;
-  // A finished daily (or a different sector) means normal play again
-  if (daily && (daily.finished || fromStage !== dailyStage || customLayout)) leaveDaily();
+  if (daily && (fromStage !== dailyStage || customLayout)) leaveDaily();
   dailyInBattle = Boolean(daily);
   if (dailyInBattle) shell.setStatusText(dailyLabel(daily));
+  engine.rng = dailyInBattle ? dailyRng('iron-bastion:events', daily.key) : Math.random;
   recordGamePlayed();
-  const events = customLayout ? engine.startCustom(customLayout) : engine.startGame(fromStage);
+  const events = customLayout ? engine.startCustom(customLayout) : engine.startGame(fromStage, { coop: team && !dailyInBattle });
   noteSectorReached();
   playEvents(events);
   syncOverlays(engine.phase);
@@ -347,13 +404,15 @@ function retrySector() {
 
 function restartCurrentStage() {
   audio.play('uiClick');
-  const events = engine.startStage(engine.stage);
+  if (dailyInBattle) engine.rng = dailyRng('iron-bastion:events', daily.key);
+  const events = engine.restartStage();
   playEvents(events);
   syncOverlays(engine.phase);
   syncHud();
 }
 
 function advanceNextStage() {
+  if (dailyInBattle) return;
   audio.play('uiClick');
   const events = engine.nextStage();
   noteSectorReached();
@@ -363,8 +422,9 @@ function advanceNextStage() {
 }
 
 function returnToTitle() {
+  if (daily?.finished) return;
   audio.play('uiClick');
-  engine.resetToTitle(engine.customLayout ? engine.selectedStage : Math.min(engine.stage || 1, unlockedSectors()));
+  engine.resetToTitle(dailyInBattle ? dailyStage : engine.customLayout ? engine.selectedStage : Math.min(engine.stage || 1, unlockedSectors()));
   syncOverlays(engine.phase);
   syncHud();
 }
@@ -394,6 +454,12 @@ function stepSector(delta) {
   engine.resetToTitle(engine.selectedStage);
   updateTitleMeta();
 }
+
+teamButton.addEventListener('click', () => {
+  team = !team;
+  updateTitleMeta();
+  syncHud();
+});
 
 els.btnStagePrev.addEventListener('click', () => stepSector(-1));
 els.btnStageNext.addEventListener('click', () => stepSector(1));
@@ -463,6 +529,7 @@ const KEY_TO_DIR = {
 
 window.addEventListener('keydown', (e) => {
   if (isHelpOpen()) return;
+  if (e.repeat && ['Enter','KeyP','Escape'].includes(e.code)) return;
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (engine.phase === 'playing' || engine.phase === 'paused') {
       e.preventDefault();
@@ -471,17 +538,23 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (engine.phase !== 'playing' && e.target.closest?.('button, a') &&
+      ['Space', 'Enter'].includes(e.code)) return;
   if (e.code === 'Enter') {
     if (primaryAction()) e.preventDefault();
     return;
   }
 
+  if (team && e.code === 'Slash') {
+    e.preventDefault();
+    secondFire = true;
+    return;
+  }
   const dir = KEY_TO_DIR[e.code];
   if (dir) {
     e.preventDefault();
-    if (!keyDirStack.includes(dir)) {
-      keyDirStack.push(dir);
-    }
+    const stack = team && e.code.startsWith('Arrow') ? secondKeys : keyDirStack;
+    if (!stack.includes(dir)) stack.push(dir);
     return;
   }
 
@@ -492,10 +565,12 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
+  if (e.code === 'Slash') secondFire = false;
   const dir = KEY_TO_DIR[e.code];
   if (dir) {
-    const idx = keyDirStack.indexOf(dir);
-    if (idx !== -1) keyDirStack.splice(idx, 1);
+    const stack = team && e.code.startsWith('Arrow') ? secondKeys : keyDirStack;
+    const idx = stack.indexOf(dir);
+    if (idx !== -1) stack.splice(idx, 1);
     return;
   }
   if (e.code === 'Space' || e.code === 'KeyZ') {
@@ -511,6 +586,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('blur', () => {
+  secondKeys.length = 0;
+  secondFire = false;
   keyDirStack.length = 0;
   keyFire = false;
   touchDir = null;
@@ -631,14 +708,15 @@ function primaryAction() {
 }
 
 // ---------- Game controllers (Gamepad API, standard mapping) ----------
-let padPrevious = [];
+const padPrevious = [[], []];
 
-function readGamepad() {
+function readGamepad(slot = 0) {
+  let index = 0;
   const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
   for (const pad of pads) {
-    if (!pad || !pad.connected) continue;
+    if (!pad || !pad.connected || index++ !== slot) continue;
     const pressed = (i) => Boolean(pad.buttons[i] && pad.buttons[i].pressed);
-    const justPressed = (i) => pressed(i) && !padPrevious[i];
+    const justPressed = (i) => pressed(i) && !padPrevious[slot][i];
 
     let dir = null;
     if (pressed(12)) dir = 'up';
@@ -654,18 +732,18 @@ function readGamepad() {
     }
     const fire = [0, 1, 2, 3, 5, 7].some(pressed);
 
-    if (justPressed(9)) {
+    if (slot === 0 && justPressed(9)) {
       if (engine.phase === 'playing' || engine.phase === 'paused') handleTogglePause();
       else primaryAction();
-    } else if (justPressed(0) && engine.phase !== 'playing' && engine.phase !== 'stage_intro') {
+    } else if (slot === 0 && justPressed(0) && engine.phase !== 'playing' && engine.phase !== 'stage_intro') {
       if (engine.phase === 'paused') handleTogglePause();
       else primaryAction();
     }
 
-    padPrevious = pad.buttons.map((b) => b.pressed);
+    padPrevious[slot] = pad.buttons.map((b) => b.pressed);
     return { dir, fire: fire && engine.phase === 'playing' };
   }
-  padPrevious = [];
+  padPrevious[slot] = [];
   return { dir: null, fire: false };
 }
 
@@ -682,19 +760,23 @@ renderer.render(engine);
 let lastTime = performance.now();
 
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
 
   // Opening the Help dialog mid-battle pauses the game
-  if (engine.phase === 'playing' && isHelpOpen()) {
+  if (engine.phase === 'playing' && (isHelpOpen() || document.hidden)) {
+    secondKeys.length = 0;
+    secondFire = false;
     keyDirStack.length = 0;
     keyFire = false;
     handleTogglePause();
   }
 
-  const pad = readGamepad();
+  const pad = isHelpOpen() ? {} : readGamepad();
   const activeDir = touchDir || pad.dir || (keyDirStack.length > 0 ? keyDirStack[keyDirStack.length - 1] : null);
-  const { events, phase } = engine.step(dt, {
+  const pad2 = engine.coop ? readGamepad(1) : null;
+  const { events, phase } = engine.advance(dt, {
+    p2: pad2 && { dir: pad2.dir || secondKeys.at(-1), fire: secondFire || pad2.fire },
     dir: activeDir,
     fire: touchFire || keyFire || pad.fire || (autoFire && engine.phase === 'playing'),
   });
@@ -726,4 +808,5 @@ if (daily && !daily.existing && !customLayout) {
   if (session.existing) showDailyDialog(session);
 }
 
+if (customLayout && new URLSearchParams(location.search).get('test') === '1') startBattle();
 requestAnimationFrame(frame);

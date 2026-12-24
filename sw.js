@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v13';
+const CACHE_NAME = 'classic-arcade-v14';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -74,6 +74,7 @@ const GAME_ASSETS = [
   './games/iron-bastion/index.html',
   './games/iron-bastion/style.css',
   './games/iron-bastion/maps.js',
+  './games/iron-bastion/tactics.js',
   './games/iron-bastion/engine.js',
   './games/iron-bastion/renderer.js',
   './games/iron-bastion/app.js',
@@ -91,6 +92,7 @@ const GAME_ASSETS = [
   './games/klondike/style.css',
   './games/klondike/engine.js',
   './games/klondike/challenges.js',
+  './games/klondike/club.js',
   './games/klondike/search.js',
   './games/klondike/worker.js',
   './games/klondike/app.js',
@@ -98,6 +100,7 @@ const GAME_ASSETS = [
   './games/sudoku/index.html',
   './games/sudoku/style.css',
   './games/sudoku/engine.js',
+  './games/sudoku/worker.js',
   './games/sudoku/app.js',
 ];
 

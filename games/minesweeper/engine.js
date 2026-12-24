@@ -184,6 +184,7 @@ export class MinesweeperEngine {
         if (!this.deterministic && Date.now() > deadline) break;
         map = deal();
       }
+      if (!this.lastDealNoGuess) return false;
     }
 
     for (let i = 0; i < map.length; i++) {
@@ -194,6 +195,7 @@ export class MinesweeperEngine {
     this.safeCellsTotal = this.rows * this.cols - this.mineCount;
     this.computeAdjacentCounts();
     this.minesPlaced = true;
+    return true;
   }
 
   /**
@@ -297,7 +299,9 @@ export class MinesweeperEngine {
     }
 
     if (!this.minesPlaced) {
-      this.placeMines(row, col);
+      if (!this.placeMines(row, col)) {
+        return { changed: false, action: 'unverified', revealedCells: [], autoFlagged: [], status: this.status };
+      }
     }
 
     if (this.status === GAME_STATUS.READY) {

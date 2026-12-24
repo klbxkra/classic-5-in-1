@@ -1,6 +1,7 @@
 // Iron Bastion - Sector Editor
 // Paint a 13x13 sector, test it in the game, share it as a code or link.
 
+import { blockedPads } from './tactics.js';
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell } from '../../shared/shell.js';
@@ -89,8 +90,15 @@ function setStatus(text) {
 // ---------- Drawing ----------
 function draw() {
   // A still frame of the sector, drawn by the game's own renderer
+  const grid = buildGridFromLayout(layout);
+  const blocked = blockedPads(grid);
+  const route = document.getElementById('ed-route');
+  route.textContent = blocked.length
+    ? `${blocked.length} red spawn pad(s) cut off by steel or water. Check the lanes.`
+    : 'All three pads reachable after clearing brick.';
+  route.style.color = blocked.length ? '#fda4af' : '#5eead4';
   renderer.render({
-    grid: buildGridFromLayout(layout),
+    grid,
     time: 0,
     baseDestroyed: false,
     spawnEffects: [],
@@ -113,6 +121,7 @@ function draw() {
   ctx.lineWidth = 2;
   ctx.strokeStyle = 'rgba(94, 234, 212, 0.8)';
   for (const [tx, ty] of [[0, 0], [6, 0], [12, 0], [4, 12]]) {
+    ctx.strokeStyle = ty === 0 && blocked.includes(tx) ? '#fb3958' : '#5eead4';
     ctx.strokeRect(tx * cell + 2, ty * cell + 2, cell - 4, cell - 4);
   }
   ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
@@ -184,7 +193,7 @@ canvas.addEventListener('pointercancel', stopPainting);
 document.getElementById('ed-play').addEventListener('click', () => {
   audio.play('uiClick');
   saveDraft();
-  window.location.href = playUrl();
+  window.location.href = playUrl() + '&test=1';
 });
 
 async function copyText(text, label) {

@@ -16,12 +16,51 @@ import {
 } from '../games/klondike/engine.js';
 import { mulberry32, dailyRng } from '../shared/daily.js';
 import { CHALLENGES, challengeGame, starsFor } from '../games/klondike/challenges.js';
+import { updateRecords, settle, balance } from '../games/klondike/club.js';
 import { search } from '../games/klondike/search.js';
+
+test('banking is idempotent across a reload and stops after five hands', () => {
+  let series = { scores: [] };
+  for (let i = 0; i < 5; i++) {
+    series = settle({ ...series, game: {} }, i, i * 10 - 52);
+    assert.equal(series.game, null);
+    series = JSON.parse(JSON.stringify(series));
+    assert.equal(settle(series, i, 208), series);
+  }
+  assert.equal(balance(series), -160);
+  assert.equal(settle(series, 5, 208), series);
+});
+
+test('free-play attempts and best times stay within each rule combination', () => {
+  let records;
+  for (const scoring of ['standard','vegas']) {
+    for (const drawCount of [1,3]) {
+      const game = { scoring, drawCount, moves: 102, elapsed: 90 };
+      records = updateRecords(records, game, true);
+      records = updateRecords(records, { ...game, moves: 105, elapsed: 84 }, true);
+      records = updateRecords(records, { ...game, moves: 20 }, false);
+      assert.deepEqual(records[scoring + drawCount], { played: 3, wins: 2, moves: 102, time: 84 });
+    }
+  }
+  assert.equal(Object.keys(records).length, 4);
+});
+
+test('player-view hints ignore hidden tableau cards and stock order', () => {
+  for (const level of CHALLENGES) {
+    const game = challengeGame(level);
+    const hint = tacticalHint(game, {visibleOnly:true});
+    game.stock.reverse();
+    for (const c of game.tableau.flat()) {
+      if (!c.up) Object.defineProperty(c, 'id', {get() { assert.fail('hidden card read'); }});
+    }
+    assert.deepEqual(tacticalHint(game, {visibleOnly:true}), hint);
+  }
+});
 
 const card = (rank, suit) => suit * 13 + rank - 1; // suit 0 ♠, 1 ♥, 2 ♦, 3 ♣
 
-test('all six challenges have distinct, replayable three-star solutions', () => {
-  assert.equal(new Set(CHALLENGES.map((c) => c.seed)).size, 6);
+test('all 18 challenges have distinct, replayable three-star solutions', () => {
+  assert.equal(new Set(CHALLENGES.map((c) => c.seed)).size, 18);
   for (const level of CHALLENGES) {
     const game = challengeGame(level);
     const result = solvePosition(game);
@@ -30,6 +69,8 @@ test('all six challenges have distinct, replayable three-star solutions', () => 
     assert.ok(replayPath(game, result.path));
     assert.equal(starsFor(game, level), 3, level.name);
     game.hints++;
+    if (level.flips) game.firstFlips = level.flips - 1;
+    if (level.passes) game.passes = level.passes;
     assert.equal(starsFor(game, level), 2);
     game.moves = level.par + 1;
     assert.equal(starsFor(game, level), 1);

@@ -272,6 +272,22 @@ html, body {
   background: rgba(30, 41, 59, 0.95);
 }
 
+/* Keep the top spawn pads clear and make small battlefields scroll from the top. */
+.bc-status-badges { top: 8%; justify-content: center; gap: 3px; }
+.bc-status-chip { padding: 2px 5px; font-size: clamp(9px, 2.3cqi, 11px); }
+.bc-status-chip.danger { background: #881337; color: white; }
+#btn-coop[aria-pressed="true"] { background: #fde68a; color: #082f49; }
+#title-note { color: #cbd5e1; }
+#clear-medals, #tally-boss { color: #fde68a; font: bold 0.8rem monospace; }
+.bc-overlay [hidden] { display: none; }
+#overlay-title { gap: clamp(5px, 1.9cqi, 12px); }
+#overlay-title .bc-key-hint { margin: 0; }
+@container (max-width: 390px) {
+  #overlay-title { padding: 8px; }
+  #overlay-title .bc-key-hint { display: none; }
+  #overlay-title .bc-diff-btn { padding-inline: 0.4rem; }
+}
+
 /* Overlays inside Battlefield */
 .bc-overlay {
   position: absolute;
@@ -827,6 +843,7 @@ html, body {
 }
 
 .bc-overlay {
+  justify-content: safe center;
   overflow-y: auto;
 }
 

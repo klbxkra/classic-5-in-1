@@ -332,7 +332,9 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
   }
 
   // A real word that isn't one of this round's slots: extra points, nothing required
-  if (!state.validWords.includes(word) && isBonusWord(word)) {
+  const rushBonus = state.mode === 'lightning' && word.length === state.rackSize &&
+    !state.validWords.includes(word) && isBonusWord(word);
+  if (!rushBonus && !state.validWords.includes(word) && isBonusWord(word)) {
     const pointsEarned = BONUS_WORD_POINTS[word.length] || 50;
     const fullLength = word.length === state.rackSize;
     return {
@@ -356,7 +358,7 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
     };
   }
 
-  if (!state.validWords.includes(word)) {
+  if (!rushBonus && !state.validWords.includes(word)) {
     return {
       state: {
         ...baseNext,
@@ -368,7 +370,7 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
 
   // Valid new word!
   const cfg = getModeConfig(state.mode);
-  const foundWords = [...state.foundWords, word];
+  const foundWords = rushBonus ? state.foundWords : [...state.foundWords, word];
   const { base, pangramBonus, total, isPangram } = scoreWord(word, state.rackSize);
   const clearedAll = foundWords.length === state.validWords.length;
   const clearAllBonus = clearedAll ? CLEAR_ALL_BONUS : 0;
@@ -437,6 +439,7 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
         isPangram,
         clearedAll,
         autoAdvanced: true,
+        bonus: rushBonus,
         bonusTime,
       },
     };

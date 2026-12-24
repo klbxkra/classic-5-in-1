@@ -378,7 +378,7 @@ function endRound(won) {
       headline: won ? `Solved in ${n}/${MAX_GUESSES}` : `The word was ${game.answer}`,
       summary: `${won ? n : 'X'}/${MAX_GUESSES}${game.hardMode ? ' · hard mode' : ''}`,
       grid: game.shareGrid(),
-    }, { onFreePlay: () => startFree() });
+    }, { onFreePlay: () => startFree({ restore: true }) });
   }
 }
 
@@ -418,8 +418,9 @@ function startDaily() {
 }
 
 function nextRound() {
+  if (busy || daily?.finished) return;
   audio.play('uiClick');
-  startFree();
+  startFree({ restore: Boolean(daily) });
 }
 
 els.next.addEventListener('click', nextRound);
@@ -428,7 +429,7 @@ els.share.addEventListener('click', () => {
   shareFree();
 });
 els.newBtn.addEventListener('click', () => {
-  if (els.newBtn.disabled) return;
+  if (busy || els.newBtn.disabled) return;
   if (game.status === 'playing' && game.guesses.length > 0 && !daily) {
     // Abandoning a started word counts as a loss so the streak stays honest
     recordRound(false);

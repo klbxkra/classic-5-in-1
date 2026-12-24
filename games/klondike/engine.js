@@ -62,6 +62,7 @@ export class KlondikeGame {
     this.score = 0;
     this.moves = 0;
     this.passes = 0; // times the waste went back into the stock
+    this.firstFlips = 0;
     this.fan = 0; // waste cards still showing from the last draw (Draw 3 fans these out)
     this.undos = 0;
     this.hints = 0;
@@ -89,6 +90,7 @@ export class KlondikeGame {
       s: this.stock,
       score: this.score,
       passes: this.passes,
+      firstFlips: this.firstFlips,
       fan: this.fan,
     });
   }
@@ -111,6 +113,7 @@ export class KlondikeGame {
     this.score = s.score;
     this.moves += 1; // Rewinding never improves a move record.
     this.passes = s.passes;
+    this.firstFlips = s.firstFlips || 0;
     this.fan = s.fan ?? Math.min(this.drawCount, this.waste.length);
     return { ok: true };
   }
@@ -238,6 +241,7 @@ export class KlondikeGame {
         col[col.length - 1].up = true;
         if (!vegas) this.addScore(5);
         flipped = true;
+        if (!this.passes) this.firstFlips++;
       }
     }
     this.moves += 1;
@@ -335,6 +339,7 @@ export class KlondikeGame {
       score: this.score,
       moves: this.moves,
       passes: this.passes,
+      firstFlips: this.firstFlips,
       fan: this.fan,
       undos: this.undos,
       hints: this.hints,
@@ -353,6 +358,7 @@ export class KlondikeGame {
     g.score = Number(data.score) || 0;
     g.moves = Number(data.moves) || 0;
     g.passes = Number(data.passes) || 0;
+    g.firstFlips = Number(data.firstFlips) || 0;
     g.fan = Number.isFinite(data.fan) ? data.fan : Math.min(g.drawCount, g.waste.length);
     g.undos = Number(data.undos) || 0;
     g.hints = Number(data.hints) || 0;
@@ -581,7 +587,7 @@ function usefulDraw(game) {
 }
 
 /** Local fallback when a complete winning line can't be found within the hint budget. */
-export function tacticalHint(game) {
+export function tacticalHint(game, { visibleOnly = false } = {}) {
   if (game.status !== 'playing') return null;
   const foundation = { pile: 'foundation' };
   const safe = game.safeFoundationMove();
@@ -604,7 +610,7 @@ export function tacticalHint(game) {
   const dest = game.bestMove(waste);
   if (dest) return { src: waste, dest };
   if (space || home) return space || home;
-  if (usefulDraw(game)) return { draw: true };
+  if (visibleOnly ? game.canDraw() : usefulDraw(game)) return { draw: true };
   // Borrow a foundation card as a landing place for an exposed run.
   for (let index = 0; index < 4; index++) {
     const src = { pile: 'foundation', index };

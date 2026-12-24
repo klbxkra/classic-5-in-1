@@ -63,6 +63,8 @@ export class BastionRenderer {
       this.drawPlayerTank(ctx, engine.player, engine.time);
     }
 
+    if (engine.player2?.alive) this.drawPlayerTank(ctx, engine.player2, engine.time);
+
     // 6. Enemy Tanks
     for (const enemy of engine.enemies) {
       this.drawEnemyTank(ctx, enemy, engine.time, engine.freezeTimer > 0);
@@ -137,6 +139,10 @@ export class BastionRenderer {
     ctx.fillStyle = '#b44820';
     ctx.fillRect(x, y, 8, 8);
 
+    // Fixed chips in the masonry keep the brick pattern from repeating.
+    ctx.fillStyle = '#923516';
+    ctx.fillRect(x + (sx * 3 + sy) % 6, y + 2, 2, 1);
+    ctx.fillRect(x + (sy * 5 + sx) % 7, y + 6, 1, 1);
     // Highlight top edges of two brick courses
     ctx.fillStyle = '#d96b32';
     ctx.fillRect(x, y, 8, 1);
@@ -393,7 +399,9 @@ export class BastionRenderer {
   }
 
   drawPlayerTank(ctx, player, time) {
-    const palette = {
+    const palette = player.second ? {
+      light: '#fef3c7', mid: '#facc15', dark: '#92400e', tread: '#fff7ed', accent: '#a16207',
+    } : {
       light: '#5eead4',
       mid: '#14b8a6',
       dark: '#115e59',
@@ -425,7 +433,12 @@ export class BastionRenderer {
 
   drawEnemyTank(ctx, enemy, time, isFrozen) {
     let palette;
-    if (enemy.type === 'titan') {
+    const boss = ['siege', 'viper', 'titan'].includes(enemy.type);
+    if (enemy.type === 'siege') {
+      palette = { light: '#fed7aa', mid: '#78350f', dark: '#431407', tread: '#fdba74', accent: '#fb923c' };
+    } else if (enemy.type === 'viper') {
+      palette = { light: '#d9f99d', mid: '#365314', dark: '#142407', tread: '#bef264', accent: '#84cc16' };
+    } else if (enemy.type === 'titan') {
       // Boss: black armour with gold trim, pulsing when hurt
       const hurt = enemy.hp <= enemy.maxHp / 3 && Math.floor(time * 6) % 2 === 0;
       palette = {
@@ -452,12 +465,13 @@ export class BastionRenderer {
       palette = { light: '#d6d3d1', mid: '#a8a29e', dark: '#44403c', tread: '#e7e5e4', accent: '#78716c' };
     }
 
-    this.drawTankSprite(ctx, enemy.x, enemy.y, enemy.dir, palette, enemy.treadFrame, enemy.type === 'titan' ? 'heavy' : enemy.type);
+    if (enemy.hitTimer > 0) palette = { ...palette, mid: '#fff7ed', light: '#fff', tread: '#fda4af' };
+    this.drawTankSprite(ctx, enemy.x, enemy.y, enemy.dir, palette, enemy.treadFrame, boss ? 'heavy' : enemy.type);
 
     // Boss health bar above the tank
-    if (enemy.type === 'titan') {
+    if (boss) {
       const bx = Math.round(enemy.x) - 2;
-      const by = Math.round(enemy.y) - 5;
+      const by = Math.max(0, Math.round(enemy.y) - 5);
       const w = TANK_SIZE + 4;
       ctx.fillStyle = '#18181b';
       ctx.fillRect(bx, by, w, 3);
@@ -495,6 +509,12 @@ export class BastionRenderer {
     const frame = Math.floor(progress * 8) % 4;
     const cx = sp.x + 8;
     const cy = sp.y + 8;
+    // Chevron points into the lane before the tread appears.
+    ctx.fillStyle = ({ raider: '#fb7185', gunner: '#fb923c', heavy: '#c4b5fd', scout: '#e7e5e4' })[sp.type] || '#facc15';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(cx - 5 + i, cy + 6 + i, 3, 2);
+      ctx.fillRect(cx + 2 - i, cy + 6 + i, 3, 2);
+    }
     const r = frame === 0 ? 2 : frame === 1 ? 5 : frame === 2 ? 7 : 4;
 
     ctx.fillStyle = '#ffffff';
@@ -597,6 +617,14 @@ export class BastionRenderer {
     const cx = Math.round(exp.x);
     const cy = Math.round(exp.y);
 
+    // Embers travel outward then fall, independent of the battle RNG.
+    ctx.fillStyle = p < 0.6 ? '#fde68a' : '#ea580c';
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4 + 0.28;
+      const dist = maxR * (0.3 + p * (1.4 + (i % 3) * 0.25));
+      ctx.fillRect(cx + Math.round(Math.cos(angle) * dist),
+        cy + Math.round(Math.sin(angle) * dist + p * p * 6), p < 0.65 ? 2 : 1, 1);
+    }
     // Outer fiery burst
     ctx.fillStyle = p < 0.5 ? '#ef4444' : '#f97316';
     ctx.fillRect(cx - r, cy - Math.floor(r * 0.6), r * 2, Math.floor(r * 1.2));
