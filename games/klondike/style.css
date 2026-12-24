@@ -21,8 +21,14 @@ html[data-colorblind] {
 }
 
 .kl-body {
+  display: flex;
+  flex-direction: column;
+  height: var(--app-height);
+  min-height: 0;
   background:
-    radial-gradient(ellipse at 50% 30%, #145a41 0%, var(--kl-felt) 45%, var(--kl-felt-2) 100%);
+    repeating-linear-gradient(35deg, #ffffff04 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-35deg, #00181008 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 30%, #186247, var(--kl-felt) 60%, var(--kl-felt-2));
   background-attachment: fixed;
 }
 
@@ -30,11 +36,11 @@ html[data-colorblind] {
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  height: var(--content-height);
-  min-height: 260px;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.8rem;
   padding: 0.45rem calc(0.5rem + var(--safe-right)) 0.5rem calc(0.5rem + var(--safe-left));
   overflow: hidden;
 }
@@ -46,6 +52,7 @@ html[data-colorblind] {
   align-items: center;
   justify-content: space-between;
   gap: 0.35rem 0.6rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .kl-group {
@@ -74,6 +81,41 @@ html[data-colorblind] {
   background: rgba(74, 222, 128, 0.2);
   color: #dcfce7;
 }
+
+.kl-seg:disabled { cursor: default; }
+.kl-seg:disabled:not(.is-active) { opacity: 0.45; }
+#kl-pass:empty { display: none; }
+#kl-pass, #kl-challenges { color: #ffe29a; }
+#kl-challenges { border-color: #ffdc8159; }
+#kl-undo > :first-child, #kl-redo, #kl-new > :first-child { font: bold 1.15rem/1 system-ui; }
+.kl-btn:hover:enabled, .kl-seg:hover:enabled { background-color: #ffffff21; }
+
+.kl-challenge-dialog {
+  width: min(440px, 95vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: 1px solid #ffffff38;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: white;
+}
+.kl-challenge-dialog::backdrop { background: #02150fbe; }
+.kl-challenge-dialog .shell-modal-body { padding: 0.6rem 1rem 1rem; font-size: 0.86rem; }
+.kl-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0.45rem 0;
+  text-align: left;
+  background: #ffffff08;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #ffffff22;
+  border-radius: 10px;
+}
+.kl-level:hover, .kl-level[aria-current='true'] { border-color: #70e7a0; background: #1a463e; }
+.kl-level small { display: block; color: #cad5e1; font-size: 0.78rem; }
+.kl-level > :last-child { color: #ffdb78; font-size: 1.1rem; letter-spacing: 2px; }
 
 /* ---------- Options dialog ---------- */
 .kl-options-modal {
@@ -104,7 +146,9 @@ html[data-colorblind] {
   gap: 0.7rem;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  color: #a7c4b5;
+  color: #c9e1d5;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .kl-info strong {
@@ -140,19 +184,34 @@ html[data-colorblind] {
   background: rgba(74, 222, 128, 0.2);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 990px) {
   .kl-btn-text {
     display: none;
   }
   .kl-btn {
-    min-width: 40px;
+    min-width: 36px;
+    padding: 0.2rem 0.4rem;
     justify-content: center;
   }
+  #kl-challenges { font-size: 1rem; }
+  #kl-options { font-size: 1rem; }
+}
+@media (max-width: 740px) {
   .kl-info {
     order: 3;
     width: 100%;
     justify-content: center;
+    font-size: clamp(10px, 3.1vw, 12px);
+    gap: 0.3rem 0.65rem;
   }
+  .kl-seg { padding-inline: 0.42rem; }
+  .kl-actions { gap: 3px; }
+  .kl-toolbar { gap: 0.45rem 0.2rem; }
+}
+@media (max-width: 380px) {
+  .kl-seg { font-size: 0.72rem; padding-inline: 0.25rem; }
+  .kl-btn { min-width: 31px; padding-inline: 0.25rem; }
+  .kl-info { gap: 0.3rem; }
 }
 
 /* ---------- Table ---------- */
@@ -175,7 +234,8 @@ html[data-colorblind] {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, 0.18);
+  color: rgba(220, 252, 231, 0.4);
+  box-shadow: inset 0 3px 9px #00140a26;
   font-size: calc(var(--kl-card-w) * 0.42);
 }
 
@@ -185,22 +245,46 @@ html[data-colorblind] {
 }
 
 .kl-stock-slot {
+  padding: 0;
   cursor: pointer;
   border-style: solid;
+  flex-direction: column;
+  color: #c1d8ce;
+  line-height: 1.15;
+  font-size: clamp(10px, calc(var(--kl-card-w) * 0.16), 16px);
+  font-weight: 700;
 }
 
-/* Recycle symbol when the stock is empty */
-.kl-stock-slot.is-empty::after {
+.kl-stock-slot:not(.is-empty) span {
+  position: absolute;
+  bottom: 5%;
+  z-index: 60;
+  border-radius: 2em;
+  background: #091b31;
+  border: 1px solid #ffdf9e;
+  color: #ffedbd;
+  padding: 0.08em 0.45em;
+  font-variant-numeric: tabular-nums;
+}
+.kl-stock-slot:not(.is-empty) {
+  /* Keep rapid draws on the button even while a card is flying over it. */
+  z-index: 680;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.kl-stock-slot.can-recycle {
+  color: #ffecb5;
+  border-color: #fcd579;
+  background: #f8c65c1f;
+  font-size: calc(var(--kl-card-w) * 0.185);
+}
+.kl-stock-slot.can-recycle::before {
   content: '↻';
-  color: rgba(255, 255, 255, 0.4);
-  font-size: calc(var(--kl-card-w) * 0.5);
+  font-size: calc(var(--kl-card-w) * 0.52);
 }
 
-.kl-stock-slot.is-done::after {
-  content: '';
-}
-
-.kl-slot.is-target {
+.kl-slot.is-target, .kl-stock-slot:focus-visible {
   border-color: #fde047;
   border-style: solid;
   box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.45);
@@ -209,10 +293,13 @@ html[data-colorblind] {
 .kl-cards {
   position: absolute;
   inset: 0;
+  /* Leave the stock button clickable through the full-table card layer. */
+  pointer-events: none;
 }
 
 /* ---------- Cards ---------- */
 .kl-card {
+  pointer-events: auto;
   position: absolute;
   left: 0;
   top: 0;
@@ -221,13 +308,12 @@ html[data-colorblind] {
   padding: 0;
   border: 0;
   border-radius: calc(var(--kl-card-w) * 0.09);
-  background: #fdfdfb;
+  background: linear-gradient(155deg, #fff, #fffdf6 70%, #eeeae2);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.18);
   color: var(--kl-black);
   font-family: var(--font-display);
   cursor: grab;
   transition: transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  will-change: transform;
   overflow: hidden;
 }
 
@@ -236,14 +322,8 @@ html[data-colorblind] {
   transition: none;
 }
 
-.kl-card.kl-ghost {
+.kl-card.in-stock, .kl-card.kl-ghost {
   pointer-events: none;
-  animation: klGhost 500ms ease-out forwards;
-}
-
-@keyframes klGhost {
-  from { opacity: 0.55; }
-  to { opacity: 0; }
 }
 
 .kl-card.is-dragging {
@@ -260,8 +340,12 @@ html[data-colorblind] {
 }
 
 .kl-card.is-hint {
-  box-shadow: 0 0 0 3px #fde047, 0 0 18px rgba(253, 224, 71, 0.7);
+  outline: 3px solid #fde047;
+  box-shadow: 0 0 18px #fde047ad;
 }
+.kl-card.is-target, .kl-slot.is-target { outline: 3px solid #55f9d0; outline-offset: 1px; }
+.kl-slot.is-target { cursor: pointer; }
+.kl-stock-slot:focus-visible { outline: 3px solid #ffdc81; }
 
 .kl-card.is-red { color: var(--kl-red); }
 .kl-card.s-2 { color: var(--kl-diamond); }
@@ -279,14 +363,14 @@ html[data-colorblind] {
 .kl-corner {
   position: absolute;
   top: 3%;
-  left: 6%;
+  left: 3%;
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 0.95;
   font-weight: 900;
-  font-size: calc(var(--kl-card-w) * 0.27);
-  letter-spacing: -0.04em;
+  font-size: calc(var(--kl-card-w) * 0.255);
+  letter-spacing: -0.07em;
 }
 
 .kl-corner small {
@@ -298,33 +382,60 @@ html[data-colorblind] {
   top: auto;
   left: auto;
   bottom: 3%;
-  right: 6%;
+  right: 3%;
   transform: rotate(180deg);
 }
+
+/* Keep both the suit and the rank visible above the next card in a run. */
+.kl-card.is-stacked > .kl-corner:first-child {
+  flex-direction: row;
+  top: 1%;
+  gap: 0.08em;
+  font-size: min(calc(var(--kl-card-w) * 0.3), var(--kl-strip));
+}
+.kl-card.is-stacked > :not(:first-child) { visibility: hidden; }
 
 .kl-pip {
   position: absolute;
   left: 50%;
-  top: 55%;
+  top: 50%;
   transform: translate(-50%, -50%);
   font-size: calc(var(--kl-card-w) * 0.56);
   line-height: 1;
 }
+
+.kl-pips {
+  position: absolute;
+  inset: 15% 25%;
+  font: bold calc(var(--kl-card-w) * 0.235)/1 'Segoe UI Symbol', serif;
+}
+.kl-card.is-ten .kl-pips { inset-inline: 31%; }
+.kl-card.is-ten .kl-corner { letter-spacing: -0.1em; font-size: calc(var(--kl-card-w) * 0.225); }
+.kl-pips span {
+  position: absolute;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  translate: 0 -50%;
+}
+.kl-pips span:not(:has(b)) { justify-content: center; }
 
 /* Court cards: a framed letter with the suit, drawn in CSS */
 .kl-court {
   position: absolute;
   left: 24%;
   right: 24%;
-  top: 22%;
-  bottom: 22%;
+  top: 18%;
+  bottom: 18%;
   border-radius: 6px;
   border: 2px solid currentColor;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.04) 0 4px, transparent 4px 8px);
+  background: linear-gradient(135deg, #fcf2d2, #fffdf7, #f3e6be);
+  box-shadow: inset 0 0 0 2px #d2ae62;
+  font-family: Georgia, serif;
   font-weight: 900;
   font-size: calc(var(--kl-card-w) * 0.34);
   line-height: 1;
@@ -332,8 +443,17 @@ html[data-colorblind] {
 }
 
 .kl-court small {
-  font-size: 0.7em;
+  font: 0.62em/1.1 'Segoe UI Symbol', serif;
 }
+
+.kl-app.is-narrow .kl-court {
+  border-width: 1px;
+  box-shadow: inset 0 0 0 1px #d2ae62;
+}
+.kl-app.is-narrow .kl-corner { font-size: calc(var(--kl-card-w) * 0.29); }
+.kl-app.is-narrow .kl-pips { inset-inline: 28%; }
+.kl-app.is-narrow .is-ten .kl-pips { inset-inline: 32%; }
+.kl-app.is-narrow .is-ten .kl-corner { font-size: calc(var(--kl-card-w) * 0.24); }
 
 /* Back of a card: a gold lattice over the chosen colour (Options → Card back) */
 .kl-app,
@@ -373,17 +493,25 @@ html[data-colorblind] {
 .kl-card.is-down {
   cursor: default;
 }
+.kl-card.is-down::after {
+  content: '✦';
+  position: absolute;
+  inset: 33% 26%;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e7c677;
+  border-radius: 50%;
+  color: #ffe3a1;
+  background: var(--kl-back-2);
+  font-size: calc(var(--kl-card-w) * 0.3);
+  box-shadow: 0 0 0 2px var(--kl-back-2), 0 0 0 3px #e7c677;
+}
 
 .kl-card.is-down > * {
   display: none;
 }
+.kl-app[aria-busy] .kl-cards { visibility: hidden; }
 
-/* Small phones: shrink the corner index slightly so it stays readable on narrow cards */
-@media (max-width: 400px) {
-  .kl-corner {
-    font-size: calc(var(--kl-card-w) * 0.3);
-  }
-}
 
 .kl-toast {
   position: absolute;
@@ -397,9 +525,11 @@ html[data-colorblind] {
   color: #fef9c3;
   font-weight: 700;
   font-size: 0.82rem;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 98%;
+  text-align: center;
   pointer-events: none;
-  z-index: 300;
+  z-index: 800;
 }
 
 .kl-toast:empty {

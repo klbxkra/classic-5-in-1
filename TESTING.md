@@ -28,7 +28,9 @@ Live site: <https://klbxkra.github.io/classic-5-in-1/>
 
 ## The three newest games
 - [ ] **Five Guess:** the on-screen keyboard is easy to hit; a wrong word shakes the row; after a daily guess, closing and reopening the app keeps your guesses.
-- [ ] **Klondike:** tapping a card moves it; dragging a card or a run follows your finger and drops in place; tapping the deck draws; the cards are readable held upright and on its side.
+- [ ] **Klondike** — Tap cards, drag runs and try Options → Choose destination. Check that highlighted cards and empty piles accept a second tap. Rotate the screen and check the ranks and suits in a long run.
+- [ ] **Stock and waste** — In ★ Challenges → First steps, draw 24 times without moving cards. Tap the top waste card to recycle. Undo, reload, redo and check the deck order. Undo again and tap ↻ Recycle. In Three at a time, draw eight times and tap the exposed ace to play it. In One pass, check that the deck stops after 24 draws.
+- [ ] **Challenges** — Switch between challenges and free play and check that each board resumes separately. Restart a challenge, try a hint and finish. Check the star rating, best moves and saved free-play board.
 - [ ] **Sudoku:** tapping a square then a number places it; Notes puts small numbers in; the number pad and board both fit held upright and on its side.
 
 ## Daily, achievements and settings

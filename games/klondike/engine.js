@@ -64,9 +64,11 @@ export class KlondikeGame {
     this.passes = 0; // times the waste went back into the stock
     this.fan = 0; // waste cards still showing from the last draw (Draw 3 fans these out)
     this.undos = 0;
+    this.hints = 0;
     this.elapsed = 0; // seconds, kept by the app
     this.status = 'playing';
     this.history = [];
+    this.future = [];
     if (this.scoring === 'vegas') this.score = -52;
 
     let k = 0;
@@ -80,39 +82,47 @@ export class KlondikeGame {
   /* ---------------- History ---------------- */
   snapshot() {
     return JSON.stringify({
-      t: this.tableau,
+      // Negative numbers encode face-down cards, keeping saved history compact.
+      t: this.tableau.map((col) => col.map(({ id, up }) => up ? id : ~id)),
       f: this.foundations,
       w: this.waste,
       s: this.stock,
       score: this.score,
-      moves: this.moves,
       passes: this.passes,
       fan: this.fan,
     });
   }
 
-  remember() {
+  remember(auto = false) {
+    this.future.length = 0;
+    if (auto && this.history.length) return;
     this.history.push(this.snapshot());
     if (this.history.length > MAX_UNDO) this.history.shift();
   }
 
-  undo() {
-    if (this.status !== 'playing') return { ok: false };
-    // Automatic moves (marked "~") go back together with the move that set them off
-    let last = this.history.pop();
-    while (last && last.startsWith('~') && this.history.length) last = this.history.pop();
-    if (!last) return { ok: false };
-    const s = JSON.parse(last.replace(/^~/, ''));
-    this.tableau = s.t;
+  restore(from, to) {
+    if (this.status !== 'playing' || !from.length) return { ok: false };
+    const s = JSON.parse(from.pop());
+    to.push(this.snapshot());
+    this.tableau = s.t.map((col) => col.map((v) => ({ id: v < 0 ? ~v : v, up: v >= 0 })));
     this.foundations = s.f;
     this.waste = s.w;
     this.stock = s.s;
     this.score = s.score;
-    this.moves = s.moves + 1; // undo still counts as a move
+    this.moves += 1; // Rewinding never improves a move record.
     this.passes = s.passes;
     this.fan = s.fan ?? Math.min(this.drawCount, this.waste.length);
-    this.undos += 1;
     return { ok: true };
+  }
+
+  undo() {
+    const result = this.restore(this.history, this.future);
+    if (result.ok) this.undos++;
+    return result;
+  }
+
+  redo() {
+    return this.restore(this.future, this.history);
   }
 
   addScore(n) {
@@ -183,6 +193,7 @@ export class KlondikeGame {
     if (!cards.length) return false;
     if (dest.pile === 'foundation') {
       if (cards.length !== 1 || src.pile === 'foundation') return false;
+      if (dest.index != null && dest.index !== suitOf(cards[0])) return false;
       return fitsFoundation(cards[0], this.foundations[suitOf(cards[0])]);
     }
     if (dest.pile === 'tableau') {
@@ -198,8 +209,7 @@ export class KlondikeGame {
    */
   move(src, dest, { auto = false } = {}) {
     if (!this.canMove(src, dest)) return { ok: false };
-    this.remember();
-    if (auto) this.history[this.history.length - 1] = `~${this.history[this.history.length - 1]}`;
+    this.remember(auto);
     const cards = this.cardsAt(src);
     // Take the cards off the source
     if (src.pile === 'waste') {
@@ -243,7 +253,7 @@ export class KlondikeGame {
       const f = { pile: 'foundation', index: suitOf(cards[0]) };
       if (this.canMove(src, f)) return f;
     }
-    const isWholeColumn = src.pile === 'tableau' && (src.card ?? 0) === 0;
+    const isWholeColumn = src.pile === 'tableau' && cards.length === this.tableau[src.index].length;
     let empty = null;
     for (let i = 0; i < 7; i++) {
       const dest = { pile: 'tableau', index: i };
@@ -309,11 +319,10 @@ export class KlondikeGame {
   /** Any useful move left? (Used to suggest a new deal when stuck.) */
   hasMoves() {
     if (this.status !== 'playing') return false;
-    const state = solverStateFrom(this);
-    return quickHasMove(state, this.drawCount);
+    return Boolean(tacticalHint(this));
   }
 
-  toJSON() {
+  toJSON({ history = true } = {}) {
     return {
       v: 1,
       drawCount: this.drawCount,
@@ -328,6 +337,8 @@ export class KlondikeGame {
       passes: this.passes,
       fan: this.fan,
       undos: this.undos,
+      hints: this.hints,
+      ...(history ? { history: this.history.slice(), future: this.future.slice() } : {}),
       elapsed: this.elapsed,
       status: this.status,
     };
@@ -344,6 +355,9 @@ export class KlondikeGame {
     g.passes = Number(data.passes) || 0;
     g.fan = Number.isFinite(data.fan) ? data.fan : Math.min(g.drawCount, g.waste.length);
     g.undos = Number(data.undos) || 0;
+    g.hints = Number(data.hints) || 0;
+    if (Array.isArray(data.history)) g.history = data.history.slice(-MAX_UNDO);
+    if (Array.isArray(data.future)) g.future = data.future.slice(-MAX_UNDO);
     g.elapsed = Number(data.elapsed) || 0;
     g.status = data.status === 'won' ? 'won' : 'playing';
     return g;
@@ -491,16 +505,6 @@ function solverMoves(s, drawCount) {
   return out;
 }
 
-function quickHasMove(s, drawCount) {
-  // Useful moves exist if anything other than cycling the deck forever is possible
-  const moves = solverMoves(s, drawCount);
-  if (moves.length > 1) return true;
-  if (!moves.length) return false;
-  // Only "draw" is possible: check whether any stock/waste card can ever be played
-  const cards = [...s.stock, ...s.waste];
-  return cards.some((id) => fitsF(s.f, id) || s.cols.some((col) => fitsT(col, id)));
-}
-
 /**
  * Try to prove the deal can be won.
  * @returns {{solved:boolean, nodes:number, exhausted:boolean, path?:object[]}}
@@ -509,6 +513,11 @@ function quickHasMove(s, drawCount) {
  */
 export function solveDeal(deck, drawCount = 1, { budget = 60000, trace = false, scoring = 'standard' } = {}) {
   const game = new KlondikeGame({ deck, drawCount, scoring });
+  return solvePosition(game, { budget, trace });
+}
+
+export function solvePosition(game, { budget = 25000, trace = true } = {}) {
+  const { drawCount } = game;
   const start = solverStateFrom(game);
   start.acts = [];
   playSafe(start, trace ? start.acts : null);
@@ -535,7 +544,7 @@ export function solveDeal(deck, drawCount = 1, { budget = 60000, trace = false, 
     // Push in reverse so the first (most promising) move is tried first
     for (let i = next.length - 1; i >= 0; i--) {
       const n = next[i];
-      n.acts = [n.act];
+      if (trace) n.acts = [n.act];
       playSafe(n, trace ? n.acts : null);
       if (trace) n.prev = s;
       stack.push(n);
@@ -544,18 +553,77 @@ export function solveDeal(deck, drawCount = 1, { budget = 60000, trace = false, 
   return { solved: false, nodes, exhausted: false };
 }
 
+/** Translate a solver step into the same sources and destinations used by the UI. */
+export function actionHint(game, a) {
+  if (a.t === 'd') return { draw: true };
+  const src = a.t.startsWith('w') ? { pile: 'waste' } : { pile: 'tableau', index: a.i };
+  if (a.t === 'cc') src.card = game.tableau[a.i].findIndex((c) => c.id === a.card);
+  const dest = a.t.endsWith('f') ? { pile: 'foundation' } : { pile: 'tableau', index: a.j };
+  return { src, dest };
+}
+
+// With no intervening play, further passes repeat the first full pass. In Draw 3
+// the two covered cards in each packet are not playable just because they fit.
+function usefulDraw(game) {
+  const { stock, waste, drawCount } = game;
+  const playable = (id) => fitsFoundation(id, game.foundations[suitOf(id)]) ||
+    game.tableau.some((col) => fitsTableau(id, col));
+  for (let n = stock.length; n > 0; n -= drawCount) {
+    if (playable(stock[Math.max(0, n - drawCount)])) return true;
+  }
+  if (game.passes >= game.maxPasses) return false;
+  const total = stock.length + waste.length;
+  for (let i = 0; i < total; i += drawCount) {
+    const k = Math.min(i + drawCount, total) - 1;
+    if (playable(k < waste.length ? waste[k] : stock[total - 1 - k])) return true;
+  }
+  return false;
+}
+
+/** Local fallback when a complete winning line can't be found within the hint budget. */
+export function tacticalHint(game) {
+  if (game.status !== 'playing') return null;
+  const foundation = { pile: 'foundation' };
+  const safe = game.safeFoundationMove();
+  if (safe) return { src: safe, dest: foundation };
+  let space, home, split;
+  for (const [index, col] of game.tableau.entries()) {
+    for (let card = 0; card < col.length; card++) {
+      if (!col[card].up) continue;
+      const src = { pile: 'tableau', index, card };
+      const dest = game.bestMove(src);
+      if (!dest) continue;
+      if (card && !col[card - 1].up) return { src, dest };
+      if (dest.pile === 'foundation') home ??= { src, dest };
+      else if (card === 0 || fitsFoundation(col[card - 1].id, game.foundations[suitOf(col[card - 1].id)])) {
+        space ??= { src, dest };
+      } else split ??= { src, dest };
+    }
+  }
+  const waste = { pile: 'waste' };
+  const dest = game.bestMove(waste);
+  if (dest) return { src: waste, dest };
+  if (space || home) return space || home;
+  if (usefulDraw(game)) return { draw: true };
+  // Borrow a foundation card as a landing place for an exposed run.
+  for (let index = 0; index < 4; index++) {
+    const src = { pile: 'foundation', index };
+    const target = game.bestMove(src);
+    if (!target) continue;
+    const landing = [{ id: game.cardsAt(src)[0], up: true }];
+    if (game.cardsAt(waste).some((id) => fitsTableau(id, landing)) ||
+        game.tableau.some((col) => col.some((c) => c.up && fitsTableau(c.id, landing)))) {
+      return { src, dest: target };
+    }
+  }
+  return split;
+}
+
 /** Play a solver path on a real game (used by the tests to check the solver's claims). */
 export function replayPath(game, path) {
   for (const a of path) {
-    let res;
-    if (a.t === 'd') res = game.draw();
-    else if (a.t === 'cf') res = game.move({ pile: 'tableau', index: a.i }, { pile: 'foundation' });
-    else if (a.t === 'wf') res = game.move({ pile: 'waste' }, { pile: 'foundation' });
-    else if (a.t === 'wc') res = game.move({ pile: 'waste' }, { pile: 'tableau', index: a.j });
-    else if (a.t === 'cc') {
-      const card = game.tableau[a.i].findIndex((c) => c.id === a.card);
-      res = game.move({ pile: 'tableau', index: a.i, card }, { pile: 'tableau', index: a.j });
-    }
+    const h = actionHint(game, a);
+    const res = h.draw ? game.draw() : game.move(h.src, h.dest);
     if (!res || !res.ok) return false;
   }
   while (game.canAutoFinish()) if (!game.autoFinishStep().ok) return false;

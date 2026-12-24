@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v12';
+const CACHE_NAME = 'classic-arcade-v13';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -90,6 +90,9 @@ const GAME_ASSETS = [
   './games/klondike/index.html',
   './games/klondike/style.css',
   './games/klondike/engine.js',
+  './games/klondike/challenges.js',
+  './games/klondike/search.js',
+  './games/klondike/worker.js',
   './games/klondike/app.js',
   // Game 08: Sudoku Daily
   './games/sudoku/index.html',

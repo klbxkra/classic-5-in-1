@@ -5,6 +5,8 @@ import {
   KlondikeGame,
   shuffledDeck,
   solveDeal,
+  solvePosition,
+  tacticalHint,
   replayPath,
   winnableDeck,
   fitsTableau,
@@ -13,8 +15,108 @@ import {
   suitOf,
 } from '../games/klondike/engine.js';
 import { mulberry32, dailyRng } from '../shared/daily.js';
+import { CHALLENGES, challengeGame, starsFor } from '../games/klondike/challenges.js';
+import { search } from '../games/klondike/search.js';
 
 const card = (rank, suit) => suit * 13 + rank - 1; // suit 0 ♠, 1 ♥, 2 ♦, 3 ♣
+
+test('all six challenges have distinct, replayable three-star solutions', () => {
+  assert.equal(new Set(CHALLENGES.map((c) => c.seed)).size, 6);
+  for (const level of CHALLENGES) {
+    const game = challengeGame(level);
+    const result = solvePosition(game);
+    assert.equal(starsFor(game, level), 0);
+    assert.ok(result.solved, level.name);
+    assert.ok(replayPath(game, result.path));
+    assert.equal(starsFor(game, level), 3, level.name);
+    game.hints++;
+    assert.equal(starsFor(game, level), 2);
+    game.moves = level.par + 1;
+    assert.equal(starsFor(game, level), 1);
+    game.hints = 0;
+    game.undos = 1;
+    assert.equal(starsFor(game, level), 1);
+    assert.equal(game.undo().ok, false);
+    assert.equal(game.redo().ok, false);
+  }
+});
+
+test('a hint can find a win from a position partway through a deal without changing it', () => {
+  const g = challengeGame(CHALLENGES[0]);
+  const steps = solvePosition(g).path;
+  replayPath(g, steps.slice(0, 20));
+  const state = JSON.stringify(g);
+  const result = solvePosition(g);
+  assert.deepEqual(search({ position: g.toJSON({ history: false }) }), result.path[0]);
+  assert.equal(JSON.stringify(g), state);
+  assert.ok(replayPath(g, result.path));
+});
+
+test('the background deal generator preserves the shared daily sequence', () => {
+  const date = '2026-12-06';
+  const daily = winnableDeck(dailyRng('klondike', date), 1, { budget: 25000, maxTries: 60 });
+  assert.deepEqual(search({ date, drawCount: 1, scoring: 'standard' }), daily.deck);
+});
+
+test('recycles, undo and redo survive a reload with correct order, fan, score and counters', () => {
+  for (const drawCount of [1, 3]) {
+    const g = new KlondikeGame({ deck: shuffledDeck(mulberry32(116)), drawCount });
+    g.score = 130;
+    while (g.stock.length) g.draw();
+    const before = g.snapshot();
+    assert.equal(g.draw().recycled, true);
+    const recycled = g.snapshot();
+    const moves = g.moves;
+    assert.equal(g.score, drawCount === 1 ? 30 : 110);
+    assert.ok(g.undo().ok);
+    assert.equal(g.snapshot(), before);
+    const loaded = KlondikeGame.fromJSON(JSON.parse(JSON.stringify(g)));
+    assert.ok(loaded.redo().ok);
+    assert.equal(loaded.snapshot(), recycled);
+    loaded.undo();
+    loaded.undo();
+    assert.equal(loaded.moves, moves + 4);
+    assert.equal(loaded.undos, 3);
+    loaded.draw();
+    assert.equal(loaded.redo().ok, false);
+    assert.equal(loaded.snapshot(), before);
+  }
+});
+
+test('history is bounded, grouped with safe moves, and optional for older saves', () => {
+  const g = new KlondikeGame({ deck: shuffledDeck(mulberry32(42)) });
+  for (let i = 0; i < 340; i++) g.draw();
+  assert.equal(g.history.length, 300);
+  const before = g.snapshot();
+  g.draw();
+  while (g.safeFoundationMove()) g.move(g.safeFoundationMove(), { pile: 'foundation' }, { auto: true });
+  const after = g.snapshot();
+  g.undo();
+  assert.equal(g.snapshot(), before);
+  g.redo();
+  assert.equal(g.snapshot(), after);
+  assert.equal(KlondikeGame.fromJSON(g.toJSON({ history: false })).undo().ok, false);
+});
+
+test('Draw 3 hints skip buried cards, respect Vegas and include the last short packet', () => {
+  const g = new KlondikeGame({ drawCount: 3 });
+  g.tableau = Array.from({ length: 7 }, () => []);
+  g.stock = [7, 6, 0];
+  assert.equal(g.hasMoves(), false, 'ace covered on every pass');
+  g.stock.unshift(13);
+  assert.deepEqual(tacticalHint(g), { draw: true });
+  g.draw();
+  g.draw();
+  assert.equal(tacticalHint(g).dest.pile, 'foundation');
+  g.waste = [9, 8, 0, 7];
+  assert.deepEqual(tacticalHint(g), { draw: true }, 'recycle to expose an ace');
+  g.scoring = 'vegas';
+  g.passes = 2;
+  assert.equal(g.hasMoves(), false);
+  g.tableau[0] = [{ id: 26, up: true }];
+  assert.ok(g.hasMoves(), 'a single tableau move counts even without a draw');
+  assert.equal(g.canMove({ pile: 'tableau', index: 0 }, { pile: 'foundation', index: 1 }), false);
+});
 
 test('a deal has 28 tableau cards (one face up per column) and 24 in the stock', () => {
   const g = new KlondikeGame({ deck: shuffledDeck(mulberry32(1)) });

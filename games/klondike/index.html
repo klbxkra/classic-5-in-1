@@ -16,22 +16,26 @@
       <div class="kl-group" role="group" aria-label="Cards per draw">
         <button type="button" class="kl-seg is-active" data-draw="1">Draw 1</button>
         <button type="button" class="kl-seg" data-draw="3">Draw 3</button>
-        <button type="button" class="kl-seg" id="kl-options" aria-haspopup="dialog" title="Table options">⚙︎ Options</button>
+        <button type="button" class="kl-seg" id="kl-options" aria-haspopup="dialog" aria-label="Table options" title="Table options">⚙︎<span class="kl-btn-text"> Options</span></button>
       </div>
       <div class="kl-info" aria-live="off">
         <span>Score <strong id="kl-score">0</strong></span>
         <span>Moves <strong id="kl-moves">0</strong></span>
+        <span>Home <strong id="kl-home">0/52</strong></span>
+        <span id="kl-pass"></span>
         <span><strong id="kl-time">0:00</strong></span>
       </div>
       <div class="kl-actions">
         <button type="button" class="kl-btn" id="kl-undo" aria-label="Undo"><span aria-hidden="true">↶</span><span class="kl-btn-text">Undo</span></button>
-        <button type="button" class="kl-btn" id="kl-hint" aria-label="Hint"><span aria-hidden="true">💡</span><span class="kl-btn-text">Hint</span></button>
-        <button type="button" class="kl-btn kl-btn-primary" id="kl-new" aria-label="New deal"><span aria-hidden="true">🂠</span><span class="kl-btn-text">New</span></button>
+        <button type="button" class="kl-btn" id="kl-redo" aria-label="Redo" title="Redo (R)">↷</button>
+        <button type="button" class="kl-btn" id="kl-hint" aria-label="Hint" title="Hint (H)"><span aria-hidden="true">💡</span><span class="kl-btn-text">Hint</span></button>
+        <button type="button" class="kl-btn" id="kl-challenges" aria-haspopup="dialog" aria-label="Challenges" title="Challenges"><span aria-hidden="true">★</span><span class="kl-btn-text">Challenges</span></button>
+        <button type="button" class="kl-btn kl-btn-primary" id="kl-new" aria-label="New deal" title="New deal (N)"><span aria-hidden="true">＋</span><span class="kl-btn-text">New</span></button>
       </div>
     </section>
 
     <section class="kl-table" id="kl-table" aria-label="Card table">
-      <div class="kl-slot kl-stock-slot" id="kl-stock" role="button" tabindex="0" aria-label="Stock: draw cards"></div>
+      <button type="button" class="kl-slot kl-stock-slot" id="kl-stock" aria-label="Stock: draw cards"><span id="kl-count"></span></button>
       <div class="kl-slot kl-waste-slot" id="kl-waste" aria-hidden="true"></div>
       <div class="kl-slot kl-found-slot" data-found="0" aria-hidden="true"><span>♠</span></div>
       <div class="kl-slot kl-found-slot" data-found="1" aria-hidden="true"><span>♥</span></div>
@@ -57,6 +61,18 @@
     </div>
   </main>
 
+  <dialog class="kl-challenge-dialog" id="kl-levels" aria-labelledby="kl-levels-title">
+    <div class="shell-modal-header">
+      <h2 class="shell-modal-title" id="kl-levels-title">Challenges</h2>
+      <form method="dialog"><button class="shell-modal-close" aria-label="Close challenges">×</button></form>
+    </div>
+    <div class="shell-modal-body">
+      <p>Earn a star for winning, one for finishing at or under par, and one for winning without hints or undo. Each deal saves separately.</p>
+      <div id="kl-level-list"></div>
+      <button type="button" class="kl-btn" id="kl-free">Return to free play</button>
+    </div>
+  </dialog>
+
   <div class="shell-modal-backdrop kl-options-backdrop" id="kl-options-dialog" role="dialog" aria-modal="true" aria-labelledby="kl-options-title" hidden>
     <div class="shell-modal kl-options-modal">
       <div class="shell-modal-header">
@@ -64,6 +80,11 @@
         <button type="button" class="shell-modal-close" id="kl-options-close" aria-label="Close options">×</button>
       </div>
       <div class="shell-modal-body settings-body">
+        <button type="button" class="kl-btn" id="kl-restart">Restart this deal</button>
+        <div class="set-row">
+          <div class="set-copy"><span class="set-label">Choose destination</span><span class="set-hint">Tap a card or run, then tap a highlighted pile. Dragging still works.</span></div>
+          <label class="set-switch"><input type="checkbox" id="kl-choose" aria-label="Choose destination"><span class="set-slider" aria-hidden="true"></span></label>
+        </div>
         <div class="set-row">
           <div class="set-copy"><span class="set-label">Winnable deals</span><span class="set-hint">Every new deal is checked and can be won.</span></div>
           <label class="set-switch"><input type="checkbox" id="kl-winnable" aria-label="Winnable deals"><span class="set-slider" aria-hidden="true"></span></label>
@@ -72,7 +93,7 @@
           <div class="set-copy"><span class="set-label">Auto-move safe cards</span><span class="set-hint">Cards no column could still need go home by themselves.</span></div>
           <label class="set-switch"><input type="checkbox" id="kl-automove" aria-label="Auto-move safe cards"><span class="set-slider" aria-hidden="true"></span></label>
         </div>
-        <div class="set-row">
+        <div class="set-row" id="kl-scoring-row">
           <div class="set-copy"><span class="set-label">Scoring</span><span class="set-hint">Vegas: the deal costs 52, each card home earns 5, and the deck goes round once (Draw 1) or three times (Draw 3). Changing it starts a new deal.</span></div>
           <div class="set-seg" role="radiogroup" aria-label="Scoring">
             <button type="button" role="radio" data-scoring="standard">Standard</button>
