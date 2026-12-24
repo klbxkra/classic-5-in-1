@@ -183,23 +183,23 @@ function applySingles(grid, cand) {
   return progress;
 }
 
-function applyLocked(cand, grid) {
+// Only intersecting units can lock candidates. Build this once for the grader and coach.
+const intersections = [];
+for (const box of UNITS.slice(18)) for (const line of UNITS.slice(0,18)) {
+  const shared = box.filter(i => line.includes(i));
+  if (shared.length) intersections.push([box,line,shared],[line,box,shared]);
+}
+
+function applyLocked(cand, grid, explain) {
   let progress = false;
-  const boxes = UNITS.slice(18);
-  const lines = UNITS.slice(0, 18);
-  // Pointing: within a box, a digit confined to one row/column clears that line elsewhere
-  // Claiming: within a line, a digit confined to one box clears that box elsewhere
-  const pairs = [];
-  for (const box of boxes) for (const line of lines) pairs.push([box, line], [line, box]);
-  for (const [a, b] of pairs) {
-    const shared = a.filter((i) => b.includes(i));
-    if (shared.length !== 3) continue;
+  for (const [a, b, shared] of intersections) {
     for (let d = 1; d <= 9; d++) {
       const m = bit(d);
       const inA = a.filter((i) => !grid[i] && cand[i] & m);
       if (inA.length < 2 || !inA.every((i) => shared.includes(i))) continue;
       for (const i of b) {
         if (!shared.includes(i) && !grid[i] && cand[i] & m) {
+          explain?.('Locked candidates', inA, i, m, a);
           cand[i] &= ~m;
           progress = true;
         }
@@ -222,7 +222,7 @@ function combos(list, k, start = 0, acc = [], out = []) {
   return out;
 }
 
-function applySubsets(cand, grid) {
+function applySubsets(cand, grid, explain) {
   let progress = false;
   for (const unit of UNITS) {
     const empty = unit.filter((i) => !grid[i]);
@@ -235,6 +235,7 @@ function applySubsets(cand, grid) {
         if (popcount(union) !== k) continue;
         for (const i of empty) {
           if (!group.includes(i) && cand[i] & union) {
+            explain?.(k === 2 ? 'Naked pair' : 'Naked triple', group, i, cand[i] & union, unit);
             cand[i] &= ~union;
             progress = true;
           }
@@ -250,6 +251,7 @@ function applySubsets(cand, grid) {
         if (cells.length !== k) continue;
         for (const i of cells) {
           if (cand[i] & ~mask) {
+            explain?.(k === 2 ? 'Hidden pair' : 'Hidden triple', cells, i, cand[i] & ~mask, unit);
             cand[i] &= mask;
             progress = true;
           }
@@ -351,6 +353,35 @@ export function dailyDifficulty(dateKey) {
 /* A game in progress                                                  */
 /* ------------------------------------------------------------------ */
 
+const square = i => 'R' + (rowOf(i)+1) + 'C' + (colOf(i)+1);
+const unitName = unit => {
+  const n = UNITS.indexOf(unit);
+  return ['row','column','box'][Math.floor(n/9)] + ' ' + (n%9+1);
+};
+
+// Derive advice only from the current entries. Do not use the answer key or incomplete pencil marks.
+export function nextStep(grid) {
+  const cand = candidatesFor(grid);
+  const steps = [];
+  const explain = (name, group, target, removed, unit) => {
+    steps.push(name + ' in ' + unitName(unit) + ' (' + group.map(square).join(', ') +
+      ') rules out ' + digitsOf(removed).join('/') + ' at ' + square(target) + '.');
+  };
+  for (;;) {
+    for (let i=0; i<81; i++) if (!grid[i] && popcount(cand[i]) === 1) {
+      const d = lowestDigit(cand[i]);
+      return { i, d, unit: UNITS[rowOf(i)], name:'Naked single',
+        why: [...steps, square(i) + ' has only ' + d + ' left after checking its row, column and box.'].join(' ') };
+    }
+    for (const unit of UNITS) for (let d=1; d<=9; d++) {
+      const spots = unit.filter(i => cand[i] & bit(d));
+      if (spots.length === 1) return { i:spots[0], d, unit, name:'Hidden single',
+        why: [...steps, 'In ' + unitName(unit) + ', only ' + square(spots[0]) + ' can contain ' + d + '.'].join(' ') };
+    }
+    if (!applyLocked(cand, grid, explain) && !applySubsets(cand, grid, explain)) return null;
+  }
+}
+
 export class SudokuGame {
   /** @param {{puzzle:number[], solution?:number[], difficulty?:string, mistakeLimit?:number}} opts mistakeLimit 0 = none */
   constructor({ puzzle, solution, difficulty = 'medium', mistakeLimit = 0 }) {
@@ -363,6 +394,7 @@ export class SudokuGame {
     this.mistakes = 0;
     this.hintsUsed = 0;
     this.history = [];
+    this.future = [];
     this.status = 'playing';
     this.elapsed = 0; // seconds, kept by the app
   }
@@ -380,22 +412,29 @@ export class SudokuGame {
     return digitsOf(this.notes[i]);
   }
 
+  remember(i) {
+    this.future.length = 0;
+    this.history.push(this.snapshot(i));
+    if (this.history.length > 150) this.history.shift();
+  }
+
   snapshot(i) {
-    return { i, value: this.values[i], notes: this.notes.slice() };
+    return { i, value: i < 0 ? 0 : this.values[i], notes: this.notes.slice() };
   }
 
   /** Place a number. Wrong numbers stay on the board in red and count as a mistake. */
-  setValue(i, d) {
+  setValue(i, d, { useAllValues = false } = {}) {
     if (this.status !== 'playing' || this.isGiven(i)) return { ok: false };
     if (this.values[i] === d) return { ok: false };
-    this.history.push(this.snapshot(i));
+    this.remember(i);
     this.values[i] = d;
     this.notes[i] = 0;
     const correct = d === this.solution[i];
-    if (correct) {
+    if (correct || useAllValues) {
       // Clear this number from notes it now rules out
       for (const p of PEERS[i]) this.notes[p] &= ~bit(d);
-    } else {
+    }
+    if (!correct) {
       this.mistakes += 1;
       if (this.mistakeLimit && this.mistakes >= this.mistakeLimit) this.status = 'lost';
     }
@@ -405,7 +444,7 @@ export class SudokuGame {
 
   toggleNote(i, d) {
     if (this.status !== 'playing' || this.isGiven(i) || this.values[i]) return { ok: false };
-    this.history.push(this.snapshot(i));
+    this.remember(i);
     this.notes[i] ^= bit(d);
     return { ok: true };
   }
@@ -413,7 +452,7 @@ export class SudokuGame {
   erase(i) {
     if (this.status !== 'playing' || this.isGiven(i)) return { ok: false };
     if (!this.values[i] && !this.notes[i]) return { ok: false };
-    this.history.push(this.snapshot(i));
+    this.remember(i);
     this.values[i] = 0;
     this.notes[i] = 0;
     return { ok: true };
@@ -440,7 +479,7 @@ export class SudokuGame {
       i = best;
     }
     if (i < 0) return { ok: false };
-    this.history.push(this.snapshot(i));
+    this.remember(i);
     const d = this.solution[i];
     this.values[i] = d;
     this.notes[i] = 0;
@@ -450,10 +489,14 @@ export class SudokuGame {
     return { ok: true, index: i, status: this.status, completedUnits: this.completedUnitsAt(i) };
   }
 
-  undo() {
+  undo() { return this.travel(this.history, this.future); }
+  redo() { return this.travel(this.future, this.history); }
+
+  travel(from, to) {
     if (this.status !== 'playing') return { ok: false };
-    const last = this.history.pop();
+    const last = from.pop();
     if (!last) return { ok: false };
+    to.push(this.snapshot(last.i));
     // i = -1 marks an "Auto notes" step, which only changed notes
     if (last.i >= 0) this.values[last.i] = last.value;
     this.notes = last.notes;
@@ -463,7 +506,7 @@ export class SudokuGame {
   /** Fill every empty cell's notes with the numbers that could still go there. */
   autoNotes({ useAllValues = false } = {}) {
     if (this.status !== 'playing') return { ok: false };
-    this.history.push({ i: -1, value: 0, notes: this.notes.slice() });
+    this.remember(-1);
     // useAllValues: count wrong numbers too, so the notes don't reveal which ones are wrong
     const grid = useAllValues ? this.values.slice() : this.values.map((v, j) => (v === this.solution[j] ? v : 0));
     const cand = candidatesFor(grid);
@@ -505,9 +548,9 @@ export class SudokuGame {
   }
 
   /** How many of each digit are placed correctly (for the number pad). */
-  digitCounts() {
+  digitCounts(useAllValues = false) {
     const counts = new Array(10).fill(0);
-    for (let i = 0; i < 81; i++) if (this.values[i] && this.values[i] === this.solution[i]) counts[this.values[i]]++;
+    for (let i = 0; i < 81; i++) if (this.values[i] && (useAllValues || this.values[i] === this.solution[i])) counts[this.values[i]]++;
     return counts;
   }
 
@@ -528,6 +571,8 @@ export class SudokuGame {
 
   toJSON() {
     return {
+      version: 2,
+      history: this.history, future: this.future,
       puzzle: this.puzzle.join(''),
       solution: this.solution.join(''),
       difficulty: this.difficulty,
@@ -547,6 +592,11 @@ export class SudokuGame {
     const values = digits(data.values);
     if (values.length === 81) game.values = values;
     if (Array.isArray(data.notes) && data.notes.length === 81) game.notes = data.notes.map((n) => Number(n) & ALL);
+    for (const key of ['history','future']) {
+      if (Array.isArray(data[key])) game[key] = data[key].slice(-150).filter(s =>
+        Number.isInteger(s?.i) && s.i >= -1 && s.i < 81 && (s.i < 0 || !game.isGiven(s.i)) &&
+        Array.isArray(s.notes) && s.notes.length === 81 && Number.isInteger(s.value) && s.value >= 0 && s.value <= 9);
+    }
     game.mistakes = Number(data.mistakes) || 0;
     game.hintsUsed = Number(data.hintsUsed) || 0;
     game.elapsed = Number(data.elapsed) || 0;

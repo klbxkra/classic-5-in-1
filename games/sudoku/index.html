@@ -42,11 +42,13 @@
           </div>
           <button type="button" class="btn btn-primary" id="sd-again">New puzzle</button>
         </div>
+        <div id="sd-coach" hidden><button id="sd-close" aria-label="Dismiss hint">×</button><span role="status"></span></div>
         <div class="sd-tools">
           <button type="button" class="sd-tool" id="sd-undo" aria-label="Undo"><span aria-hidden="true">↶</span><small>Undo</small></button>
+          <button class="sd-tool" id="sd-redo"><span aria-hidden="true">↷</span><small>Redo</small></button>
           <button type="button" class="sd-tool" id="sd-erase" aria-label="Erase"><span aria-hidden="true">⌫</span><small>Erase</small></button>
           <button type="button" class="sd-tool" id="sd-notes" aria-pressed="false" aria-label="Notes mode"><span aria-hidden="true">✎</span><small>Notes <b id="sd-notes-state">OFF</b></small></button>
-          <button type="button" class="sd-tool" id="sd-auto" aria-label="Fill in all notes"><span aria-hidden="true">⋯</span><small>Auto notes</small></button>
+          <button type="button" class="sd-tool" id="sd-auto" aria-label="Fill in all notes"><span aria-hidden="true">⋯</span><small>Auto</small></button>
           <button type="button" class="sd-tool" id="sd-hint" aria-label="Hint"><span aria-hidden="true">💡</span><small>Hint</small></button>
         </div>
         <div class="sd-pad" id="sd-pad" aria-label="Numbers"></div>
@@ -72,6 +74,7 @@
             <button type="button" role="radio" data-limit="3">3</button>
           </div>
         </div>
+        <section id="sd-lessons"><h3>Practice deductions</h3><p>Choose a technique and work from the candidates shown.</p><select aria-label="Technique"></select><p id="sd-question"></p><div id="sd-answers"></div><p role="status"></p></section>
         <p class="set-hint sd-opt-tip">Tip: press and hold a number to pencil it in as a note.</p>
       </div>
     </div>

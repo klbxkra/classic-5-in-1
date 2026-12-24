@@ -11,10 +11,16 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body class="fg-body">
+  <dialog id="fg-analysis"><form method="dialog"><button class="fg-chip">Close</button></form><h2>Guess review</h2>
+    <p>✓ Exact · ● Elsewhere · × Absent or extra</p><p>Exact matches get first pick. Each remaining answer letter can earn only one dot.</p>
+    <div></div><p>Strict practice accepts only guesses that could reproduce every mark.</p>
+  </dialog><div class="sr-only" role="status" id="fg-announce"></div>
   <main class="fg-app" id="fg-app">
     <section class="fg-topbar" aria-label="Game options and statistics">
       <div class="fg-options">
-        <button type="button" class="fg-chip" id="fg-hard" aria-pressed="false" title="Hard mode: letters you've found must be used in every later guess">Hard mode</button>
+        <button type="button" class="fg-chip" id="fg-hard" aria-pressed="false" title="Hard mode: letters you've found must be used in every later guess">Hard</button>
+        <button class="fg-chip" id="fg-strict" aria-pressed="false" title="Every guess must fit all earlier marks">Strict</button>
+        <button class="fg-chip" id="fg-review">Review</button>
         <button type="button" class="fg-chip fg-chip-primary" id="fg-new">New word</button>
       </div>
       <div class="fg-stats">

@@ -37,7 +37,9 @@ try {
     if (id === 'five-guess') {
       await page.keyboard.type((await read(key)).answer === 'TRAIN' ? 'APPLE' : 'TRAIN');
       await page.keyboard.press('Enter');
-    } else await page.click('#sd-hint');
+    } else {
+      for (let i=0; i<3; i++) await page.click('#sd-hint');
+    }
     const before = await read(key);
     assert.equal(before.guesses?.length ?? before.hintsUsed, 1);
     await visit(id, '?daily');
@@ -46,7 +48,9 @@ try {
       await page.keyboard.type(game.answer);
       await page.keyboard.press('Enter');
     } else {
-      for (const value of game.values) if (value === '0') await page.keyboard.press('h');
+      for (const value of game.values) if (value === '0') {
+        for (let i=0; i<3; i++) await page.keyboard.press('h');
+      }
     }
     await page.click('.daily-free');
     await page.reload();

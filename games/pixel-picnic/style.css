@@ -1,0 +1,27 @@
+body { margin:0; background-color:#101b31; background-image:linear-gradient(#64748b0a 50%,transparent 50%),linear-gradient(90deg,#64748b0a 50%,transparent 50%); background-size:36px 36px; }
+main { height:var(--content-height); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:8px; }
+nav,.controls { display:flex; align-items:center; justify-content:center; gap:6px; }
+nav { justify-content:space-between; width:min(100%,510px); }
+button { color:#fefce8; background:#263550; border:1px solid #456086; padding:9px; font-weight:bold; border-radius:10px; cursor:pointer; }
+button:disabled {opacity:.55}
+button[aria-pressed=true] { background:#fcd34d; color:#172554; }
+#grid { width:min(96vw,calc(var(--content-height) - 168px),530px); aspect-ratio:1; display:grid; gap:2px; touch-action:none; user-select:none; container-type:inline-size; }
+#grid span { white-space:pre-line; text-align:center; display:grid; align-items:end; padding:2px; font:800 min(3.7cqi,18px)/1.05 monospace; color:#fde68a; }
+#grid .row { text-align:right; align-items:center; }
+#grid .match { color:#6dd7bb; text-decoration:line-through; }
+#grid button { border:0; padding:0; border-radius:10%; background:#354767; color:#fdf4ff; font:700 5cqi/1 monospace; }
+#grid .ink { background:var(--ink); box-shadow:inset 0 -4px #0002,inset 0 3px #fff3; }
+#grid .start { border-left:2px solid #a5b4fc; }
+#grid .middle { border-top:2px solid #a5b4fc; }
+#grid button:focus-visible {outline:3px solid white}
+#info { font-size:.88rem; text-align:center; max-width:420px; margin:9px auto 0; min-height:2.6em; }
+dialog { background:#14233c; color:#fffbeb; border:1px solid #556890; width:min(94vw,510px); padding:16px; border-radius:18px; }
+dialog::backdrop {background:#020617cc}
+dialog form {float:right}
+#list {display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px}
+#list svg {display:block;margin:4px auto;width:60px}
+@media(max-height:480px) and (orientation:landscape) {
+ main { display:grid; grid-template-columns:auto minmax(140px,240px); grid-template-rows:auto 1fr; align-content:center; }
+ nav,.controls {flex-wrap:wrap}
+ #grid {grid-row:1/3;width:min(54vw,calc(var(--content-height) - 25px))}
+}

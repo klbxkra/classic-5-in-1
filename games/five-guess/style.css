@@ -36,6 +36,13 @@
 }
 
 /* ---------- Top strip ---------- */
+#fg-announce {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);}
+#fg-analysis { color:white; background:#14233d; border:1px solid #a78bfa; border-radius:14px; max-width:min(94vw,460px); padding:16px; }
+#fg-analysis p { margin:12px 0; }
+#fg-analysis div { font-weight:bold; color:#fde68a; }
+#fg-analysis form { float:right; }
+.fg-tile.is-hit::after,.fg-tile.is-miss::after { position:absolute; right:3%; bottom:3%; font:900 calc(var(--fg-tile)*.22)/1 system-ui; content:'✓'; }
+.fg-tile.is-miss::after { content:'×'; }
 .fg-topbar {
   display: flex;
   align-items: center;

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>FreeCell — Classic Arcade</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <nav>
+    <button id="choose">Deal #1</button><button id="retry">Retry</button>
+    <button id="undo">Undo</button><button id="redo">Redo</button>
+    <button id="hint">Hint</button><button id="auto">Safe ↑</button>
+  </nav>
+  <div id="meta"></div>
+  <section id="table" aria-label="FreeCell table"></section>
+  <div id="status" role="status"></div>
+  <dialog id="menu">
+    <h2>FreeCell</h2>
+    <p>Beat your fewest moves on a numbered deal. Each card sent home and each group transfer counts as one move.</p>
+    <form id="number"><label>Deal <input required type="number" min="1" max="999999"></label>
+      <button>Play</button><button type="button" id="copy">Copy link</button></form>
+    <p id="record"></p>
+    <button id="new">New deal</button> <button id="lesson">Practice</button>
+    <p>Random deals may be unsolvable. The daily has a verified solution.</p>
+    <form method="dialog"><button>Back</button></form>
+  </dialog>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -353,16 +353,7 @@
     audio.setMuted(settings.muted);
     attachSettingsButton(document.getElementById('settings-btn'));
 
-    const GAMES = [
-      { id: 'word-twister', icon: '🔤', accent: '#f59e0b' },
-      { id: 'penguin-plunge', icon: '🐧', accent: '#38bdf8' },
-      { id: 'hangman', icon: '✏️', accent: '#34d399' },
-      { id: 'minesweeper', icon: '💣', accent: '#60a5fa' },
-      { id: 'iron-bastion', icon: '🛡️', accent: '#14b8a6' },
-      { id: 'five-guess', icon: '🟦', accent: '#a78bfa' },
-      { id: 'klondike', icon: '🃏', accent: '#4ade80' },
-      { id: 'sudoku', icon: '🔢', accent: '#f472b6' },
-    ];
+    import { GAMES } from './shared/catalogue.js';
 
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const num = (v) => (Number(v) || 0).toLocaleString();
@@ -394,6 +385,8 @@
       if (id === 'klondike') {
         return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Fastest win', fmtTime(s.bestTime)], ['Best score', num(s.highScore)], ['Fewest moves', s.extra.fewestMoves == null ? '—' : num(s.extra.fewestMoves)], ['Draw 3 wins', num(s.extra.draw3Wins)]];
       }
+      if (id === 'freecell') return [['Deals cleared',num(s.gamesWon)],['Fewest moves',s.extra?.fewest || '—']];
+      if (id === 'pixel-picnic') return [['Pictures solved',num(s.gamesWon)],['Collected',(s.extra?.collected?.length||0)+'/12']];
       if (id === 'sudoku') {
         const t = s.extra.bestTimes || {};
         return [...base, ['Solved', num(s.gamesWon)], ['Easy', fmtTime(t.easy)], ['Medium', fmtTime(t.medium)], ['Hard', fmtTime(t.hard)], ['Expert', fmtTime(t.expert)], ['Clean solves', num(s.extra.cleanWins)]];

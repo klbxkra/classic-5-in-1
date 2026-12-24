@@ -34,11 +34,13 @@
         <span class="ms-meta-pill" id="ms-grid-info">9×9 · 10 Mines</span>
         <span class="ms-meta-pill" id="ms-best-time">Best: --</span>
         <button type="button" class="ms-meta-btn" id="ms-noguess-btn" aria-pressed="false" title="Only deal boards that can be solved by logic, with no 50/50 guesses">No-guess: Off</button>
+        <button class="ms-meta-btn" id="ms-coach">Coach</button>
         <button type="button" class="ms-meta-btn" id="ms-stats-btn">Stats</button>
       </div>
     </section>
 
     <!-- Stats panel -->
+    <div id="ms-tip" hidden><button class="ms-meta-btn" id="ms-dismiss">Close</button><span role="status"></span></div>
     <dialog class="ms-stats-dialog" id="ms-stats-dialog" aria-labelledby="ms-stats-title">
       <div class="ms-stats-head">
         <h2 id="ms-stats-title">Your Minesweeper stats</h2>
@@ -91,7 +93,8 @@
       <!-- Result Banner (shown on win/loss) -->
       <div class="ms-banner" id="ms-banner" hidden role="status" aria-live="polite">
         <span class="ms-banner-text" id="ms-banner-text"></span>
-        <button type="button" class="ms-banner-btn" id="ms-banner-reset">Play Again</button>
+        <button class="ms-banner-btn" id="ms-replay" hidden>Retry</button>
+        <button type="button" class="ms-banner-btn" id="ms-banner-reset">New</button>
       </div>
 
       <!-- Scrollable Board Viewport -->

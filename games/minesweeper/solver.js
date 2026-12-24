@@ -12,6 +12,43 @@
  * Pure function: no DOM, no randomness.
  */
 
+// Live coaching uses the same single-clue, subset and global rules. The only
+// information read from a covered square is its location and flag state.
+export function deduction(board) {
+  const clues = [], hidden = [];
+  let flags = 0;
+  for (const row of board.grid) for (const c of row) {
+    if (c.isFlagged) flags++;
+    else if (!c.isRevealed) hidden.push(c);
+    else {
+      const near = board.getNeighbors(c.row, c.col);
+      const cells = near.filter(n => !n.isRevealed && !n.isFlagged);
+      const need = c.adjacentMines - near.filter(n => n.isFlagged).length;
+      if (need < 0 || need > cells.length) return null;
+      if (cells.length) clues.push({ c, cells, need });
+    }
+  }
+  function infer(cells, need, sources, why) {
+    if (!cells.length || need !== 0 && need !== cells.length) return null;
+    return { target:cells[0], mine:need > 0, clues:sources, why };
+  }
+  for (const a of clues) {
+    const result = infer(a.cells, a.need, [a.c], a.need
+      ? 'All ' + a.need + ' unmarked neighbors must be mines.'
+      : 'Flags already account for all mines around this clue.');
+    if (result) return result;
+  }
+  for (const a of clues) for (const b of clues) {
+    if (a.cells.length >= b.cells.length || !a.cells.every(c => b.cells.includes(c))) continue;
+    const diff = b.cells.filter(c => !a.cells.includes(c));
+    const result = infer(diff, b.need - a.need, [a.c,b.c],
+      'One set of covered neighbors contains the other. Subtract remaining mines (' +
+      b.need + ' − ' + a.need + ') across ' + diff.length + ' extra tiles.');
+    if (result) return result;
+  }
+  return infer(hidden, board.mineCount-flags, [], 'Compare the remaining mine count with all unmarked tiles.');
+}
+
 /**
  * @param {number} rows
  * @param {number} cols

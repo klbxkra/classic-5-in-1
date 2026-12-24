@@ -13,6 +13,16 @@ Run `node --test tests/*.test.mjs` from the repository root. This includes campa
 
 For browser checks, install the optional test driver with `npm install --no-save --no-package-lock playwright-core@1.66.1`. Point `BROWSER_CHANNEL` at an installed `chrome` or `msedge` and run `node tests/browser.mjs`. With no channel set, install Chromium first using `npx playwright-core install chromium`. The test starts a local server in an isolated browser profile. Set `TEST_PAGES=1` to check the deployed site instead. The test simulates two controllers and a no-guess timeout, then reopens games offline.
 
+Run `node tests/expansion.mjs` with the same browser setup for Phases 9–11. It plays through a FreeCell deal, checks the launcher and album, exercises both logic coaches and the four word games, then reopens the two new games offline.
+
+## Phases 9–11
+
+- [ ] In Sudoku, add a note, place a number, reload and undo. Check that the note returns. Step through a hint and dismiss it before applying.
+- [ ] On a Minesweeper number with matching flags, press and slide away. Verify that covered tiles stay closed. Replay a loss and compare the opening.
+- [ ] Try a queen on an empty column in both card games. Only FreeCell should accept it. Rotate the phone with a long run selected.
+- [ ] Drag across a Pixel Picnic row, undo the stroke and redo it. Switch pictures and return. Check that the album preserves both boards.
+- [ ] Review duplicate letters in Five Guess, pass a private Hangman match between players, resume an episode and bank a Word Twister bonus.
+
 ## Install and update
 - [ ] Add to Home Screen. The icon shows the "ARCADE / CLASSIC" artwork (not a screenshot) and the name reads "Classic Arcade".
 - [ ] Open it from the home screen: no browser bars; the top bar sits below the notch/camera.

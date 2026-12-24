@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v14';
+const CACHE_NAME = 'classic-arcade-v15';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -27,6 +27,7 @@ const CORE_ASSETS = [
   './icons/icon-maskable-192.png',
   './icons/icon-maskable-512.png',
   './shared/theme.css',
+  './shared/catalogue.js',
   './shared/storage.js',
   './shared/audio.js',
   './shared/shell.js',
@@ -102,6 +103,14 @@ const GAME_ASSETS = [
   './games/sudoku/engine.js',
   './games/sudoku/worker.js',
   './games/sudoku/app.js',
+  './games/freecell/index.html',
+  './games/freecell/style.css',
+  './games/freecell/engine.js',
+  './games/freecell/app.js',
+  './games/pixel-picnic/index.html',
+  './games/pixel-picnic/style.css',
+  './games/pixel-picnic/engine.js',
+  './games/pixel-picnic/app.js',
 ];
 
 function isCacheable(response) {

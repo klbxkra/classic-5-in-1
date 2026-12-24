@@ -4,19 +4,22 @@ A retro-style collection of word, puzzle, card and arcade games that runs entire
 
 | # | Game | Genre | What you do |
 |---|------|-------|-------------|
-| 1 | **Word Twister** | Word | Unscramble 6- and 7-letter racks (1,375 of them, about 6,000 common words). Find the full-length word to qualify. Bonus points for less common words, a Hint button, and Classic (timed/untimed), Rush, and 7-Letter Master modes. |
-| 2 | **Penguin Plunge** | Phrase | Guess the hidden phrase letter by letter (415 phrases, 11 categories). Every miss cracks the ice; four misses and the penguin goes for a swim. Solve-it guesses, 10-round arcade, endless streak, and 2-player pass-and-play. |
-| 3 | **Hangman** | Word | Classic six-strike word guessing: 675 words and phrases in 10 categories, difficulty levels, hints, and 2-player pass-and-play. |
-| 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, verified no-guess openings with retry and standard-board options, per-board stats, safe first click, chording, flag mode, and zoom. |
+| 1 | **Word Twister** | Word | Unscramble 6- and 7-letter racks (1,375 of them, about 6,000 common words). Find the full-length word to qualify. Bonus points for less common words, a Hint button, and Classic (timed/untimed), Rush, and 7-Letter Master modes. Bank or risk a bonus in Five Racks and practise missed words. |
+| 2 | **Penguin Plunge** | Phrase | Guess the hidden phrase letter by letter (415 phrases, 11 categories). Every miss cracks the ice; four misses and the penguin goes for a swim. Solve-it guesses, 10-round arcade, endless streak, and 2-player pass-and-play. Try the Harbor or Orbit episode and pick up to three letters for its finale. |
+| 3 | **Hangman** | Word | Classic six-strike word guessing: 675 words and phrases in 10 categories, difficulty levels, hints, a category ladder, whole-word bets and private best-of-five matches. |
+| 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, verified no-guess openings with retry and standard-board options, per-board stats, safe first click, chord previews, flag mode and zoom. Ask the coach for a deduction or replay a lost board. |
 | 5 | **Iron Bastion** | Arcade | Defend the Core solo or in local co-op through 20 sectors. Three bosses, four difficulty settings, medals, seeded daily battles, controller support and a sector editor with route checks and instant testing. |
-| 6 | **Five Guess** | Word | Find a hidden 5-letter word in six guesses. Each guess marks letters as right (blue), in the word but elsewhere (orange with a dot) or absent. 872 answer words and about 11,000 accepted guesses, an optional hard mode, a chart of how many guesses your wins took, a Share button, and progress that survives a reload. |
+| 6 | **Five Guess** | Word | Find a hidden 5-letter word in six guesses. Each guess marks letters as right (blue), in the word but elsewhere (orange with a dot) or absent. 872 answer words and about 11,000 accepted guesses, optional Hard and Strict rules, duplicate-letter review, a chart of how many guesses your wins took, a Share button, and progress that survives a reload. |
 | 7 | **Klondike** | Cards | Draw 1 and Draw 3, Standard and Vegas records, 18 challenges, practice positions, shareable numbered deals, a five-hand Vegas series and visible-card or solver hints. Includes verified winnable deals by default and up to 300 turns of saved undo and redo. |
-| 8 | **Sudoku Daily** | Logic | Freshly generated 9×9 puzzles in Easy, Medium, Hard and Expert, each with exactly one solution and graded by the techniques it needs. Notes (press and hold a number for a quick note), auto notes, hints, undo, mistake marking that can be turned off, an optional 3-mistake limit, and per-difficulty best times. |
+| 8 | **Sudoku Daily** | Logic | Freshly generated 9×9 puzzles in Easy, Medium, Hard and Expert, each with exactly one solution and graded by the techniques it needs. Notes (press and hold a number for a quick note), auto notes, staged hints, practice exercises, saved undo and redo, mistake marking that can be turned off, an optional 3-mistake limit, and per-difficulty best times. |
+| 9 | **FreeCell** | Cards | Use four free cells to rearrange eight open columns. Practise group transfers, share numbered deals and beat your best move count. |
+| 10 | **Pixel Picnic** | Logic | Paint squares from row and column clues. Collect 12 pictures across 5×5 and 10×10 puzzles with separate saves. |
 
 ## Across the collection
 
-- **Daily challenge:** one shared puzzle per game per day (a Word Twister rack, a Penguin Plunge phrase, a Hangman word, a no-guess 16×16 Minesweeper board that opens itself, an Iron Bastion sector on Normal, a Five Guess word, a winnable Draw 1 Klondike deal, and a Sudoku whose difficulty follows the weekday: Easy Monday–Tuesday, Medium Wednesday–Thursday, Hard Friday–Saturday, Expert Sunday). Everyone gets the same puzzle on the same date. Results, day streaks and a countdown to the next one are shown after each daily, with a **Share result** button that copies a spoiler-free summary.
-- **Achievements:** 51 in all, six per game plus three for the whole collection. Unlocking one shows a notice; counts appear on each game's card.
+- **Daily challenge:** one shared puzzle per game per day (a Word Twister rack, a Penguin Plunge phrase, a Hangman word, a no-guess 16×16 Minesweeper board that opens itself, an Iron Bastion sector on Normal, a Five Guess word, a winnable Draw 1 Klondike deal, a verified FreeCell deal, a rotating Pixel Picnic picture and a Sudoku whose difficulty follows the weekday: Easy Monday–Tuesday, Medium Wednesday–Thursday, Hard Friday–Saturday, Expert Sunday). Everyone gets the same puzzle on the same date. Results, day streaks and a countdown to the next one are shown after each daily, with a **Share result** button that copies a spoiler-free summary.
+- **Continue playing** shows up to three recent unfinished free-play saves on the launcher.
+- **Achievements:** 63 in all, six per game plus three for the whole collection. Unlocking one shows a notice; counts appear on each game's card.
 - **Stats & awards page** (`stats.html`): every game's records, daily streaks and achievements in one place, plus **Back up records** / **Restore…** to move everything to another browser or device.
 - **Settings** (⚙ in every header): sound and volume, optional chiptune music (off by default), text size, colour-blind friendly colours, reduce motion, CRT scanlines, left-handed touch controls, and vibration on Android phones.
 
@@ -26,7 +29,7 @@ Everything is saved in this browser's `localStorage`.
 
 ## Controls
 
-- **Launcher:** press <kbd>1</kbd>–<kbd>8</kbd> to jump into a game.
+- **Launcher:** press <kbd>1</kbd>–<kbd>9</kbd> for the first nine games and <kbd>0</kbd> for Pixel Picnic.
 - **Word games:** type letters on a physical keyboard or tap the on-screen keys.
 - **Minesweeper:** left-click/tap to dig, right-click or long-press (touch) to flag, <kbd>F</kbd> toggles flag mode, <kbd>R</kbd> restarts. Keyboard only: Tab to the board, arrow keys to move, <kbd>Enter</kbd>/<kbd>Space</kbd> to dig, <kbd>X</kbd> to flag.
 - **Iron Bastion:** arrows/WASD to move, <kbd>Space</kbd>/<kbd>Z</kbd> to fire, <kbd>P</kbd>/<kbd>Esc</kbd> to pause. Touch devices get a D-pad and fire button; game controllers work too (D-pad/stick, A/B/triggers, Start).
@@ -36,7 +39,9 @@ Everything is saved in this browser's `localStorage`.
   - **★ Challenges** saves each deal separately from free play and daily results. Earn a star for a win, a second for meeting par, and another for winning without hints or undo. Every draw, recycle, move, undo, redo and automatic move counts toward par. Use **Options → Restart this deal** to retry.
   - Open **★ Challenges** for the three campaign chapters, practice, records and more deals. Numbered deals use a repeatable random shuffle and may be unwinnable. The Vegas series uses points only. Each hand costs 52 and pays 5 per card home. Choose **Bank** to settle early.
   - Turn off **Solver hints** for advice based only on visible cards. The solver may look ahead at hidden cards. Only a verified continuation is labelled **Winning path**.
-- **Sudoku:** arrow keys move, <kbd>1</kbd>–<kbd>9</kbd> place, <kbd>Shift</kbd>+number or <kbd>N</kbd> for notes, <kbd>Backspace</kbd> erase, <kbd>U</kbd> undo, <kbd>H</kbd> hint.
+- **Sudoku:** arrow keys move, <kbd>1</kbd>–<kbd>9</kbd> place, <kbd>Shift</kbd>+number or <kbd>N</kbd> for notes, <kbd>Backspace</kbd> erase, <kbd>U</kbd> undo, <kbd>H</kbd> advances the hint one step.
+- **FreeCell** accepts any card in an empty column. Tap the start of a run and then its destination, drag, or use Tab and Enter. U undoes and R redoes.
+- **Pixel Picnic** supports drag painting and right-click crosses. Use arrows to move, Space to paint, X to cross and U to undo a stroke.
 
 Every game has a **?** button with full rules. The header's sound button opens a volume slider; ⚙ opens Settings. Open any game with `?daily` on the end of its address to play that day's daily.
 

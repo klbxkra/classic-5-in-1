@@ -26,7 +26,7 @@ const HELP_HTML = `
   <h3>How to Play</h3>
   <p>Move all 52 cards onto the four <strong>foundations</strong>, one pile per suit, from Ace up to King.</p>
   <ul>
-    <li><strong>Columns:</strong> build down in alternating colours (a red 9 on a black 10). You can move a whole run at once. Only a King can go into an empty column.</li>
+    <li><strong>Columns:</strong> build down in alternating colours (a red 9 on a black 10). You can move a whole run at once. An empty column takes a King or a run beginning with a King.</li>
     <li>Tap the deck to draw 1 or 3 cards. Only the top face-up card beside it can be played. When the deck runs out, tap <strong>↻ Recycle</strong> or an unplayable top card to turn the pile back over. Vegas limits the number of passes.</li>
     <li>Tap a card for a quick move, or drag it where you want it. Turn on <strong>Choose destination</strong> in Options to tap a card and then pick a highlighted pile. Tap the same card again or press Escape to cancel.</li>
     <li><strong>Options:</strong> winnable deals (on by default: every deal has been checked and can be won), auto-move safe cards, Vegas scoring and the card back.</li>
@@ -160,7 +160,7 @@ function saveProgress(force = false) {
     }
   } else if (challenge?.numbered) storage.set(numberKey, { seed: challenge.seed, game: data });
   else if (challenge) storage.set(challengeKey(challenge), data);
-  else storage.set('klondike:current', data);
+  else storage.set('klondike:current', { ...data, updated:Date.now() });
 }
 
 function recordWin() {

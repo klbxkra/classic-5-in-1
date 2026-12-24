@@ -155,6 +155,7 @@ export class HangmanEngine {
   }
 
   _resetRoundState() {
+    this.bets = new Set();
     this.guessedLetters = new Set();
     this.wrongLetters = [];
     this.hintedLetters = new Set();
@@ -208,6 +209,22 @@ export class HangmanEngine {
   /**
    * Processes a single letter guess.
    */
+  bet(raw) {
+    if (this.status !== 'playing') return {accepted:false};
+    const guess = String(raw || '').toUpperCase().replace(/[^A-Z]/g,'');
+    if (!guess || this.bets.has(guess)) return {accepted:false};
+    this.bets.add(guess);
+    const correct = guess === this.word.replace(/[^A-Z]/g,'');
+    if (correct) {
+      this.getTargetLetters().forEach(c=>this.guessedLetters.add(c));
+      this._handleWin();
+    } else {
+      this.strikes = Math.min(MAX_STRIKES,this.strikes+2);
+      if (this.strikes===MAX_STRIKES) this._handleLoss();
+    }
+    return {accepted:true,correct,status:this.status};
+  }
+
   guessLetter(rawLetter) {
     if (this.status !== 'playing') {
       return { accepted: false, reason: 'not-playing' };

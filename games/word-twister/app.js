@@ -26,6 +26,7 @@ const HELP_HTML = `
   <p>Unscramble the letter rack to discover as many <strong>3- to 7-letter words</strong> as you can!</p>
   <ul>
     <li><strong>Classic (Timed &amp; Untimed):</strong> 6-letter racks. Find at least one 6-letter <strong>pangram</strong> to qualify for the next round.</li>
+    <li><strong>Five racks</strong> gives you two minutes per rack. Qualify to bank your bonus or risk it on the next rack. A miss forfeits the unbanked bonus. Practice missed words from the mode screen.</li>
     <li><strong>Rush Mode:</strong> 3:00 continuous clock — every pangram awards <strong>+30s</strong> and immediately jumps to the next rack!</li>
     <li><strong>7-Letter Master:</strong> 7-letter racks with massive +1,500 pangram bonuses.</li>
     <li><strong>Scoring:</strong> 3-letter = 100 • 4-letter = 200 • 5-letter = 350 • 6-letter = 600 (+1,000 pangram) • 7-letter = 1,000 (+1,500 pangram) • Clear All = +500.</li>
@@ -85,6 +86,58 @@ let savedStats = storage.getGameStats('word-twister') || {
 };
 
 let state = null;
+let run=false;
+const bank=document.getElementById('wt-bank');
+const missedKey='word-twister:missed';
+const recordsKey='word-twister:records';
+const risk=()=>500*(2**state.round-1);
+function storeMissed(rack) {
+  if (daily) return;
+  const missed=rack.validWords.filter(w=>!rack.foundWords.includes(w));
+  storage.set(missedKey,[...new Set([...missed,...storage.get(missedKey,[])])].slice(0,100));
+}
+function saveBest() {
+  if (daily) return;
+  const key=run?'five':state.mode;
+  const records=storage.get(recordsKey,{});
+  if (state.score>(records[key]||0)) storage.set(recordsKey,{...records,[key]:state.score});
+}
+function cashOut() {
+  if (!run || state?.status!=='round_over') return;
+  state={...state,status:'banked',score:state.score+risk()};
+  persistStats({finishedRun:true});
+  renderGame();
+}
+bank.onclick=cashOut;
+document.getElementById('wt-run').onclick=()=>startMode('classic-timed',true);
+document.getElementById('wt-practice').onclick=()=>{
+  const records=storage.get(recordsKey,{});
+  const words=storage.get(missedKey,[]);
+  const form=document.getElementById('wt-test');
+  const input=form.querySelector('input');
+  const note=document.getElementById('wt-note');
+  document.getElementById('wt-records').replaceChildren(...[...modeButtons.map(b=>b.dataset.startMode),'five'].map(key=>{
+    const row=document.createElement('p');
+    row.textContent=(key==='five'?'Five racks':getModeConfig(key).name)+' · '+(records[key]||0)+' pts';
+    return row;
+  }));
+  function show() {
+    form.hidden=!words.length;
+    document.getElementById('wt-missed').textContent=words.length ? [...words[0]].reverse().join('') : 'No missed words';
+    input.value='';
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if (input.value.trim().toUpperCase()!==words[0]) {note.textContent='Try another spelling.';return;}
+    note.textContent='Correct · '+words.shift();
+    storage.set(missedKey,words);
+    show();
+  };
+  document.getElementById('wt-answer').onclick=()=>{note.textContent=words[0];};
+  note.textContent='Unscramble a missed word from a previous rack.';
+  show();
+  document.getElementById('wt-book').showModal();
+};
 // Opened as ?daily: today's shared rack
 let daily = createDailySession('word-twister', 'Word Twister');
 let timerInterval = null;
@@ -106,6 +159,8 @@ function renderLauncherStats() {
 
 function persistStats({ finishedRun = false, wonRound = false } = {}) {
   if (!state) return;
+  if (state.status==='round_over' || state.status==='game_over') storeMissed(state);
+  if (!run || finishedRun) saveBest();
   const highScore = Math.max(savedStats.highScore || 0, state.score);
   const bestStreak = Math.max(savedStats.bestStreak || 0, state.bestStreak);
   const gamesPlayed = (savedStats.gamesPlayed || 0) + (finishedRun ? 1 : 0);
@@ -174,7 +229,7 @@ function startTimer() {
       return;
     }
     // The clock holds while the How-to-Play dialog is open
-    if (isHelpOpen()) return;
+    if (isHelpOpen() || document.hidden || document.querySelector('.shell-modal-backdrop.is-open')) return;
     const prevStatus = state.status;
     state = tickTimer(state, 1);
 
@@ -193,7 +248,9 @@ function startTimer() {
       }
     }
 
-    renderGame();
+    // A clock tick alone needs no rebuild of the word list or focused buttons.
+    if (state.status==='playing') renderHud();
+    else renderGame();
   }, 1000);
 }
 
@@ -206,7 +263,8 @@ function showLauncher() {
   renderLauncherStats();
 }
 
-function startMode(modeId) {
+function startMode(modeId, five=false) {
+  run=five;
   audio.play('uiClick');
   leaveDaily();
   state = createGame({ mode: modeId });
@@ -227,7 +285,7 @@ function startDaily() {
 
 function renderHud() {
   const cfg = getModeConfig(state.mode);
-  modePillEl.textContent = daily ? `Daily #${daily.number}` : cfg.name;
+  modePillEl.textContent = run ? 'Five · '+state.round+'/5' : daily ? `Daily #${daily.number}` : cfg.name;
   qualPillEl.classList.toggle('is-hidden', !state.qualified);
   roundValEl.textContent = String(state.round);
   scoreValEl.textContent = state.score.toLocaleString();
@@ -274,7 +332,7 @@ function renderWordBoard() {
 
     const headEl = document.createElement('div');
     headEl.className = 'word-col-head';
-    headEl.textContent = `${col.length}-Letter`;
+    headEl.textContent = col.length + 'L · ' + col.words.filter(item=>item.found).length + '/'+col.words.length;
     colEl.appendChild(headEl);
 
     const listEl = document.createElement('div');
@@ -335,6 +393,7 @@ function renderWordBoard() {
 }
 
 function renderBanner() {
+  bank.hidden=true;
   roundBannerEl.classList.remove('is-hidden', 'is-gameover');
   if (state.status === 'playing') {
     roundBannerEl.classList.add('is-hidden');
@@ -354,6 +413,17 @@ function renderBanner() {
     roundBannerTitleEl.textContent = `Game Over — Score: ${state.score.toLocaleString()}`;
     roundBannerSubEl.textContent = `Found ${state.foundWords.length}/${state.validWords.length} words • Missed words revealed in red.`;
     bannerPrimaryBtn.textContent = 'Play Again';
+  }
+  if (run && state.status==='round_over') {
+    roundBannerTitleEl.textContent='Rack '+state.round+' cleared';
+    roundBannerSubEl.textContent=state.round===5?'Bank the final bonus!':'Bank +'+risk()+' or risk it for +'+(risk()*2+500)+' next rack.';
+    bank.hidden=state.round===5;
+    bank.textContent='Bank +'+risk();
+    bannerPrimaryBtn.textContent=state.round===5?'Bank +'+risk():'Push on';
+  } else if (state.status==='banked') {
+    roundBannerEl.classList.remove('is-gameover');
+    roundBannerTitleEl.textContent='Banked · '+state.score+' pts';
+    roundBannerSubEl.textContent=state.round+' of 5 racks cleared';
   }
   if (daily) {
     roundBannerEl.classList.toggle('is-gameover', !state.qualified);
@@ -418,7 +488,7 @@ function renderTraysAndControls() {
   hintBtn.disabled = !isPlaying;
   roundEndBtn.disabled = !isPlaying;
   roundEndBtn.classList.toggle('is-qualified', isPlaying && state.qualified);
-  roundEndBtn.textContent = state.qualified && state.mode !== 'lightning' ? (daily ? 'FINISH' : 'NEXT RND') : 'GIVE UP';
+  roundEndBtn.textContent = state.qualified && state.mode !== 'lightning' ? (daily ? 'FINISH' : 'NEXT RACK') : 'GIVE UP';
 }
 
 function renderGame() {
@@ -457,7 +527,9 @@ function handleHint() {
 
 function handleSubmit() {
   if (!state || state.status !== 'playing') return;
+  const previous=state;
   const { state: nextState, result } = submitGuess(state);
+  if (result.autoAdvanced) storeMissed({...previous,foundWords:[...previous.foundWords,result.word]});
   state = nextState;
 
   if (result.accepted) {
@@ -502,7 +574,8 @@ function handleRoundEndBtn() {
 }
 
 function handleBannerPrimary() {
-  if (!state) return;
+  if (!state || state.status==='playing') return;
+  if (run && state.round===5 && state.status==='round_over') return cashOut();
   audio.play('uiClick');
   if (daily) {
     showLauncher();
@@ -513,7 +586,7 @@ function handleBannerPrimary() {
     renderGame();
     startTimer();
   } else {
-    startMode(state.mode);
+    startMode(state.mode,run);
   }
 }
 
@@ -575,6 +648,7 @@ window.addEventListener('keydown', (e) => {
   if (!state || e.ctrlKey || e.metaKey || e.altKey || isHelpOpen()) return;
 
   if (state.status !== 'playing') {
+    if (e.target===bank || e.target===bannerModesBtn || e.repeat) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       handleBannerPrimary();

@@ -10,6 +10,14 @@ export const ARCADE_TROPHY_BONUS = 1000;
 export const SOLVE_BONUS = 200;
 export const MAX_CUSTOM_PHRASE_LENGTH = 40;
 
+export const episodes = {
+  Harbor: ['TIDAL POOLS','PUFFIN PATROL','LANTERNS ON THE PIER','A SEAL STOLE MY MAP','THE LAST FERRY HOME'],
+  Orbit: ['MOON DUST','SATURN AT SUNRISE','A TELESCOPE ON ICE','COMET WITH A CURL','CONSTELLATIONS OVER THE BAY'],
+};
+export function episodePhrase(name, round) {
+  return {phrase:episodes[name][round-1],category:name,difficulty:round};
+}
+export const finale = s => Boolean(s.episode && s.round===s.totalRounds);
 const LETTER_RE = /^[A-Z]$/;
 
 /**
@@ -211,6 +219,9 @@ export function guessLetter(state, rawLetter) {
     };
   }
 
+  if (finale(state) && state.guessedLetters.length>=3) {
+    return { state, result:{ valid:false, reason:'solve_only' } };
+  }
   const letter = normalizeLetter(rawLetter);
   if (!letter) {
     return {
@@ -275,7 +286,7 @@ export function guessLetter(state, rawLetter) {
       roundsWon = state.roundsWon + 1;
 
       bonusEarned = ROUND_CLEAR_BONUS + (flawless ? FLAWLESS_BONUS : 0);
-      if (state.mode === 'classic' && state.round >= CLASSIC_ROUNDS) {
+      if (state.mode === 'classic' && state.round >= state.totalRounds) {
         status = 'arcade_won';
         bonusEarned += ARCADE_TROPHY_BONUS;
       } else {
@@ -376,6 +387,7 @@ export function nextRound(
   }
 
   const nextRoundNum = state.round + 1;
+  if (state.episode) fixedPhrase=episodePhrase(state.episode,nextRoundNum);
   const currentPhrase = fixedPhrase
     ? { difficulty: 1, category: 'General', ...fixedPhrase }
     : pickPhraseForRound(phrases, {
@@ -452,7 +464,7 @@ export function solvePhrase(state, rawGuess) {
   const streak = state.streak + 1;
   let bonusEarned = ROUND_CLEAR_BONUS + (flawless ? FLAWLESS_BONUS : 0);
   let status = 'round_won';
-  if (state.mode === 'classic' && state.round >= CLASSIC_ROUNDS) {
+  if (state.mode === 'classic' && state.round >= state.totalRounds) {
     status = 'arcade_won';
     bonusEarned += ARCADE_TROPHY_BONUS;
   }

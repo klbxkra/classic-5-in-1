@@ -287,7 +287,15 @@ html[data-colorblind] {
 .sd-cell.r-8.c-0 { border-bottom-left-radius: 7px; }
 .sd-cell.r-8.c-8 { border-bottom-right-radius: 7px; }
 
-/* ---------- Side: tools + pad ---------- */
+#sd-coach, #sd-lessons { padding: 8px 10px; border-radius: 10px; background: #30203c; color: #fce7f3; font-size: .82rem; line-height:1.4; }
+#sd-coach { max-height: 14dvh; overflow:auto; }
+#sd-close { float:right; background:transparent; color:white; border:0; font-size:1.25rem; }
+#sd-lessons button, #sd-lessons select { color:white; background:#60264a; border:1px solid #d76f99; padding:8px; border-radius:8px; margin:3px; }
+.sd-cell.guide { box-shadow: inset 0 0 0 2px #eabd5b; }
+.sd-cell.guide-target { outline: 3px solid #fef08a; outline-offset:-4px; }
+#sd-undo:disabled, #sd-redo:disabled { opacity:.48; }
+.sd-tools .sd-tool small { font-size:clamp(.6rem,2.6vw,.75rem); }
+
 .sd-side {
   width: 100%;
   max-width: 520px;
@@ -298,7 +306,7 @@ html[data-colorblind] {
 
 .sd-tools {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0,1fr));
   gap: 0.35rem;
 }
 
@@ -522,10 +530,16 @@ html[data-layout='short-landscape'] .sd-side {
 }
 
 html[data-layout='short-landscape'] .sd-num {
-  min-height: clamp(36px, calc((var(--content-height) - 150px) / 3), 60px);
+  min-height: clamp(32px, calc((var(--content-height) - 150px) / 3), 60px);
   font-size: 1.2rem;
 }
 
+html[data-layout='short-landscape'] .sd-side:has(#sd-coach:not([hidden])) .sd-num,
+html[data-layout='short-landscape'] .sd-side:has(#sd-result:not([hidden])) .sd-num {
+  min-height:clamp(28px, calc((var(--content-height) - 220px) / 3), 50px);
+  padding:0;
+}
+html[data-layout='short-landscape'] .sd-side {min-height:0; max-height:100%; overflow:auto;}
 html[data-left-handed][data-layout='short-landscape'] .sd-board-wrap {
   grid-column: 2;
 }

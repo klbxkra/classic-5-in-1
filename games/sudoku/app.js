@@ -3,7 +3,7 @@ import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { showToast } from '../../shared/toast.js';
-import { SudokuGame, gradePuzzle, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
+import { nextStep, SudokuGame, gradePuzzle, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
 
 const GAME_ID = 'sudoku';
 
@@ -13,7 +13,7 @@ const HELP_HTML = `
   <ul>
     <li><strong>Place a number:</strong> tap a square, then a number. Wrong numbers turn red and count as a mistake. In <em>Options</em> (⚙) you can hide mistakes until the grid is full, or end a puzzle at 3 mistakes.</li>
     <li><strong>Notes:</strong> turn on <em>Notes</em> to pencil in small candidates instead. <em>Auto notes</em> fills in every candidate for you. Press and hold a number to pencil it in without switching modes.</li>
-    <li><strong>Hint:</strong> fills in the selected square, or the easiest open square if none is selected.</li>
+    <li><strong>Hint:</strong> highlights a region. Press again to explain, and once more to apply. Options includes practice exercises.</li>
     <li><strong>Difficulty:</strong> Easy and Medium need only simple steps; Hard uses locked candidates, pairs or triples. Expert goes beyond those techniques.</li>
     <li><strong>Daily:</strong> one shared puzzle a day: Easy on Monday and Tuesday, Medium on Wednesday and Thursday, Hard on Friday and Saturday, Expert on Sunday. Your progress and time are saved.</li>
   </ul>
@@ -88,6 +88,16 @@ let selected = -1;
 let highlightDigit = 0;
 let notesMode = false;
 let hinted = new Set();
+const coach = document.getElementById('sd-coach');
+const redo = document.getElementById('sd-redo');
+let advice;
+function dismiss() {
+  advice = null;
+  coach.hidden = true;
+  els.hint.querySelector('small').textContent = 'Hint';
+  fit();
+}
+document.getElementById('sd-close').onclick = () => { dismiss(); render(); };
 let cellEls = [];
 let padEls = [];
 let timer = 0;
@@ -107,11 +117,12 @@ function saveProgress(force = false) {
   lastSave = now;
   const data = { ...game.toJSON(), hinted: [...hinted] };
   if (daily) storage.set('sudoku:daily', { key: daily.key, game: data });
-  else storage.set('sudoku:current', data);
+  else storage.set('sudoku:current', { ...data, updated:Date.now() });
 }
 
 function restore(data) {
   const g = SudokuGame.fromJSON(data);
+  if (!prefs.showMistakes) g.mistakeLimit = 0;
   // Regrade older fallback puzzles without changing their givens or notes.
   const level = gradePuzzle(g.puzzle).level;
   const spec = DIFFICULTIES[g.difficulty];
@@ -234,11 +245,12 @@ function render() {
   const selVal = sel >= 0 ? game.values[sel] : 0;
   const focusDigit = selVal || highlightDigit;
   const clashes = game.conflicts();
+  const immediate = prefs.showMistakes;
   for (let i = 0; i < 81; i++) {
     const el = cellEls[i];
     const v = game.values[i];
     const given = game.isGiven(i);
-    const wrong = game.isWrong(i) && (prefs.showMistakes || revealWrong || game.status !== 'playing');
+    const wrong = game.isWrong(i) && (immediate || revealWrong || game.status !== 'playing');
     el.classList.toggle('is-given', given);
     el.classList.toggle('is-wrong', wrong);
     el.classList.toggle('is-conflict', clashes.has(i) && !wrong);
@@ -246,6 +258,11 @@ function render() {
     el.classList.toggle('is-selected', i === sel);
     el.classList.toggle('is-peer', sel >= 0 && i !== sel && (rowOf(i) === rowOf(sel) || colOf(i) === colOf(sel) || boxOf(i) === boxOf(sel)));
     el.classList.toggle('is-same', Boolean(focusDigit) && v === focusDigit && i !== sel);
+    el.classList.toggle('guide', Boolean(advice?.unit.includes(i)));
+    el.classList.toggle('guide-target', advice?.stage === 2 && advice.i === i);
+    const signature = [v,game.notes[i],focusDigit,given,wrong,clashes.has(i)].join('/');
+    if (el.dataset.drawn === signature) continue;
+    el.dataset.drawn = signature;
     if (v) {
       el.textContent = String(v);
     } else if (game.notes[i]) {
@@ -264,7 +281,7 @@ function render() {
         : 'empty';
     el.setAttribute('aria-label', `${where}: ${what}`);
   }
-  const counts = game.digitCounts();
+  const counts = game.digitCounts(!immediate);
   padEls.forEach((btn, k) => {
     const d = k + 1;
     const left = 9 - counts[d];
@@ -288,6 +305,8 @@ function render() {
   els.notesState.textContent = notesMode ? 'ON' : 'OFF';
   const over = game.status !== 'playing';
   for (const b of [els.undo, els.erase, els.notes, els.auto, els.hint]) b.disabled = over;
+  els.undo.disabled = over || !game.history.length;
+  redo.disabled = over || !game.future.length;
   els.result.hidden = !over;
   if (over && game.status === 'lost') {
     els.resultTitle.textContent = 'Out of mistakes';
@@ -295,7 +314,7 @@ function render() {
     els.again.textContent = 'Try again';
   } else if (over) {
     els.resultTitle.textContent = 'Solved!';
-    els.resultSub.textContent = `${DIFFICULTIES[game.difficulty].label} in ${fmtTime(game.elapsed)} · ${game.mistakes} mistake${game.mistakes === 1 ? '' : 's'} · ${game.hintsUsed} hint${game.hintsUsed === 1 ? '' : 's'}`;
+    els.resultSub.textContent = `${DIFFICULTIES[game.difficulty].label} in ${fmtTime(game.elapsed)} · ${game.mistakes} mistake${game.mistakes === 1 ? '' : 's'} · ${game.hintsUsed} hints · ${['','Singles','Locked candidates','Pairs or triples','Beyond subsets'][gradePuzzle(game.puzzle).level]}`;
     els.again.textContent = daily ? 'Free play' : 'New puzzle';
   }
   shell.setStatusText(daily ? dailyLabel(daily) : '');
@@ -341,6 +360,8 @@ function moveSelection(dr, dc) {
 
 function afterMove(res) {
   if (!res || !res.ok) return;
+  if (advice) dismiss();
+  if (!game.values.every(Boolean)) revealWrong = false;
   saveProgress(true);
   if (res.status === 'won') {
     win();
@@ -355,7 +376,7 @@ function afterMove(res) {
     audio.play('wrong');
     showToast('Not quite', { icon: '🔎', detail: 'The grid is full, but some numbers are wrong. They are marked in red.' });
   }
-  if (res.completedUnits && res.completedUnits.length) flash(res.completedUnits);
+  if (prefs.showMistakes && res.completedUnits && res.completedUnits.length) flash(res.completedUnits);
 }
 
 function pressDigit(d, asNote = notesMode) {
@@ -375,7 +396,8 @@ function pressDigit(d, asNote = notesMode) {
     if (res.ok) audio.play('sdNote');
     afterMove(res);
   } else {
-    const res = game.setValue(selected, d);
+    const res = game.setValue(selected, d, { useAllValues: !prefs.showMistakes });
+    if (res.ok) hinted.delete(selected);
     if (res.ok) audio.play(res.correct || !prefs.showMistakes ? 'chalkWrite' : 'wrong');
     if (res.ok) revealWrong = false;
     afterMove(res);
@@ -394,8 +416,9 @@ function erase() {
   render();
 }
 
-function undo() {
-  const res = game.undo();
+function undo(forward = false) {
+  const res = forward === true ? game.redo() : game.undo();
+  if (res.ok) hinted.delete(res.index);
   if (res.ok) {
     audio.play('toggle');
     if (res.index >= 0) selected = res.index;
@@ -405,7 +428,33 @@ function undo() {
 }
 
 function hint() {
-  const res = game.hint(selected);
+  if (game.status !== 'playing') return;
+  const label = els.hint.querySelector('small');
+  if (!advice) {
+    const logical = !game.conflicts().size && nextStep(game.values);
+    if (logical && logical.d === game.solution[logical.i]) advice = logical;
+    else {
+      const i = game.values.findIndex((v,j) => v !== game.solution[j]);
+      if (i < 0) return;
+      advice = { i, unit: game.values.map((_,j) => j).filter(j => rowOf(j) === rowOf(i)),
+        name: 'Answer reveal', why: 'No verified deduction found. Apply will reveal the answer at R' + (rowOf(i)+1) + 'C' + (colOf(i)+1) + '.' };
+    }
+    advice.stage = 1;
+    coach.hidden = false;
+    coach.querySelector('span').textContent = advice.name + ' · Study the outline, then tap Explain.';
+    label.textContent = 'Explain';
+    fit();
+    return render();
+  }
+  if (advice.stage === 1) {
+    advice.stage++;
+    coach.querySelector('span').textContent = advice.why;
+    coach.scrollTop = 0;
+    label.textContent = 'Apply';
+    fit();
+    return render();
+  }
+  const res = game.hint(advice.i);
   if (!res.ok) return;
   hinted.add(res.index);
   selected = res.index;
@@ -501,6 +550,7 @@ function generate(difficulty) {
 }
 
 function showPuzzle() {
+  dismiss();
   selected = -1;
   highlightDigit = 0;
   revealWrong = false;
@@ -564,6 +614,7 @@ els.again.addEventListener('click', () => {
   newPuzzle(daily ? storage.get('sudoku:diff', 'medium') : game.difficulty);
 });
 els.undo.addEventListener('click', undo);
+redo.onclick = () => undo(true);
 els.erase.addEventListener('click', erase);
 els.hint.addEventListener('click', hint);
 els.auto.addEventListener('click', autoNotes);
@@ -581,7 +632,7 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey) {
     if (e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      undo();
+      undo(e.shiftKey);
     }
     return;
   }
@@ -608,7 +659,12 @@ window.addEventListener('keydown', (e) => {
     render();
   } else if (k === 'u') {
     undo();
-  } else if (k === 'h') {
+  } else if (k === 'r') {
+    undo(true);
+  } else if (e.key === 'Escape' && advice) {
+    dismiss();
+    render();
+  } else if (k === 'h' && !e.repeat) {
     hint();
   } else if (e.key === 'Escape' && selected >= 0) {
     selected = -1;
@@ -618,6 +674,29 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Options ----------
+const lessons = [
+  ['Hidden single', 'The final three cells in a row allow 23, 23 and 235. Which digit can go only in the last cell?', [2,3,5],5,'Only the last cell allows 5.'],
+  ['Locked candidates', 'In box 1, all possible 7s lie in row 2. Where outside this box can you cross off 7?', ['Row 2','Row 3'],'Row 2','Row 2 must use its 7 inside box 1.'],
+  ['Naked pair', 'Two cells in one column allow only 26. What remains in a third cell with 269?', [2,6,9],9,'The pair uses both 2 and 6.'],
+  ['Naked triple', 'A box contains 14, 48 and 18. What remains in a fourth cell with 1489?', [4,9,8],9,'The first three cells reserve 1, 4 and 8.'],
+];
+const practice = document.getElementById('sd-lessons');
+const picker = practice.querySelector('select');
+lessons.forEach(([name],i) => picker.add(new Option(name, i)));
+picker.onchange = () => {
+  const [,prompt,choices,answer,why] = lessons[picker.value];
+  practice.querySelector('#sd-question').textContent = prompt;
+  const feedback = practice.querySelector('[role=status]');
+  feedback.textContent = '';
+  practice.querySelector('#sd-answers').replaceChildren(...choices.map(value => {
+    const b = document.createElement('button');
+    b.textContent = value;
+    b.onclick = () => { feedback.textContent = value === answer ? 'Correct! ' + why : 'Try again.'; };
+    return b;
+  }));
+};
+picker.onchange();
+
 function renderOptions() {
   els.showMistakes.checked = prefs.showMistakes;
   els.limitSegs.forEach((b) => {
@@ -659,6 +738,11 @@ document.addEventListener('keydown', (e) => {
 }, true);
 els.showMistakes.addEventListener('change', () => {
   prefs.showMistakes = els.showMistakes.checked;
+  if (game && !prefs.showMistakes) {
+    game.mistakeLimit = 0;
+    revealWrong = false;
+    saveProgress(true);
+  }
   audio.play('toggle');
   renderOptions();
   render();

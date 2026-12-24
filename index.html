@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Classic Arcade">
-  <meta name="description" content="Classic Arcade: eight retro-style word, puzzle, card and arcade games that work offline, including Word Twister, Penguin Plunge, Hangman, Minesweeper, Iron Bastion, Five Guess, Klondike and Sudoku.">
+  <meta name="description" content="Classic Arcade: ten retro-style word, puzzle, card and arcade games that work offline, including Word Twister, Penguin Plunge, Hangman, Minesweeper, Iron Bastion, Five Guess, Klondike, Sudoku, FreeCell and Pixel Picnic.">
   <title>Classic Arcade — Retro Game Collection</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
@@ -613,7 +613,7 @@
     <section class="hero-strip" aria-label="Compilation Overview">
       <div class="hero-copy">
         <h2>Select a Cartridge</h2>
-        <p>Eight retro-style word, puzzle, card &amp; arcade games built for instant offline play on mobile and desktop.</p>
+        <p>Ten retro-style word, puzzle, card &amp; arcade games built for instant offline play on mobile and desktop.</p>
       </div>
       <div class="hero-meta">
         <span class="meta-pill">PLAYED <strong id="total-played">0</strong></span>
@@ -622,6 +622,9 @@
       </div>
     </section>
 
+    <section id="continue" class="daily-strip" hidden>
+      <h2>Continue playing</h2><div class="daily-chips"></div>
+    </section>
     <section class="daily-strip" aria-labelledby="daily-strip-title">
       <div class="daily-strip-head">
         <h2 id="daily-strip-title">📅 Daily Challenge</h2>
@@ -1131,6 +1134,38 @@
           </div>
         </div>
       </a>
+      <a class="cartridge-card" data-game-id="freecell" data-key="9" href="./games/freecell/index.html" style="--card-accent:#5eead4">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" aria-hidden="true"><rect width="320" height="180" fill="#0c4452"/><circle cx="150" cy="130" r="120" fill="#13636a"/><g transform="translate(43 31) rotate(-13.5 40 100)"><rect y="4" width="80" height="117" rx="9" fill="#052333"/><rect width="80" height="117" rx="9" fill="#fafaf2"/><g fill="#143349"><text x="8" y="25" font-size="21">A♠</text><text x="40" y="89" text-anchor="middle" font-size="63">♠</text></g></g><g transform="translate(93 22.585290151921036) rotate(-4.5 40 100)"><rect y="4" width="80" height="117" rx="9" fill="#052333"/><rect width="80" height="117" rx="9" fill="#fafaf2"/><g fill="#be123c"><text x="8" y="25" font-size="21">2♥</text><text x="40" y="89" text-anchor="middle" font-size="63">♥</text></g></g><g transform="translate(143 21.907025731743182) rotate(4.5 40 100)"><rect y="4" width="80" height="117" rx="9" fill="#052333"/><rect width="80" height="117" rx="9" fill="#fafaf2"/><g fill="#143349"><text x="8" y="25" font-size="21">3♣</text><text x="40" y="89" text-anchor="middle" font-size="63">♣</text></g></g><g transform="translate(193 29.58879991940133) rotate(13.5 40 100)"><rect y="4" width="80" height="117" rx="9" fill="#052333"/><rect width="80" height="117" rx="9" fill="#fafaf2"/><g fill="#be123c"><text x="8" y="25" font-size="21">4♦</text><text x="40" y="89" text-anchor="middle" font-size="63">♦</text></g></g></svg>
+          <span class="cartridge-num">09</span><span class="cartridge-genre">CARDS</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">FreeCell</h3>
+            <p class="cartridge-tagline">Plan every move with four spare cells. Share numbered deals or race your best solution.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="freecell">No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
+      <a class="cartridge-card" data-game-id="pixel-picnic" data-key="0" href="./games/pixel-picnic/index.html" style="--card-accent:#fbbf24">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" aria-hidden="true"><defs><pattern id="pp-cloth" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#2c3157"/><path d="M0 0h16v32H0z M0 0h32v16H0z" fill="#7e619c" fill-opacity=".4"/></pattern></defs><rect width="320" height="180" fill="url(#pp-cloth)"/><g transform="translate(100 17) scale(12)"><path fill="#93db80" d="M1 1h3v1h1V0h1v2h1V1h2v2H7v1H3V3H1z"/><path fill="#e74662" d="M1 4h8v1h1v3H9v1H8v1H7v1H6v1H4v-1H3v-1H2V9H1V8H0V5h1z"/><path fill="#ffda83" d="M2 5h1v1H2zM7 5h1v1H7zM4 6h1v1H4zM6 8h1v1H6zM3 8h1v1H3z"/></g><path d="M46 78h24m-12-12v24m183-32h28m-14-14v28" stroke="#fff0ac" stroke-width="6"/></svg>
+          <span class="cartridge-num">10</span><span class="cartridge-genre">LOGIC</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Pixel Picnic</h3>
+            <p class="cartridge-tagline">Follow the clues, paint the squares and collect a dozen tiny pictures.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="pixel-picnic">No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
     </section>
 
     <section class="data-card" aria-labelledby="data-title">
@@ -1146,7 +1181,7 @@
 
     <footer class="launcher-footer">
       <span>CLASSIC ARCADE • OPEN SOURCE (MIT) • ZERO-DEPENDENCY LOCAL SAVE</span>
-      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>8</kbd></span>
+      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></span>
     </footer>
   </main>
 
@@ -1164,7 +1199,7 @@
 
     initDeviceProfile();
 
-    const GAME_IDS = ['word-twister', 'penguin-plunge', 'hangman', 'minesweeper', 'iron-bastion', 'five-guess', 'klondike', 'sudoku'];
+    import { GAME_IDS, GAME_META, resumable } from './shared/catalogue.js';
 
     // Apply saved preferences on boot
     const initialSettings = storage.applySettings();
@@ -1182,23 +1217,12 @@
     watchAchievements(showToast);
     initMusic('menu');
 
-    const GAME_META = {
-      'word-twister': { name: 'Word Twister', icon: '🔤', accent: '#f59e0b' },
-      'penguin-plunge': { name: 'Penguin Plunge', icon: '🐧', accent: '#38bdf8' },
-      hangman: { name: 'Hangman', icon: '✏️', accent: '#34d399' },
-      minesweeper: { name: 'Minesweeper', icon: '💣', accent: '#60a5fa' },
-      'iron-bastion': { name: 'Iron Bastion', icon: '🛡️', accent: '#14b8a6' },
-      'five-guess': { name: 'Five Guess', icon: '🟦', accent: '#a78bfa' },
-      klondike: { name: 'Klondike', icon: '🃏', accent: '#4ade80' },
-      sudoku: { name: 'Sudoku', icon: '🔢', accent: '#f472b6' },
-    };
-
     function renderDaily() {
       const today = dailySummary();
       const streak = today.any.streak ? ` · 🔥 ${today.any.streak}-day streak` : '';
       document.getElementById('daily-strip-title').textContent = `📅 Daily Challenge #${today.number}`;
       document.getElementById('daily-strip-meta').textContent = `${today.done}/${today.games.length} done today${streak}`;
-      document.getElementById('daily-chips').innerHTML = today.games.map((g) => {
+      document.getElementById('daily-chips').innerHTML = today.games.sort((a,b)=>Number(!!a.result)-Number(!!b.result)).map((g) => {
         const m = GAME_META[g.id];
         const res = g.result;
         const label = res ? (res.won ? '✅ Done' : '❌ Done') : 'Play';
@@ -1256,6 +1280,17 @@
     }
 
     function hydrateStats() {
+      const strip = document.getElementById('continue');
+      const saves = resumable(storage);
+      strip.hidden = !saves.length;
+      strip.querySelector('.daily-chips').replaceChildren(...saves.map(game=>{
+        const a = document.createElement('a');
+        a.className='daily-chip';
+        a.style.setProperty('--chip-accent',game.accent);
+        a.href=game.url;
+        a.textContent=game.name+' · '+game.progress;
+        return a;
+      }));
       let totalPlayed = 0;
       let totalWon = 0;
 
@@ -1299,11 +1334,12 @@
       });
     });
 
-    // Keyboard quick-launch (1-8)
+    // Keyboard quick-launch (1–9, 0)
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-      const idx = Number(e.key) - 1;
+      if (document.querySelector('dialog[open],.shell-modal-backdrop.is-open')) return;
+      const idx = cards.findIndex(card=>card.dataset.key===e.key);
       if (idx >= 0 && idx < cards.length) {
         audio.unlock();
         audio.play('cardSelect');

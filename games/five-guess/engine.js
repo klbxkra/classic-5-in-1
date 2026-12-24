@@ -59,9 +59,10 @@ export function randomAnswer(rng = Math.random, avoid = []) {
 }
 
 export class FiveGuessGame {
-  constructor({ answer, hardMode = false } = {}) {
+  constructor({ answer, hardMode = false, strict = false } = {}) {
     this.answer = String(answer || randomAnswer()).toUpperCase();
-    this.hardMode = Boolean(hardMode);
+    this.strict = Boolean(strict);
+    this.hardMode = !this.strict && Boolean(hardMode);
     this.guesses = []; // [{ word, marks }]
     this.status = 'playing'; // playing | won | lost
   }
@@ -112,6 +113,14 @@ export class FiveGuessGame {
     if (w.length !== WORD_LENGTH) return { ok: false, error: 'Not enough letters' };
     if (!/^[A-Z]+$/.test(w)) return { ok: false, error: 'Letters only' };
     if (!isValidWord(w)) return { ok: false, error: 'Not in word list' };
+    if (this.strict) {
+      for (const [i,old] of this.guesses.entries()) {
+        const expected = scoreGuess(old.word,w);
+        if (expected.some((mark,j)=>mark!==old.marks[j])) {
+          return {ok:false,error:'Conflicts with row '+(i+1)+' · review its marks'};
+        }
+      }
+    }
     if (this.hardMode) {
       const problem = this.hardModeProblem(w);
       if (problem) return { ok: false, error: problem };
@@ -123,6 +132,20 @@ export class FiveGuessGame {
     return { ok: true, marks, status: this.status };
   }
 
+  review() {
+    return this.guesses.map(({word,marks})=>{
+      const notes=[];
+      for (const c of new Set(word)) {
+        const letters=marks.filter((_,i)=>word[i]===c);
+        if (letters.length<2) continue;
+        const used=letters.filter(m=>m!=='miss').length;
+        notes.push(c+' · '+(used<letters.length?'exactly ':'at least ')+used+
+          (used<letters.length && used ? ' (extra copies grey)' : ''));
+      }
+      return word+' '+marks.map(m=>({hit:'✓',near:'●',miss:'×'})[m]).join(' ')+(notes.length?' — '+notes.join(', '):'');
+    });
+  }
+
   /** Spoiler-free grid of the guesses so far. */
   shareGrid() {
     const icon = { hit: '🟦', near: '🟧', miss: '⬛' };
@@ -130,11 +153,11 @@ export class FiveGuessGame {
   }
 
   toJSON() {
-    return { answer: this.answer, hardMode: this.hardMode, guesses: this.guesses.map((g) => g.word), status: this.status };
+    return { answer: this.answer, strict:this.strict, hardMode: this.hardMode, guesses: this.guesses.map((g) => g.word), status: this.status };
   }
 
   static fromJSON(data) {
-    const game = new FiveGuessGame({ answer: data.answer, hardMode: data.hardMode });
+    const game = new FiveGuessGame({ answer: data.answer, hardMode: data.hardMode, strict:data.strict });
     for (const w of data.guesses || []) {
       const marks = scoreGuess(w, game.answer);
       game.guesses.push({ word: String(w).toUpperCase(), marks });

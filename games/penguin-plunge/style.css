@@ -920,7 +920,10 @@
   .stat-value { font-size: 0.95rem; line-height: 1.1; }
   .category-banner, .category-select { min-height: 0; height: 40px; padding-top: 2px; padding-bottom: 2px; }
   .category-kicker { display: none; }
-  .pp-stage-card { padding: 4px 8px; }
+  .pp-stage-card { padding: 4px 8px; grid-template-columns: 86px 1fr; }
+  .speech-text { font-size: 0.74rem; line-height: 1.2; }
+  .phrase-board { row-gap: 5px; }
+  .pp-hud { gap: 4px; }
   .pp-svg { width: 86px; height: 76px; }
   .pp-stage-info { gap: 5px; }
   .speech-bubble { font-size: 0.72rem; padding: 5px 8px; line-height: 1.25; }
@@ -1037,6 +1040,12 @@
   color: #bae6fd;
 }
 
+@media(max-width:380px), (max-height:460px) {
+  .strikes-header .strikes-label { display:none; }
+  .strikes-header .strikes-count { margin:0; }
+  .strikes-header #solveBtn { font-size:.67rem; padding-inline:6px; }
+}
+#journey { letter-spacing:.06em; }
 .solve-btn:disabled {
   opacity: 0.4;
   cursor: default;

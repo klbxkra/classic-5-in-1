@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Pixel Picnic — Classic Arcade</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <nav><button id="album">Album</button><strong id="name"></strong><button id="reset">Retry</button></nav>
+  <div id="grid" aria-label="Picture puzzle"></div>
+  <aside><div class="controls">
+    <button id="fill" aria-pressed="true">■ Fill</button><button id="cross" aria-pressed="false">× Cross</button>
+    <button id="undo">Undo</button><button id="redo">Redo</button>
+  </div><p role="status" id="info"></p></aside>
+  <dialog><form method="dialog"><button>Close</button></form><h2>Picnic album</h2><div id="list"></div></dialog>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

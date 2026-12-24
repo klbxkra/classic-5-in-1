@@ -24,6 +24,10 @@ const THEMES = {
   'iron-bastion': { bpm: 140, chords: [[-3, 0, 4], [-5, -1, 2], [-7, -3, 0], [-8, -4, -1]], arp: [0, 0, 2, 1, 0, 0, 2, 1] },
 };
 
+// Reuse the collection's existing settings for the corresponding game genres.
+THEMES.freecell = THEMES.klondike;
+THEMES['pixel-picnic'] = THEMES.sudoku;
+
 const STEPS_PER_BAR = 8; // eighth notes
 const LOOKAHEAD_MS = 40;
 const SCHEDULE_AHEAD = 0.18;

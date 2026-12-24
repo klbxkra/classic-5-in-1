@@ -24,7 +24,18 @@
         </div>
         <h2 class="launcher-title">Choose Your Mode</h2>
         <p class="launcher-stats" id="launcherStats">Best Score: 0 • Best Streak: 0</p>
-        <button type="button" class="daily-launch-btn" id="dailyBtn">📅 Today's Daily Rack</button>
+        <div class="tt-extras">
+          <button class="daily-launch-btn" id="dailyBtn">Daily rack</button>
+          <button class="daily-launch-btn" id="wt-run">Five racks</button>
+          <button class="daily-launch-btn" id="wt-practice">Practice &amp; records</button>
+        </div>
+        <dialog id="wt-book">
+          <form method="dialog"><button class="btn-modes">Close</button></form>
+          <h2>Personal bests</h2><div id="wt-records"></div>
+          <h3>Missed words</h3><p id="wt-missed"></p>
+          <form id="wt-test"><input aria-label="Unscramble the word" autocomplete="off" maxlength="7"><button class="btn-modes">Check</button><button type="button" id="wt-answer" class="btn-modes">Reveal</button></form>
+          <div role="status" id="wt-note"></div>
+        </dialog>
       </div>
 
       <div class="edition-grid">
@@ -122,6 +133,7 @@
         </div>
         <div class="round-banner-actions">
           <button type="button" class="btn-tt-primary" id="bannerPrimaryBtn">Next Round →</button>
+          <button class="btn-tt-ghost" id="wt-bank" hidden>Bank</button>
           <button type="button" class="btn-tt-ghost" id="bannerModesBtn">Modes</button>
         </div>
       </section>

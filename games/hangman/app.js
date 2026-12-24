@@ -20,6 +20,7 @@ const HELP_HTML = `
   <ul>
     <li><strong>6 Strikes:</strong> Head → Torso → Left Arm → Right Arm → Left Leg → Right Leg.</li>
     <li><strong>Hints:</strong> Tap <strong>Hint</strong> to reveal one unguessed letter (up to 2 per word, -25 pts each).</li>
+    <li>Choose Category ladder to clear a word from each category in order. A loss resets the climb. Solve risks two strikes on a wrong word. Two players alternate setting words, with the first to three taking the match.</li>
     <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared word a day (medium difficulty). Share your result and keep your streak going.</li>
     <li><strong>2-Player Pass &amp; Play:</strong> Switch to <em>2-Player</em>, enter a secret word (masked by default) and an optional clue, then hand the device to Player 2.</li>
   </ul>
@@ -45,10 +46,30 @@ let daily = createDailySession(GAME_ID, 'Hangman');
 
 // Hydrate saved stats
 const savedStats = storage.getGameStats(GAME_ID);
-const engine = new HangmanEngine({
+const soloEngine = new HangmanEngine({
   bestStreak: savedStats.bestStreak || 0,
   highScore: savedStats.highScore || 0,
 });
+
+let engine = soloEngine;
+const pass = document.getElementById('hm-pass');
+const bet = document.getElementById('hm-bet');
+let scores=[0,0], setter=0, step=0;
+const ladder = CATEGORIES.filter(c=>c.id!=='all');
+const matchOver = () => scores.includes(3);
+function handoff(text) {
+  pass.querySelector('h2').textContent=text;
+  pass.showModal();
+}
+pass.oncancel=e=>e.preventDefault();
+bet.onclick=()=>{
+  const value=window.prompt('Guess the whole word. A miss costs two strikes.');
+  const result=engine.bet(value);
+  if (!result.accepted) return;
+  if (engine.status!=='playing') persistRoundResult(result.correct);
+  if (!result.correct) triggerBoardShake();
+  render();
+};
 
 // DOM references
 const els = {
@@ -111,6 +132,8 @@ function initUI() {
     els.categorySelect.appendChild(opt);
   }
 
+  els.categorySelect.add(new Option('Category ladder','ladder'));
+
   // Build 6 life indicator dots
   els.livesDots.innerHTML = '';
   for (let i = 0; i < MAX_STRIKES; i += 1) {
@@ -140,6 +163,11 @@ function initUI() {
 }
 
 function persistRoundResult(won) {
+  if (engine.mode==='two-player') {
+    scores[won ? 1-setter : setter]++;
+    return;
+  }
+  if (!daily && els.categorySelect.value==='ladder') step=won ? step+1 : 0;
   const prev = storage.getGameStats(GAME_ID);
   const nextHigh = Math.max(prev.highScore || 0, engine.highScore, engine.score);
   const nextBestStreak = Math.max(prev.bestStreak || 0, engine.bestStreak);
@@ -224,9 +252,12 @@ function startSoloRound() {
     daily = null;
     leaveDailyUrl();
   }
+  els.p1Word.value = els.p1Clue.value = '';
+  engine=soloEngine;
+  if (step>=ladder.length) step=0;
   showPlayView('solo');
   engine.startSoloRound({
-    category: els.categorySelect.value,
+    category: els.categorySelect.value==='ladder' ? ladder[step].id : els.categorySelect.value,
     difficulty: engine.difficulty,
   });
   render();
@@ -239,6 +270,13 @@ function startDailyRound() {
 }
 
 function showTwoPlayerSetup() {
+  if (engine.mode!=='two-player' || matchOver()) {
+    scores=[0,0];
+    setter=0;
+    engine=new HangmanEngine();
+  } else if (engine.status!=='playing') setter=1-setter;
+  document.querySelector('.hm-setup-title').textContent='Player '+(setter+1)+' · Set a secret';
+  document.querySelector('.hm-setup-desc').textContent='Best of five · '+scores.join(' – ')+' · Add a clue if you like. Pass to Player '+(2-setter)+' after submitting.';
   if (daily) {
     daily = null;
     leaveDailyUrl();
@@ -363,8 +401,16 @@ function render() {
 
   // Board badges & lives
   els.displayCategory.textContent = state.displayCategory;
+  bet.hidden=Boolean(daily);
+  els.new2pBtn.hidden=true;
+  if (state.mode==='two-player') {
+    els.displayCategory.textContent=state.displayCategory==='2-Player Custom' ? 'No clue' : state.displayCategory;
+    els.score.textContent=scores.join('–');
+  } else if (!daily && els.categorySelect.value==='ladder') {
+    els.displayCategory.textContent=state.displayCategory+' · '+step+'/'+ladder.length+' cleared';
+  }
   els.displayDiff.textContent =
-    daily ? 'Daily' : state.mode === 'two-player' ? '2P Custom' : state.difficulty;
+    daily ? 'Daily' : state.mode === 'two-player' ? 'P'+(2-setter)+' guesses' : state.difficulty;
   els.livesText.textContent = `${state.remainingLives}/${state.maxStrikes}`;
 
   const dots = els.livesDots.children;
@@ -417,7 +463,7 @@ function render() {
     if (state.status === 'won') {
       els.resultTitle.textContent =
         state.mode === 'two-player'
-          ? 'Player 2 Solved It!'
+          ? 'Player '+(2-setter)+' solved it!'
           : `Saved! +${state.roundScore} pts`;
       els.resultSub.textContent =
         state.strikes === 0
@@ -430,8 +476,10 @@ function render() {
       els.resultSub.textContent = `The word was ${engine.word}.`;
     }
 
-    els.nextBtn.textContent =
-      state.mode === 'two-player' ? 'New 2P Word' : daily ? 'Free Play' : 'Next Word';
+    els.nextBtn.textContent = state.mode === 'two-player' ? matchOver() ? 'New match' : 'Swap roles' : daily ? 'Free Play' : 'Next Word';
+    if (state.mode==='two-player' && matchOver()) {
+      els.resultTitle.textContent='Player '+(scores.indexOf(3)+1)+' wins · '+scores.join(' – ');
+    }
   }
 
   // Keyboard states
@@ -454,17 +502,20 @@ function render() {
 // Event Listeners
 els.modeSolo.addEventListener('click', () => {
   audio.play('uiClick');
+  if (engine.mode==='two-player' && !matchOver() && !confirm('Leave this match? The score will reset.')) return;
   if (engine.mode !== 'solo' || !els.twoPlayerPanel.hidden) {
     startSoloRound();
   }
 });
 
 els.mode2p.addEventListener('click', () => {
+  if (!els.twoPlayerPanel.hidden || engine.mode==='two-player') return;
   audio.play('uiClick');
   showTwoPlayerSetup();
 });
 
 els.categorySelect.addEventListener('change', () => {
+  step=0;
   audio.play('uiClick');
   startSoloRound();
   // Return focus to the page so physical-keyboard guesses work immediately
@@ -528,13 +579,15 @@ els.p1Form.addEventListener('submit', (event) => {
   els.p1Error.textContent = '';
   els.p1Word.value = '';
   els.p1Clue.value = '';
+  setPasswordVisibility(false);
   showPlayView('two-player');
   render();
+  handoff('Pass to Player '+(2-setter));
 });
 
 // Physical keyboard support
 window.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (pass.open || event.ctrlKey || event.metaKey || event.altKey) return;
 
   const active = document.activeElement;
   if (

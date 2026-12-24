@@ -8,15 +8,9 @@
 import { storage } from './storage.js';
 import { getDailyStreak, getAnyDailyStreak, dailySummary, DAILY_GAME_IDS } from './daily.js';
 
+import { GAMES } from './catalogue.js';
 export const GAME_TITLES = Object.freeze({
-  'word-twister': 'Word Twister',
-  'penguin-plunge': 'Penguin Plunge',
-  hangman: 'Hangman',
-  minesweeper: 'Minesweeper',
-  'iron-bastion': 'Iron Bastion',
-  'five-guess': 'Five Guess',
-  klondike: 'Klondike',
-  sudoku: 'Sudoku Daily',
+  ...Object.fromEntries(GAMES.map(g=>[g.id,g.name])),
   collection: 'Collection',
 });
 
@@ -89,6 +83,18 @@ export const ACHIEVEMENTS = Object.freeze([
   { id: 'su-fast', game: 'sudoku', icon: '⚡', title: 'Speed Solver', desc: 'Solve an Easy puzzle in under 5 minutes.', test: (c) => { const t = c.stats.sudoku.extra.bestTimes?.easy; return t != null && t < 300; } },
   { id: 'su-clean', game: 'sudoku', icon: '✨', title: 'Spotless', desc: 'Solve a puzzle with no mistakes and no hints.', test: (c) => n(c.stats.sudoku.extra.cleanWins) >= 1 },
   { id: 'su-daily', game: 'sudoku', icon: '📅', title: 'Daily Grid', desc: 'Play the daily 3 days in a row.', test: dailyHabit('sudoku') },
+
+  ...['freecell','pixel-picnic'].flatMap((game,index) => {
+    const prefix = index ? 'px' : 'fc';
+    const awards = ['First clear','Triple play','Five clears','Ten clears'].map((title,i) => ({
+      game, id:prefix+'-'+i, title, icon:index?'🍓':'♣', desc:'Complete '+[1,3,5,10][i]+(i?' puzzles.':' puzzle.'),
+      test:c=>n(c.stats[game].gamesWon)>=[1,3,5,10][i],
+    }));
+    return [...awards, { game,id:prefix+'-goal',icon:'🏆',title:index?'Full basket':'Efficient',
+      desc:index?'Collect all 12 pictures.':'Clear a deal in 100 moves or fewer.',
+      test:c=>index ? c.stats[game].extra?.collected?.length>=12 : c.stats[game].extra?.fewest<=100 },
+      {game,id:prefix+'-daily',icon:'📅',title:index?'Daily picnic':'Daily cells',desc:'Play the daily 3 days in a row.',test:dailyHabit(game)}];
+  }),
 
   // Whole collection
   { id: 'all-explorer', game: 'collection', icon: '🧳', title: 'Explorer', desc: 'Play every game in the collection.', test: (c) => DAILY_GAME_IDS.every((id) => n(c.stats[id].gamesPlayed) >= 1 || c.daily[id].played >= 1) },

@@ -63,6 +63,24 @@ const els = {
 };
 
 let game = null;
+const strict = document.getElementById('fg-strict');
+const review = document.getElementById('fg-analysis');
+document.getElementById('fg-review').onclick = () => {
+  review.querySelector('div').replaceChildren(...game.review().map(text=>{
+    const p=document.createElement('p'); p.textContent=text; return p;
+  }));
+  review.showModal();
+};
+strict.onclick = () => {
+  if (daily || busy || game.guesses.length) return;
+  game.strict=!game.strict;
+  if (game.strict) game.hardMode=false;
+  storage.set('five-guess:strict',game.strict);
+  storage.set('five-guess:hard',game.hardMode);
+  say(game.strict?'Every guess must fit all earlier marks':'Strict off');
+  saveProgress();
+  renderAll();
+};
 let typed = '';
 let busy = false; // true while a guess is being revealed
 let messageTimer = 0;
@@ -81,7 +99,7 @@ function getStats() {
 function saveProgress() {
   if (!game) return;
   if (daily) storage.set('five-guess:daily', { key: daily.key, game: game.toJSON() });
-  else storage.set('five-guess:current', game.toJSON());
+  else storage.set('five-guess:current', { ...game.toJSON(), updated:Date.now() });
 }
 
 function loadSaved(key) {
@@ -91,6 +109,11 @@ function loadSaved(key) {
 
 function recordRound(won) {
   const prev = getStats();
+  if (game.strict) {
+    const record=prev.extra.strict || {played:0,wins:0};
+    storage.updateGameStats(GAME_ID,{extra:{strict:{played:record.played+1,wins:record.wins+Number(won)}}});
+    return;
+  }
   const dist = Array.isArray(prev.extra.dist) ? [...prev.extra.dist] : [0, 0, 0, 0, 0, 0];
   while (dist.length < MAX_GUESSES) dist.push(0);
   if (won) dist[game.guesses.length - 1] += 1;
@@ -182,6 +205,13 @@ function fit() {
 // ---------- Rendering ----------
 function renderStats() {
   const s = getStats();
+  if (game.strict) {
+    const {played=0,wins=0}=s.extra.strict||{};
+    els.streak.textContent='—';
+    els.best.textContent='—';
+    els.rate.textContent=played ? Math.round(100*wins/played)+'%' : '—';
+    return;
+  }
   els.streak.textContent = String(Number(s.extra.streak) || 0);
   els.best.textContent = String(s.bestStreak || 0);
   els.rate.textContent = s.gamesPlayed ? `${Math.round((s.gamesWon / s.gamesPlayed) * 100)}%` : '—';
@@ -220,7 +250,10 @@ function renderResult() {
   const over = game.status !== 'playing';
   els.result.hidden = !over;
   els.newBtn.disabled = Boolean(daily) && !over;
-  els.hard.disabled = game.guesses.length > 0 && !over;
+  strict.hidden=Boolean(daily);
+  strict.disabled=busy || game.guesses.length>0;
+  strict.setAttribute('aria-pressed',String(game.strict));
+  els.hard.disabled = game.guesses.length > 0 || busy;
   els.hard.setAttribute('aria-pressed', String(game.hardMode));
   if (!over) return;
   const won = game.status === 'won';
@@ -234,7 +267,10 @@ function renderResult() {
   els.next.textContent = daily ? 'Free play' : 'Next word';
   // The daily has its own result dialog with sharing; free play shares here
   els.share.hidden = Boolean(daily);
-  renderDist(won ? n : 0);
+  if (game.strict) {
+    els.dist.hidden=true;
+    els.resultSub.textContent+=' Strict practice · Separate record';
+  } else renderDist(won ? n : 0);
 }
 
 /** Small column chart of how many guesses past wins took. */
@@ -287,7 +323,7 @@ function renderAll() {
   renderKeyboard();
   renderResult();
   renderStats();
-  shell.setStatusText(daily ? dailyLabel(daily) : game.hardMode ? 'Hard mode' : '');
+  shell.setStatusText(daily ? dailyLabel(daily) : game.strict ? 'Strict practice' : game.hardMode ? 'Hard mode' : '');
 }
 
 function say(text, ms = 1600) {
@@ -332,6 +368,7 @@ function submit() {
     return;
   }
   typed = '';
+  document.getElementById('fg-announce').textContent = 'Row '+(row+1)+' '+game.guesses[row].word.split('').map((c,i)=>c+' '+MARK_WORDS[res.marks[i]]).join(', ');
   saveProgress();
   const animate = !reduceMotion();
   paintRow(row, game.guesses[row].word, res.marks, { animate });
@@ -396,7 +433,7 @@ function startFree({ restore = false } = {}) {
     const recent = storage.get('five-guess:recent', []);
     const answer = randomAnswer(Math.random, Array.isArray(recent) ? recent : []);
     storage.set('five-guess:recent', [answer, ...(Array.isArray(recent) ? recent : [])].slice(0, 50));
-    game = new FiveGuessGame({ answer, hardMode });
+    game = new FiveGuessGame({ answer, hardMode, strict:storage.get('five-guess:strict',false) });
     saveProgress();
   }
   typed = '';
@@ -429,7 +466,7 @@ els.share.addEventListener('click', () => {
   shareFree();
 });
 els.newBtn.addEventListener('click', () => {
-  if (busy || els.newBtn.disabled) return;
+  if (busy || daily?.finished || els.newBtn.disabled) return;
   if (game.status === 'playing' && game.guesses.length > 0 && !daily) {
     // Abandoning a started word counts as a loss so the streak stays honest
     recordRound(false);
@@ -441,6 +478,7 @@ els.hard.addEventListener('click', () => {
   if (els.hard.disabled) return;
   audio.play('toggle');
   const on = !game.hardMode;
+  if (on) {game.strict=false;storage.set('five-guess:strict',false);}
   storage.set('five-guess:hard', on);
   if (game.status === 'playing' && game.guesses.length === 0) {
     game.hardMode = on;
@@ -451,7 +489,7 @@ els.hard.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (review.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (isHelpOpen() || document.querySelector('.shell-modal-backdrop.is-open')) return;
   const t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
@@ -463,7 +501,7 @@ window.addEventListener('keydown', (e) => {
     backspace();
   } else if (e.key === 'Enter') {
     // Let Enter activate a focused button normally (e.g. "Next word")
-    if (t && t.tagName === 'BUTTON' && !t.classList.contains('fg-key')) return;
+    if (!typed && t?.tagName === 'BUTTON' && !t.classList.contains('fg-key')) return;
     e.preventDefault();
     submit();
   }

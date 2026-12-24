@@ -8,7 +8,7 @@ import {
   nextRound,
   getBoardWords,
   normalizeLetter,
-  solvePhrase,
+  solvePhrase, episodes, episodePhrase, finale,
   sanitizeCustomPhrase,
   sanitizeCustomClue,
   SOLVE_BONUS,
@@ -22,6 +22,7 @@ const HELP_HTML = `
     <li><strong>4-Miss Rule:</strong> Each wrong letter cracks the ice floe. On the 4th miss the ice breaks and the round ends.</li>
     <li><strong>Auto-Revealed Punctuation:</strong> Spaces, apostrophes, hyphens, and punctuation are shown automatically — only guess letters <strong>A–Z</strong>.</li>
     <li><strong>10-Round Arcade:</strong> Clear 10 progressively trickier rounds to win the <strong>Penguin Champion Trophy</strong> (+1,000 bonus).</li>
+    <li>Select a Harbor or Orbit episode in Categories. After four phrases, pick up to three letters before solving the finale. Classic still has ten rounds. Change the category between rounds to choose the next stop. An incorrect solve costs one crack.</li>
     <li><strong>Endless Streak:</strong> Keep solving phrases as long as you can to push your high score and streak multiplier.</li>
     <li><strong>Solve it:</strong> Know the answer? Tap <strong>Solve it</strong> and type the whole phrase. Right = every hidden letter scores plus <strong>+${SOLVE_BONUS}</strong>; wrong = one miss.</li>
     <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared phrase a day. Share your result and keep your streak going.</li>
@@ -95,11 +96,23 @@ let savedStats = storage.getGameStats('penguin-plunge') || {
 
 // Opened as ?daily: today's shared phrase
 let daily = createDailySession('penguin-plunge', 'Penguin Plunge');
+const progressKey='penguin-plunge:current';
+function restoreRun() {
+  const saved=storage.get(progressKey);
+  return saved?.version===1 && ['playing','round_won'].includes(saved.status) && saved.mode!=='duo' ?
+    saved : createGame({mode:'classic'});
+}
+function backToRun() {
+  leaveDaily();
+  state=restoreRun();
+  closeSolveForm();
+  renderAll();
+}
 let lastWasSolve = false;
 
 let state = daily && !daily.existing
   ? createGame({ mode: 'endless', fixedPhrase: PHRASES[Math.floor(daily.rng() * PHRASES.length)] })
-  : createGame({ mode: 'classic', phrases: PHRASES, category: 'All' });
+  : restoreRun();
 let lastQuip = '';
 let lastRevealedLetter = null;
 let hopTimer = null;
@@ -155,7 +168,7 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
     gamesWon,
     bestStreak,
     extra: {
-      arcadeWins: (extra.arcadeWins || 0) + (state.status === 'arcade_won' ? 1 : 0),
+      arcadeWins: (extra.arcadeWins || 0) + (state.status === 'arcade_won' && !state.episode ? 1 : 0),
       solves: (extra.solves || 0) + (wonRound && lastWasSolve ? 1 : 0),
     },
   });
@@ -179,7 +192,7 @@ function endDailyIfOver() {
     headline: won ? 'Kept the penguin dry!' : 'The ice broke',
     summary: won && lastWasSolve ? `${misses} · solved it` : misses,
     grid: blocks(state.strikes, state.maxStrikes, '❌', '🧊'),
-  }, { onFreePlay: () => startNewGame('classic', 'All') });
+  }, { onFreePlay: backToRun });
 }
 
 function getMascotMoodClass() {
@@ -196,6 +209,7 @@ function getMascotMoodClass() {
 }
 
 function renderHud() {
+  modeClassicBtn.textContent=state.episode ? 'Back to 10' : '10-Round Arcade';
   modeClassicBtn.classList.toggle('is-active', !daily && state.mode === 'classic');
   modeClassicBtn.setAttribute('aria-selected', String(!daily && state.mode === 'classic'));
   modeEndlessBtn.classList.toggle('is-active', !daily && state.mode === 'endless');
@@ -203,11 +217,20 @@ function renderHud() {
   const duoActive = state.mode === 'duo' || isSetupOpen();
   modeDuoBtn.classList.toggle('is-active', duoActive);
   modeDuoBtn.setAttribute('aria-selected', String(duoActive));
+  if (state.episode) {
+    modeClassicBtn.classList.remove('is-active');
+    modeClassicBtn.setAttribute('aria-selected','false');
+  }
   if (duoActive) {
     modeClassicBtn.classList.remove('is-active');
     modeEndlessBtn.classList.remove('is-active');
   }
-  categorySelectEl.disabled = state.mode === 'duo';
+  categorySelectEl.disabled = state.mode === 'duo' || Boolean(state.episode && state.status==='round_won');
+  categorySelectEl.value=state.categoryFilter;
+  const journey=document.getElementById('journey');
+  journey.textContent = state.totalRounds ? Array.from({length:state.totalRounds},(_,i)=>
+    i<state.roundsWon ? '◆' : i===state.round-1 ? '●' : '·').join('') : 'CATEGORY';
+  journey.setAttribute('aria-label',state.roundsWon+' rounds cleared');
 
   roundValueEl.textContent = daily
     ? 'Daily'
@@ -236,6 +259,7 @@ function renderStage() {
 
   mascotSvgEl.dataset.strikes = String(state.strikes);
   strikesCountEl.textContent = `${state.strikes} / ${state.maxStrikes}`;
+  strikesCountEl.setAttribute('aria-label',['Ice intact','First crack','Two cracks','Last chance','Ice broken'][state.strikes]);
   strikesCountEl.classList.toggle('is-danger', state.strikes >= 3);
 
   strikeBoxEls.forEach((box, idx) => {
@@ -296,7 +320,7 @@ function renderKeyboard() {
     const isMiss = wrongSet.has(letter);
     btn.classList.toggle('is-hit', isHit);
     btn.classList.toggle('is-miss', isMiss);
-    btn.disabled = !isPlaying || isHit || isMiss;
+    btn.disabled = !isPlaying || isHit || isMiss || (finale(state) && state.guessedLetters.length>=3);
   }
 }
 
@@ -337,7 +361,7 @@ function renderResultBanner() {
     resultActionBtn.textContent = 'Next Round →';
   } else if (state.status === 'arcade_won') {
     resultBannerEl.classList.add('is-trophy');
-    resultBadgeEl.textContent = '🏆 10-ROUND CHAMPION!';
+    resultBadgeEl.textContent = state.episode ? '🏆 EPISODE COMPLETE' : '🏆 10-ROUND CHAMPION!';
     resultDetailEl.textContent = `Final Score: ${state.score.toLocaleString()} pts (+1,000 Trophy Bonus!)`;
     resultActionBtn.textContent = 'Play Again';
   } else if (state.status === 'lost') {
@@ -351,10 +375,22 @@ function renderResultBanner() {
 function renderSolve() {
   const isPlaying = state.status === 'playing';
   solveBtn.disabled = !isPlaying;
+  if (isPlaying) {
+    const preview=solvePhrase(state,state.currentPhrase.phrase).result;
+    solveBtn.textContent='Solve +'+(preview.pointsEarned+preview.bonusEarned);
+    solveBtn.title='Wrong solve costs one crack';
+    if (finale(state)) setSpeech('Finale! '+(3-state.guessedLetters.length)+' letter picks left. Then solve the phrase.');
+  }
   if (!isPlaying) closeSolveForm();
 }
 
 function renderAll() {
+  if (!daily && state.mode!=='duo') {
+    if (state.status==='lost' || state.status==='arcade_won') storage.set(progressKey,null);
+    else if (state.episode || state.round>1 || state.guessedLetters.length || state.strikes || state.status==='round_won') {
+      storage.set(progressKey,{...state,version:1,updated:Date.now()});
+    }
+  }
   renderHud();
   renderStage();
   renderBoard();
@@ -408,12 +444,21 @@ function hideDuoSetup() {
 }
 
 function startNewGame(mode = state.mode, category = state.categoryFilter) {
+  if (storage.get(progressKey) && !confirm('Replace your saved solo run?')) {
+    categorySelectEl.value=state.categoryFilter;
+    return;
+  }
   leaveDaily();
   hideDuoSetup();
   closeSolveForm();
   lastRevealedLetter = null;
   if (mode === 'duo') mode = 'classic';
-  state = createGame({ mode, phrases: PHRASES, category });
+  storage.set(progressKey,null);
+  if (episodes[category]) {
+    state=createGame({mode:'classic',category,fixedPhrase:episodePhrase(category,1)});
+    state.episode=category;
+    state.totalRounds=episodes[category].length;
+  } else state = createGame({ mode, phrases: PHRASES, category });
   setSpeech(pickQuip('start'));
   renderAll();
 }
@@ -481,7 +526,7 @@ function reactToResult(result, revealedLetter) {
 function handleResultAction() {
   audio.play('uiClick');
   if (daily) {
-    startNewGame('classic', 'All');
+    if (!daily.finished) backToRun();
     return;
   }
   if (state.mode === 'duo') {
@@ -508,15 +553,17 @@ keyboardEl.addEventListener('click', (e) => {
 resultActionBtn.addEventListener('click', handleResultAction);
 
 modeClassicBtn.addEventListener('click', () => {
-  if (state.mode === 'classic') return;
+  if (isSetupOpen()) { hideDuoSetup(); renderAll(); return; }
+  if (state.mode==='duo' || daily) return backToRun();
+  if (state.mode === 'classic' && !state.episode) return;
   audio.play('uiClick');
-  startNewGame('classic', state.categoryFilter);
+  startNewGame('classic', state.episode?'All':state.categoryFilter);
 });
 
 modeEndlessBtn.addEventListener('click', () => {
   if (state.mode === 'endless') return;
   audio.play('uiClick');
-  startNewGame('endless', state.categoryFilter);
+  startNewGame('endless', state.episode?'All':state.categoryFilter);
 });
 
 modeDuoBtn.addEventListener('click', () => {
@@ -531,7 +578,8 @@ duoToggleEl.addEventListener('click', () => {
 
 duoCancelEl.addEventListener('click', () => {
   audio.play('uiClick');
-  startNewGame('classic', state.categoryFilter === 'All' ? 'All' : state.categoryFilter);
+  hideDuoSetup();
+  if (state.mode==='duo') backToRun(); else renderAll();
 });
 
 duoFormEl.addEventListener('submit', (e) => {
@@ -546,6 +594,7 @@ duoFormEl.addEventListener('submit', (e) => {
   audio.play('uiClick');
   hideDuoSetup();
   lastRevealedLetter = null;
+  leaveDaily();
   state = createGame({
     mode: 'duo',
     fixedPhrase: { phrase: check.phrase, category: sanitizeCustomClue(duoClueEl.value), difficulty: 1 },
@@ -573,7 +622,11 @@ solveInputEl.addEventListener('keydown', (e) => {
 
 categorySelectEl.addEventListener('change', () => {
   audio.play('uiClick');
-  startNewGame(state.mode, categorySelectEl.value);
+  if (!daily && state.status==='round_won' && !state.episode && !episodes[categorySelectEl.value]) {
+    state.categoryFilter=categorySelectEl.value;
+    setSpeech('Next stop · '+state.categoryFilter);
+    renderAll();
+  } else startNewGame(state.mode, categorySelectEl.value);
   // Hand focus back to the page so physical-keyboard guesses work right away
   categorySelectEl.blur();
 });

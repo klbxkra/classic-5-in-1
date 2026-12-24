@@ -10,16 +10,8 @@ import { storage } from './storage.js';
 /** Daily #1 is this date. */
 export const DAILY_EPOCH = '2026-12-02';
 
-export const DAILY_GAME_IDS = Object.freeze([
-  'word-twister',
-  'penguin-plunge',
-  'hangman',
-  'minesweeper',
-  'iron-bastion',
-  'five-guess',
-  'klondike',
-  'sudoku',
-]);
+import { GAME_IDS as DAILY_GAME_IDS } from './catalogue.js';
+export { DAILY_GAME_IDS };
 
 /** How many past results to keep per game (streaks are stored separately). */
 const KEEP_RESULTS = 60;

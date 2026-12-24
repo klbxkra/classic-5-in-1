@@ -7,6 +7,7 @@ import {
   getPresetConfig,
   clampCustomConfig,
 } from './engine.js';
+import { deduction } from './solver.js';
 import { dailyRng } from '../../shared/daily.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 
@@ -21,6 +22,7 @@ const HELP_HTML = `
     <li><strong>Dig / Flag Toggle:</strong> Switch between digging and flagging below the board for effortless one-handed play.</li>
     <li><strong>Quick Flag:</strong> Hold any hidden tile (~0.35s) on touchscreens or right-click on desktop to toggle a flag.</li>
     <li>Tap a number with matching flags to open its remaining neighbors. A misplaced flag can trigger a mine.</li>
+    <li>Hold a number to preview a chord. Slide away to cancel. Coach assumes your flags are correct. Explained moves and retries have separate practice records. The daily has no coach.</li>
     <li><strong>Zoom:</strong> Use <strong>− / Fit / +</strong> to resize tiles for larger grids.</li>
     <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared 16×16 board a day. It opens itself and never needs a guess; the clock starts on your first move.</li>
     <li><strong>Keyboard:</strong> Tab to the board, move with the <strong>arrow keys</strong>, <strong>Enter</strong>/<strong>Space</strong> to dig (or chord a number), <strong>X</strong> to flag. <strong>F</strong> switches Dig/Flag mode, <strong>R</strong> starts a new game.</li>
@@ -440,7 +442,72 @@ function showBanner(type, message) {
   bannerTextEl.textContent = message;
 }
 
+const coach = document.getElementById('ms-coach');
+const tip = document.getElementById('ms-tip');
+const replay = document.getElementById('ms-replay');
+let advice, assisted, retrying, startCell, fatal;
+function cancelTip() {
+  if (tip.hidden) return;
+  tip.hidden = true;
+  advice = null;
+  coach.textContent = 'Coach';
+  boardEl.querySelectorAll('.clue,.target').forEach(el => el.classList.remove('clue','target'));
+  requestAnimationFrame(refitBoard);
+}
+document.getElementById('ms-dismiss').onclick = cancelTip;
+coach.onclick = () => {
+  if (daily || engine.status !== GAME_STATUS.PLAYING) return;
+  const status = tip.querySelector('span');
+  if (!advice) {
+    advice = deduction(engine);
+    tip.hidden = false;
+    status.textContent = advice ? 'Study the outlined clues. Explain switches to assisted play.' : 'No certain move found. Check your flags.';
+    if (advice) {
+      coach.textContent = 'Explain';
+      for (const c of advice.clues) cellEls[c.row][c.col].classList.add('clue');
+    }
+    requestAnimationFrame(refitBoard);
+  } else if (!advice.shown) {
+    assisted = advice.shown = true;
+    const {row,col} = advice.target;
+    status.textContent = advice.why + ' Assuming correct flags, ' + (advice.mine ? 'flag' : 'open') +
+      ' row ' + (row+1) + ', column ' + (col+1) + '.';
+    cellEls[row][col].classList.add('target');
+    cellEls[row][col].scrollIntoView({block:'nearest',inline:'nearest'});
+    coach.textContent = advice.mine ? 'Flag' : 'Open';
+    bestTimeEl.textContent = retrying ? 'Retry' : 'Assisted';
+    requestAnimationFrame(refitBoard);
+  } else {
+    const {target, mine} = advice;
+    cancelTip();
+    (mine ? performToggleFlag : performReveal)(target.row, target.col);
+  }
+};
+replay.onclick = () => {
+  if (daily || !startCell || !fatal) return;
+  const mines = engine.grid.flat().filter(c => c.isMine).map(c => [c.row,c.col]);
+  const verified = engine.lastDealNoGuess;
+  engine.reset();
+  engine.setMines(mines);
+  engine.lastDealNoGuess = verified;
+  retrying = true;
+  elapsedSeconds = 0;
+  hideBanner();
+  syncAllCells();
+  bestTimeEl.textContent = 'Retry';
+  performReveal(...startCell);
+  cellEls[fatal.row][fatal.col].classList.add('fatal');
+  setSmiley('happy');
+  requestAnimationFrame(refitBoard);
+};
+
 function recordGameResult(won) {
+  if (retrying || assisted) {
+    const key = retrying ? 'retries' : 'assisted';
+    const old = storage.getGameStats('minesweeper').extra?.[key] || { played:0, won:0 };
+    storage.updateGameStats('minesweeper', { extra:{ [key]:{ played:old.played+1, won:old.won+Number(won) } } });
+    return { isNewBest:false };
+  }
   const stats = storage.getGameStats('minesweeper');
   const prevExtra = stats.extra || {};
   const bestTimes = { ...(prevExtra.bestTimes || {}) };
@@ -529,6 +596,8 @@ function recordGameResult(won) {
 function handleActionResult(res, wasReady) {
   if (!res.changed) return;
 
+  cancelTip();
+  coach.disabled = Boolean(daily) || engine.status !== GAME_STATUS.PLAYING;
   if ((wasReady || dailyAwaitingStart) && engine.status === GAME_STATUS.PLAYING) {
     dailyAwaitingStart = false;
     startTimer();
@@ -542,7 +611,9 @@ function handleActionResult(res, wasReady) {
     audio.play('mineBoom');
     recordGameResult(false);
     endDaily(false);
-    showBanner('loss', 'Boom! You hit a mine.');
+    replay.hidden = Boolean(daily);
+    fatal = engine.explodedCell;
+    showBanner('loss', 'Mine at ' + (fatal.row+1) + ', ' + (fatal.col+1) + '.');
     return;
   }
 
@@ -554,7 +625,8 @@ function handleActionResult(res, wasReady) {
     audio.play('mineWin');
     const { isNewBest } = recordGameResult(true);
     endDaily(true);
-    const bestLabel = isNewBest ? ' · New Best!' : '';
+    replay.hidden = true;
+    const bestLabel = retrying || assisted ? ' · Practice' : isNewBest ? ' · New Best!' : '';
     showBanner('win', `Cleared in ${elapsedSeconds}s!${bestLabel}`);
     return;
   }
@@ -586,6 +658,7 @@ retryDialog.addEventListener('close', () => {
 function performReveal(row, col) {
   const wasReady = engine.status === GAME_STATUS.READY;
   const res = engine.reveal(row, col);
+  if (wasReady && res.changed) startCell = [row,col];
   if (res.action === 'unverified') {
     opening = [row, col];
     document.getElementById('ms-lower').disabled = engine.mineCount <= 1;
@@ -605,12 +678,18 @@ function performChord(row, col) {
 function performToggleFlag(row, col) {
   const res = engine.toggleFlag(row, col);
   if (!res.changed) return;
+  cancelTip();
   syncCellDom(row, col, { animateFlag: res.flagged });
   updateCounters();
   audio.play('mineFlag');
 }
 
 function startNewGame(preset = currentPreset) {
+  cancelTip();
+  cancelActivePointer();
+  coach.disabled = replay.hidden = true;
+  startCell = fatal = null;
+  assisted = retrying = false;
   // The daily board can be retried until it's finished; after that New Game deals Intermediate
   const playDaily = preset === 'daily' && daily && !daily.finished && !daily.existing;
   if (preset === 'daily' && !playDaily) preset = 'intermediate';
@@ -681,7 +760,9 @@ function showPressedPreview(row, col) {
     pressedCells.push(el);
     setSmiley('surprised');
   } else if (cell.isRevealed && cell.adjacentMines > 0) {
-    for (const n of engine.getNeighbors(row, col)) {
+    const around = engine.getNeighbors(row, col);
+    if (around.filter(n => n.isFlagged).length !== cell.adjacentMines) return;
+    for (const n of around) {
       if (!n.isRevealed && !n.isFlagged) {
         const el = cellEls[n.row][n.col];
         el.classList.add('is-pressed');
@@ -774,7 +855,8 @@ window.addEventListener('pointerup', (e) => {
   activePointer = null;
   clearPressedPreview();
 
-  if (!state.moved && !state.longPressTriggered) {
+  if (!state.moved && !state.longPressTriggered &&
+      document.elementFromPoint(e.clientX, e.clientY)?.closest('.ms-cell') === cellEls[state.row][state.col]) {
     const cell = engine.getCell(state.row, state.col);
     if (cell) {
       if (cell.isRevealed && cell.adjacentMines > 0) {
@@ -877,9 +959,9 @@ function renderStats() {
     const best = bestTimes[id] != null ? bestTimes[id] + 's' : '--';
     return `<tr><th scope="row">${PRESET_LABELS[id]}</th><td>${p.played}</td><td>${p.won}</td><td>${rate}</td><td>${id === 'custom' ? '--' : best}</td><td>${p.streak} / ${p.bestStreak}</td></tr>`;
   });
-  const modes = ['verified', 'standard'].map(mode => {
-    const result = stats.extra?.byMode?.[mode];
-    return (mode === 'verified' ? 'Verified' : 'Standard') + ' ' + (result?.won || 0) + '/' + (result?.played || 0);
+  const modes = ['verified', 'standard', 'assisted', 'retries'].map(mode => {
+    const result = stats.extra?.byMode?.[mode] || stats.extra?.[mode];
+    return (mode[0].toUpperCase() + mode.slice(1)) + ' ' + (result?.won || 0) + '/' + (result?.played || 0);
   });
   const totalPlayed = stats.gamesPlayed || 0;
   const totalWon = stats.gamesWon || 0;
