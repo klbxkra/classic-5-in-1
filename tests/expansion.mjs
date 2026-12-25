@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { GAMES } from '../shared/catalogue.js';
 import { playtest } from './driver.mjs';
 
 await playtest(async ({page,visit,read,base,errors}) => {
@@ -61,7 +62,7 @@ await playtest(async ({page,visit,read,base,errors}) => {
   await page.locator('#grid button').nth(4).tap();
   await page.goto(new URL('../index.html',base).href);
   await page.waitForSelector('#continue a');
-  assert.equal(await page.locator('.cartridge-card').count(),11);
+  assert.equal(await page.locator('.cartridge-card').count(),GAMES.length);
   await page.keyboard.press('0');
   await page.waitForSelector('#grid .ink');
   await page.goto(new URL('../stats.html',base).href);

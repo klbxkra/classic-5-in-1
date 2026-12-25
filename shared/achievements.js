@@ -103,6 +103,13 @@ export const ACHIEVEMENTS = Object.freeze([
   { id:'sy-stars', game:'switchyard', icon:'⭐', title:'Full steam', desc:'Earn all 60 stars.', test:c=>n(c.stats.switchyard.extra.stars)>=60 },
   { id:'sy-daily', game:'switchyard', icon:'📅', title:'On schedule', desc:'Play the daily 3 days in a row.', test:dailyHabit('switchyard') },
 
+  { id:'pb-clear', game:'prism-break', icon:'💠', title:'First light', desc:'Clear a campaign arena.', test:c=>n(c.stats['prism-break'].extra.furthest)>=1 },
+  { id:'pb-combo', game:'prism-break', icon:'⚡', title:'Chain reaction', desc:'Reach 12 hits before a paddle return.', test:c=>n(c.stats['prism-break'].extra.peak)>=12 },
+  { id:'pb-split', game:'prism-break', icon:'🔮', title:'Triple play', desc:'Activate multiball twice in one run.', test:c=>n(c.stats['prism-break'].extra.splits)>=2 },
+  { id:'pb-score', game:'prism-break', icon:'🚀', title:'Stratosphere', desc:'Score 25,000 campaign points.', test:c=>n(c.stats['prism-break'].highScore)>=25000 },
+  { id:'pb-win', game:'prism-break', icon:'🌈', title:'Full spectrum', desc:'Clear all ten arenas in one run.', test:c=>n(c.stats['prism-break'].extra.furthest)===10 },
+  { id:'pb-daily', game:'prism-break', icon:'📅', title:'Light cycle', desc:'Play the daily 3 days in a row.', test:dailyHabit('prism-break') },
+
   // Whole collection
   { id: 'all-explorer', game: 'collection', icon: '🧳', title: 'Explorer', desc: 'Play every game in the collection.', test: (c) => DAILY_GAME_IDS.every((id) => n(c.stats[id].gamesPlayed) >= 1 || c.daily[id].played >= 1) },
   { id: 'all-full', game: 'collection', icon: '🗓️', title: 'Full House', desc: 'Finish every daily in one day.', test: (c) => c.today.done >= DAILY_GAME_IDS.length },

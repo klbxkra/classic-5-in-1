@@ -90,6 +90,7 @@ await playtest(async ({page,visit,read,base,errors})=>{
     await page.keyboard.press('Escape');
     assert.ok(await help.evaluate(el=>document.activeElement===el),game.id+' focus return');
   }
+  await visit('switchyard');
   await page.click('#hint');
   await page.waitForSelector('.target');
   await page.setViewportSize({width:568,height:320});

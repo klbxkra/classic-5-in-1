@@ -46,6 +46,9 @@ test('the menu, stats page and manifest know every game', () => {
     assert.ok(stats.includes("import { GAMES } from './shared/catalogue.js'") && GAMES.some(g=>g.id===id), `stats entry for ${id}`);
     assert.ok(manifest.shortcuts.some((s) => s.url === `./games/${id}/index.html`), `manifest shortcut for ${id}`);
   }
+  const shortcuts = [...menu.matchAll(/data-game-id="([^"]+)" data-key="([^"]+)"/g)].map(([,id,key])=>[id,key]);
+  assert.deepEqual(shortcuts,GAMES.map(g=>[g.id,g.key]));
+  assert.equal(new Set(GAMES.map(g=>g.key)).size,GAMES.length);
   const keys = [...menu.matchAll(/data-key="(\d+)"/g)].map((m) => Number(m[1]));
   assert.deepEqual(keys, [1,2,3,4,5,6,7,8,9,0], 'quick-launch keys stay stable');
 });

@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v16';
+const CACHE_NAME = 'classic-arcade-v17';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -118,6 +118,11 @@ const GAME_ASSETS = [
   './games/switchyard/rooms.js',
   './games/switchyard/index.html',
   './games/switchyard/style.css',
+  './games/prism-break/app.js',
+  './games/prism-break/engine.js',
+  './games/prism-break/render.js',
+  './games/prism-break/index.html',
+  './games/prism-break/style.css',
 ];
 
 function isCacheable(response) {

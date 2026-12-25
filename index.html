@@ -613,7 +613,7 @@
     <section class="hero-strip" aria-label="Compilation Overview">
       <div class="hero-copy">
         <h2>Select a Cartridge</h2>
-        <p>Eleven retro-style word, puzzle, card &amp; arcade games built for instant offline play on mobile and desktop.</p>
+        <p>Twelve retro-style word, puzzle, card &amp; arcade games built for instant offline play on mobile and desktop.</p>
       </div>
       <div class="hero-meta">
         <span class="meta-pill">PLAYED <strong id="total-played">0</strong></span>
@@ -1214,6 +1214,46 @@
           </div>
         </div>
       </a>
+      <a class="cartridge-card" data-game-id="prism-break" data-key="p" href="./games/prism-break/index.html" style="--card-accent:#6ef9ff">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" aria-hidden="true">
+            <defs>
+              <linearGradient id="pb-night" x2="0" y2="1"><stop stop-color="#0a1034"/><stop offset=".72" stop-color="#602861"/><stop offset="1" stop-color="#130e31"/></linearGradient>
+              <g id="pb-gem">
+                <rect width="33" height="14" rx="3" fill="currentColor"/>
+                <path d="M1 1H32L27 4H6Z" fill="white" opacity=".62"/>
+                <path d="M1 13H32L27 10H6Z" fill="#090739" opacity=".42"/>
+              </g>
+            </defs>
+            <rect width="320" height="180" fill="url(#pb-night)"/>
+            <circle cx="244" cy="112" r="24" fill="#e57299"/>
+            <path d="M216 109H273m-54 6h49m-48 7h48" stroke="#522856" stroke-width="2"/>
+            <path d="M0 103L46 125L69 113L112 135L210 122L239 130L269 107L320 124V180H0Z" fill="#17133b"/>
+            <path d="M0 136H320M0 144H320M0 158H320M0 177H320M20 180L110 136M84 180L134 136M160 180V136M236 180L186 136M300 180L210 136" stroke="#6848b1" stroke-width="1.2"/>
+            <g color="#ff5d9f"><use href="#pb-gem" x="74" y="18"/><use href="#pb-gem" x="109" y="18"/><use href="#pb-gem" x="144" y="18"/><use href="#pb-gem" x="179" y="18"/><use href="#pb-gem" x="214" y="18"/></g>
+            <g color="#ffad69"><use href="#pb-gem" x="39" y="35"/><use href="#pb-gem" x="74" y="35"/><use href="#pb-gem" x="109" y="35"/><use href="#pb-gem" x="144" y="35"/><use href="#pb-gem" x="179" y="35"/><use href="#pb-gem" x="214" y="35"/><use href="#pb-gem" x="249" y="35"/></g>
+            <g color="#ffde71"><use href="#pb-gem" x="4" y="52"/><use href="#pb-gem" x="39" y="52"/><use href="#pb-gem" x="74" y="52"/><use href="#pb-gem" x="109" y="52"/><use href="#pb-gem" x="144" y="52"/><use href="#pb-gem" x="179" y="52"/><use href="#pb-gem" x="214" y="52"/><use href="#pb-gem" x="249" y="52"/><use href="#pb-gem" x="284" y="52"/></g>
+            <g color="#46e7bf"><use href="#pb-gem" x="74" y="69"/><use href="#pb-gem" x="109" y="69"/><use href="#pb-gem" x="179" y="69"/><use href="#pb-gem" x="214" y="69"/></g>
+            <g color="#54c6ff"><use href="#pb-gem" x="109" y="86"/><use href="#pb-gem" x="179" y="86"/></g>
+            <path d="M145 142L179 99" stroke="#bdf9ff" stroke-dasharray="3 5" stroke-width="3"/>
+            <circle cx="166" cy="115" r="11" fill="#37eeff" opacity=".25"/>
+            <circle cx="166" cy="115" r="6" fill="white"/>
+            <rect x="99" y="144" width="78" height="11" rx="5" fill="#55edff"/>
+            <path d="M110 147h56" stroke="white" stroke-width="4"/>
+          </svg>
+          <span class="cartridge-num">12</span><span class="cartridge-genre">ARCADE</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Prism Break</h3>
+            <p class="cartridge-tagline">Angle your shots, catch power-ups and chain bursts across ten neon arenas.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="prism-break">No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
     </section>
 
     <section class="data-card" aria-labelledby="data-title">
@@ -1229,7 +1269,7 @@
 
     <footer class="launcher-footer">
       <span>CLASSIC ARCADE • OPEN SOURCE (MIT) • ZERO-DEPENDENCY LOCAL SAVE</span>
-      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd>, <kbd>S</kbd></span>
+      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd>, <kbd>S</kbd>, <kbd>P</kbd></span>
     </footer>
   </main>
 
@@ -1389,7 +1429,7 @@
       });
     });
 
-    // Keyboard quick-launch (1–9, 0, S)
+    // Keyboard quick-launch (1–9, 0, S, P)
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;

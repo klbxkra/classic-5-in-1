@@ -385,6 +385,9 @@
         return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Fastest win', fmtTime(s.bestTime)], ['Best score', num(s.highScore)], ['Fewest moves', s.extra.fewestMoves == null ? '—' : num(s.extra.fewestMoves)], ['Draw 3 wins', num(s.extra.draw3Wins)]];
       }
       if (id === 'freecell') return [['Deals cleared',num(s.gamesWon)],['Fewest moves',s.extra?.fewest || '—']];
+      if (id === 'prism-break') return [...base, ['Runs won',num(s.gamesWon)],['Campaign best',num(s.highScore)],
+        ['Single ball',num(s.extra.soloBest)],['Multiball',num(s.extra.multiBest)],['Best daily',num(s.extra.dailyBest)],
+        ['Campaign progress',num(s.extra.furthest)+'/10'],['Longest chain',num(s.extra.peak)]];
       if (id === 'switchyard') return [['Rooms cleared',(s.extra?.cleared||0)+'/20'],['Stars',(s.extra?.stars||0)+'/60']];
       if (id === 'pixel-picnic') return [['Pictures solved',num(s.gamesWon)],['Collected',(s.extra?.collected?.length||0)+'/12']];
       if (id === 'sudoku') {

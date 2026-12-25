@@ -15,7 +15,16 @@ For browser checks, install the optional test driver with `npm install --no-save
 
 Run `node tests/expansion.mjs` with the same browser setup for Phases 9–11. It plays through a FreeCell deal, checks the launcher and album, exercises both logic coaches and the four word games, then reopens the two new games offline.
 
-Run `node tests/phase12.mjs` for Switchyard, settings, keyboard focus and offline reopening of all 11 games. Set `QA_MOTION=1` to exercise normal animations. The default test requests reduced motion.
+Run `node tests/phase12.mjs` for Switchyard, settings, keyboard focus and offline reopening of all games. Set `QA_MOTION=1` to exercise normal animations. The default test requests reduced motion.
+
+Run `node tests/phase13.mjs` to check Prism Break. The test measures one browser touch move through the first sampled paddle repaint. This excludes physical touchscreen and display latency. The browser resumes checkpoints created by the engine pilot to test scoring and end-of-run behavior. The engine suite also plays both campaigns from the start.
+
+## Phase 13
+
+- [ ] Launch from the edge of the court and drag without lifting. Check the paddle follows a finger even above the bricks. Switch apps and rotate the phone during play. Resume when ready.
+- [ ] Check the paddle edges send the ball in opposite directions. Catch Wide, Guard and Split. Verify only the last ball costs a life and a clear restores at most one life.
+- [ ] Open an arena for practice, return to the campaign, play a daily and reopen the campaign offline. Confirm the same bricks, score and lives. Compare single-ball and multiball records.
+- [ ] Try large text and reduced motion. Check all controls fit, the ball stays visible and the trail switches off.
 
 ## Phase 12
 
