@@ -15,6 +15,15 @@ For browser checks, install the optional test driver with `npm install --no-save
 
 Run `node tests/expansion.mjs` with the same browser setup for Phases 9–11. It plays through a FreeCell deal, checks the launcher and album, exercises both logic coaches and the four word games, then reopens the two new games offline.
 
+Run `node tests/phase12.mjs` for Switchyard, settings, keyboard focus and offline reopening of all 11 games. Set `QA_MOTION=1` to exercise normal animations. The default test requests reduced motion.
+
+## Phase 12
+
+- [ ] In Switchyard use a crate arrow, undo, reload and redo. Use a hint to finish at par, retry unaided and verify the third star. Change rooms and return to an unfinished one.
+- [ ] Complete a daily dispatch, press Keep playing and confirm the campaign room returns. Reopen the completed daily and check the win count.
+- [ ] Open Help, Settings and daily results. Tab and Shift+Tab should stay inside each dialog until closed. Repeat with reduced motion.
+- [ ] Rotate a phone to landscape, then increase text size. Check that all directional controls remain visible. In Minesweeper, scroll the board within its frame to reach the last row.
+
 ## Phases 9–11
 
 - [ ] In Sudoku, add a note, place a number, reload and undo. Check that the note returns. Step through a hint and dismiss it before applying.

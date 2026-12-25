@@ -14,12 +14,13 @@ A retro-style collection of word, puzzle, card and arcade games that runs entire
 | 8 | **Sudoku Daily** | Logic | Freshly generated 9×9 puzzles in Easy, Medium, Hard and Expert, each with exactly one solution and graded by the techniques it needs. Notes (press and hold a number for a quick note), auto notes, staged hints, practice exercises, saved undo and redo, mistake marking that can be turned off, an optional 3-mistake limit, and per-difficulty best times. |
 | 9 | **FreeCell** | Cards | Use four free cells to rearrange eight open columns. Practise group transfers, share numbered deals and beat your best move count. |
 | 10 | **Pixel Picnic** | Logic | Paint squares from row and column clues. Collect 12 pictures across 5×5 and 10×10 puzzles with separate saves. |
+| 11 | **Switchyard** | Logic | Push freight onto marked bays across 20 rooms. Match the minimum push count and solve without hints for all 60 stars. |
 
 ## Across the collection
 
-- **Daily challenge:** one shared puzzle per game per day (a Word Twister rack, a Penguin Plunge phrase, a Hangman word, a no-guess 16×16 Minesweeper board that opens itself, an Iron Bastion sector on Normal, a Five Guess word, a winnable Draw 1 Klondike deal, a verified FreeCell deal, a rotating Pixel Picnic picture and a Sudoku whose difficulty follows the weekday: Easy Monday–Tuesday, Medium Wednesday–Thursday, Hard Friday–Saturday, Expert Sunday). Everyone gets the same puzzle on the same date. Results, day streaks and a countdown to the next one are shown after each daily, with a **Share result** button that copies a spoiler-free summary.
+- **Daily challenge:** one shared puzzle per game per day (a Word Twister rack, a Penguin Plunge phrase, a Hangman word, a no-guess 16×16 Minesweeper board that opens itself, an Iron Bastion sector on Normal, a Five Guess word, a winnable Draw 1 Klondike deal, a verified FreeCell deal, a rotating Pixel Picnic picture, a Switchyard dispatch and a Sudoku whose difficulty follows the weekday: Easy Monday–Tuesday, Medium Wednesday–Thursday, Hard Friday–Saturday, Expert Sunday). Everyone gets the same puzzle on the same date. Results, day streaks and a countdown to the next one are shown after each daily, with a **Share result** button that copies a spoiler-free summary.
 - **Continue playing** shows up to three recent unfinished free-play saves on the launcher.
-- **Achievements:** 63 in all, six per game plus three for the whole collection. Unlocking one shows a notice; counts appear on each game's card.
+- **Achievements:** 69 in all, six per game plus three for the whole collection. Unlocking one shows a notice; counts appear on each game's card.
 - **Stats & awards page** (`stats.html`): every game's records, daily streaks and achievements in one place, plus **Back up records** / **Restore…** to move everything to another browser or device.
 - **Settings** (⚙ in every header): sound and volume, optional chiptune music (off by default), text size, colour-blind friendly colours, reduce motion, CRT scanlines, left-handed touch controls, and vibration on Android phones.
 
@@ -29,7 +30,7 @@ Everything is saved in this browser's `localStorage`.
 
 ## Controls
 
-- **Launcher:** press <kbd>1</kbd>–<kbd>9</kbd> for the first nine games and <kbd>0</kbd> for Pixel Picnic.
+- **Launcher:** press <kbd>1</kbd>–<kbd>9</kbd> for the first nine games, <kbd>0</kbd> for Pixel Picnic and <kbd>S</kbd> for Switchyard.
 - **Word games:** type letters on a physical keyboard or tap the on-screen keys.
 - **Minesweeper:** left-click/tap to dig, right-click or long-press (touch) to flag, <kbd>F</kbd> toggles flag mode, <kbd>R</kbd> restarts. Keyboard only: Tab to the board, arrow keys to move, <kbd>Enter</kbd>/<kbd>Space</kbd> to dig, <kbd>X</kbd> to flag.
 - **Iron Bastion:** arrows/WASD to move, <kbd>Space</kbd>/<kbd>Z</kbd> to fire, <kbd>P</kbd>/<kbd>Esc</kbd> to pause. Touch devices get a D-pad and fire button; game controllers work too (D-pad/stick, A/B/triggers, Start).
@@ -42,6 +43,7 @@ Everything is saved in this browser's `localStorage`.
 - **Sudoku:** arrow keys move, <kbd>1</kbd>–<kbd>9</kbd> place, <kbd>Shift</kbd>+number or <kbd>N</kbd> for notes, <kbd>Backspace</kbd> erase, <kbd>U</kbd> undo, <kbd>H</kbd> advances the hint one step.
 - **FreeCell** accepts any card in an empty column. Tap the start of a run and then its destination, drag, or use Tab and Enter. U undoes and R redoes.
 - **Pixel Picnic** supports drag painting and right-click crosses. Use arrows to move, Space to paint, X to cross and U to undo a stroke.
+- **Switchyard** supports arrows, WASD and touch. Tap a floor tile to walk, or tap a crate and choose a push direction. U undoes the whole action, Y redoes it and H suggests a push. Retry starts a fresh attempt. Rooms retain separate progress and bests. The daily cycles through four orientations of the 20 rooms over 80 days.
 
 Every game has a **?** button with full rules. The header's sound button opens a volume slider; ⚙ opens Settings. Open any game with `?daily` on the end of its address to play that day's daily.
 

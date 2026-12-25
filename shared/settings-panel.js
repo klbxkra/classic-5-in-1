@@ -4,6 +4,7 @@
  * Sound, music, display and comfort options in one place. Every change is saved
  * straight away and applies to the whole collection.
  */
+import { containFocus } from './modal-focus.js';
 import { audio, canVibrate } from './audio.js';
 import { storage } from './storage.js';
 
@@ -64,6 +65,7 @@ function build() {
         <a class="set-link" href="${STATS_URL}">Stats, achievements &amp; backup →</a>
       </div>
     </div>`;
+  containFocus(backdrop);
   document.body.appendChild(backdrop);
 
   backdrop.addEventListener('click', (e) => {

@@ -64,7 +64,7 @@ function measure() {
   const h = Math.round(vv && !zoomed ? vv.height : window.innerHeight);
   const w = Math.round(vv && !zoomed ? vv.width : window.innerWidth);
   if (!headerEl || !headerEl.isConnected) headerEl = document.querySelector('.shell-header');
-  const headerH = headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 0;
+  const headerH = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 0;
 
   root.style.setProperty('--app-height', `${h}px`);
   root.style.setProperty('--app-width', `${w}px`);
@@ -101,9 +101,8 @@ export function initDeviceProfile() {
   if (mq('(display-mode: standalone)') || navigator.standalone === true) {
     root.dataset.standalone = '';
   }
-  measure();
-
-  // Re-observe the header in case the shell was injected after the first call.
+  // Attach before measure() caches the injected header. Otherwise changing text
+  // size without resizing the window leaves the old board height in effect.
   const header = document.querySelector('.shell-header');
   if (header && header !== headerEl && typeof ResizeObserver === 'function') {
     headerObserver?.disconnect();
@@ -112,6 +111,7 @@ export function initDeviceProfile() {
     headerObserver.observe(header);
   }
 
+  measure();
   if (started) return;
   started = true;
   window.addEventListener('resize', scheduleMeasure, { passive: true });

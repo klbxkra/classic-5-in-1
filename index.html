@@ -613,7 +613,7 @@
     <section class="hero-strip" aria-label="Compilation Overview">
       <div class="hero-copy">
         <h2>Select a Cartridge</h2>
-        <p>Ten retro-style word, puzzle, card &amp; arcade games built for instant offline play on mobile and desktop.</p>
+        <p>Eleven retro-style word, puzzle, card &amp; arcade games built for instant offline play on mobile and desktop.</p>
       </div>
       <div class="hero-meta">
         <span class="meta-pill">PLAYED <strong id="total-played">0</strong></span>
@@ -1166,6 +1166,54 @@
           </div>
         </div>
       </a>
+      <a class="cartridge-card" data-game-id="switchyard" data-key="s" href="./games/switchyard/index.html" style="--card-accent:#ffc566">
+        <div class="cartridge-cover">
+          <svg viewBox="0 0 320 180" aria-hidden="true">
+            <defs>
+              <pattern id="sy-grate" width="42" height="42" patternUnits="userSpaceOnUse">
+                <rect width="42" height="42" fill="#273c51" stroke="#1b2c3e" stroke-width="2"/>
+                <circle cx="6" cy="6" r="1.3" fill="#63819a"/>
+              </pattern>
+              <pattern id="sy-rail" width="20" height="14" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)">
+                <rect width="10" height="14" fill="#ffb94f"/>
+              </pattern>
+            </defs>
+            <rect width="320" height="180" fill="url(#sy-grate)"/>
+            <path d="M0 28h320M0 152h320" stroke="#142230" stroke-width="17"/>
+            <path d="M0 28h320M0 152h320" stroke="url(#sy-rail)" stroke-width="10"/>
+            <g transform="translate(32 47) scale(1.35)">
+              <rect x="7" y="16" width="50" height="44" rx="12" fill="#101d33"/>
+              <rect x="11" y="9" width="42" height="45" rx="9" fill="#29a3fc" stroke="#0c3159" stroke-width="2"/>
+              <path d="M14 19Q14 9 24 9H40Q50 9 50 19" fill="#aff2ff"/>
+              <path d="M17 24h30v14l-6 4H23l-6-4z" fill="#10243b"/>
+              <path d="M24 28v6M40 28v6" stroke="white" stroke-width="4" stroke-linecap="round"/>
+              <path d="M16 49H48" stroke="#ffdf79" stroke-width="5" stroke-dasharray="5 4"/>
+              <path d="M26 8h12" stroke="#f59b28" stroke-width="6" stroke-linecap="round"/>
+            </g>
+            <g color="#ffa844" transform="translate(118 47) scale(1.35)">
+              <rect x="4" y="4" width="56" height="57" rx="7" fill="#60371f"/>
+              <rect x="4" y="2" width="56" height="54" rx="6" fill="currentColor"/>
+              <path fill="#1a1b29" opacity=".35" d="M11 9h42v40H11z"/>
+              <path stroke="#152135" opacity=".35" stroke-width="2" d="M11 22H53M11 35H53"/>
+              <path stroke="currentColor" stroke-width="7" d="M9 8l45 42M54 8L9 50"/>
+              <path stroke="white" opacity=".5" stroke-width="2" d="M10 5h44"/>
+              </g>
+            <rect x="220" y="58" width="63" height="63" rx="10" stroke="#6dfad9" stroke-width="4" stroke-dasharray="10 5" fill="#143d44"/>
+            <path d="M237 90h29m-14-15v30" stroke="#6dfad9" stroke-width="6"/>
+          </svg>
+          <span class="cartridge-num">11</span><span class="cartridge-genre">PUZZLE</span>
+        </div>
+        <div class="cartridge-body">
+          <div class="cartridge-heading">
+            <h3 class="cartridge-title">Switchyard</h3>
+            <p class="cartridge-tagline">Thread the sidings, load every bay and match par in 20 freight puzzles.</p>
+          </div>
+          <div class="cartridge-footer">
+            <span class="stat-badge" data-stat-badge="switchyard">No record yet</span>
+            <span class="play-cta">PLAY ▶</span>
+          </div>
+        </div>
+      </a>
     </section>
 
     <section class="data-card" aria-labelledby="data-title">
@@ -1181,7 +1229,7 @@
 
     <footer class="launcher-footer">
       <span>CLASSIC ARCADE • OPEN SOURCE (MIT) • ZERO-DEPENDENCY LOCAL SAVE</span>
-      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></span>
+      <span class="key-hint">Quick Launch: <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd>, <kbd>S</kbd></span>
     </footer>
   </main>
 
@@ -1192,10 +1240,9 @@
     import { initUpdates } from './shared/update.js';
     import { attachSoundControl } from './shared/sound-control.js';
     import { attachSettingsButton, openSettings } from './shared/settings-panel.js';
-    import { watchAchievements, countUnlocked } from './shared/achievements.js';
+    import { watchAchievements, countUnlocked, buildContext, listAchievements } from './shared/achievements.js';
     import { showToast } from './shared/toast.js';
     import { initMusic } from './shared/music.js';
-    import { dailySummary } from './shared/daily.js';
 
     initDeviceProfile();
 
@@ -1217,8 +1264,7 @@
     watchAchievements(showToast);
     initMusic('menu');
 
-    function renderDaily() {
-      const today = dailySummary();
+    function renderDaily(today) {
       const streak = today.any.streak ? ` · 🔥 ${today.any.streak}-day streak` : '';
       document.getElementById('daily-strip-title').textContent = `📅 Daily Challenge #${today.number}`;
       document.getElementById('daily-strip-meta').textContent = `${today.done}/${today.games.length} done today${streak}`;
@@ -1240,6 +1286,11 @@
     }
 
     function formatStatBadge(id, stats) {
+      if (id === 'switchyard' && stats.extra?.cleared) {
+        return {text:stats.extra.cleared+'/20 rooms · '+stats.extra.stars+'/60 ★',hasRecord:true};
+      }
+      if (id === 'freecell' && Number.isFinite(stats.extra?.fewest)) return {text:'Best: '+stats.extra.fewest+' moves',hasRecord:true};
+      if (id === 'pixel-picnic' && Array.isArray(stats.extra?.collected)) return {text:'Collected: '+stats.extra.collected.length+'/12',hasRecord:true};
       if (id === 'minesweeper') {
         if (stats.bestTime !== null && stats.bestTime !== undefined) {
           return { text: `Best: ${formatTime(stats.bestTime)}`, hasRecord: true };
@@ -1281,6 +1332,8 @@
 
     function hydrateStats() {
       const strip = document.getElementById('continue');
+      const ctx = buildContext();
+      const awards = listAchievements(ctx);
       const saves = resumable(storage);
       strip.hidden = !saves.length;
       strip.querySelector('.daily-chips').replaceChildren(...saves.map(game=>{
@@ -1295,16 +1348,18 @@
       let totalWon = 0;
 
       for (const id of GAME_IDS) {
-        const stats = storage.getGameStats(id);
+        const stats = ctx.stats[id];
         totalPlayed += stats.gamesPlayed || 0;
         totalWon += stats.gamesWon || 0;
 
         const badge = document.querySelector(`[data-stat-badge="${id}"]`);
         if (badge) {
           const { text, hasRecord } = formatStatBadge(id, stats);
-          const aw = countUnlocked(id);
+          const aw = countUnlocked(id, awards);
           badge.classList.toggle('has-record', hasRecord);
-          badge.innerHTML = `<span class="stat-dot"></span>${text}${aw.unlocked ? ` · 🏆${aw.unlocked}/${aw.total}` : ''}`;
+          const dot = document.createElement('span');
+          dot.className = 'stat-dot';
+          badge.replaceChildren(dot, text + (aw.unlocked ? ` · 🏆${aw.unlocked}/${aw.total}` : ''));
         }
       }
 
@@ -1312,13 +1367,13 @@
       const wonEl = document.getElementById('total-won');
       if (playedEl) playedEl.textContent = String(totalPlayed);
       if (wonEl) wonEl.textContent = String(totalWon);
-      const all = countUnlocked();
+      const all = countUnlocked(null, awards);
       document.getElementById('awards-total').textContent = `Achievements: ${all.unlocked}/${all.total}.`;
-      renderDaily();
+      renderDaily(ctx.today);
     }
 
     hydrateStats();
-    window.addEventListener('pageshow', hydrateStats);
+    window.addEventListener('pageshow', e => { if (e.persisted) hydrateStats(); });
 
     // Tactile sound feedback on cards
     const cards = Array.from(document.querySelectorAll('.cartridge-card'));
@@ -1334,12 +1389,12 @@
       });
     });
 
-    // Keyboard quick-launch (1–9, 0)
+    // Keyboard quick-launch (1–9, 0, S)
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       if (document.querySelector('dialog[open],.shell-modal-backdrop.is-open')) return;
-      const idx = cards.findIndex(card=>card.dataset.key===e.key);
+      const idx = cards.findIndex(card=>card.dataset.key===e.key.toLowerCase());
       if (idx >= 0 && idx < cards.length) {
         audio.unlock();
         audio.play('cardSelect');

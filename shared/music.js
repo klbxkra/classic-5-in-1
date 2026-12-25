@@ -25,6 +25,7 @@ const THEMES = {
 };
 
 // Reuse the collection's existing settings for the corresponding game genres.
+THEMES.switchyard = THEMES.sudoku;
 THEMES.freecell = THEMES.klondike;
 THEMES['pixel-picnic'] = THEMES.sudoku;
 

@@ -9,6 +9,7 @@ export const GAMES = Object.freeze([
   { id: 'sudoku', icon: '🔢', accent: '#f472b6', name: 'Sudoku Daily', key: '8' },
   { id: 'freecell', icon: '♣', accent: '#5eead4', name: 'FreeCell', key: '9' },
   { id: 'pixel-picnic', icon: '🍓', accent: '#fbbf24', name: 'Pixel Picnic', key: '0' },
+  { id: 'switchyard', icon: '🚂', accent: '#ffc566', name: 'Switchyard', key: 's' },
 ].map(g=>({...g, url:'./games/'+g.id+'/index.html'})));
 export const GAME_META = Object.fromEntries(GAMES.map(g=>[g.id,g]));
 export const GAME_IDS = Object.freeze(GAMES.map(g=>g.id));
@@ -19,6 +20,7 @@ export function resumable(storage) {
     const data=storage.get(game.id+':current');
     if (!data || data.done || data.won || data.status && !['playing','round_won'].includes(data.status)) continue;
     let progress;
+    if (game.id==='switchyard' && data.moves) progress='Room '+(Number(data.index)+1);
     if (game.id==='freecell' && data.actions?.length) progress='Deal #'+Number(data.seed)+' · '+data.actions.length+' moves';
     if (game.id==='klondike' && data.moves && Array.isArray(data.foundations)) progress=data.foundations.flat().length+' home';
     if (game.id==='sudoku' && (data.values!==data.puzzle || data.notes?.some(Boolean))) progress=data.difficulty+' · '+Math.floor(data.elapsed/60)+'m';

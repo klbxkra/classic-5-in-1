@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v15';
+const CACHE_NAME = 'classic-arcade-v16';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -31,6 +31,7 @@ const CORE_ASSETS = [
   './shared/storage.js',
   './shared/audio.js',
   './shared/shell.js',
+  './shared/modal-focus.js',
   './shared/device.js',
   './shared/update.js',
   './shared/backup.js',
@@ -111,6 +112,12 @@ const GAME_ASSETS = [
   './games/pixel-picnic/style.css',
   './games/pixel-picnic/engine.js',
   './games/pixel-picnic/app.js',
+  './games/switchyard/app.js',
+  './games/switchyard/engine.js',
+  './games/switchyard/guide.js',
+  './games/switchyard/rooms.js',
+  './games/switchyard/index.html',
+  './games/switchyard/style.css',
 ];
 
 function isCacheable(response) {

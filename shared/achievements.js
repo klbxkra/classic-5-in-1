@@ -6,7 +6,7 @@
  * Unlock dates are kept under the `achievements` key.
  */
 import { storage } from './storage.js';
-import { getDailyStreak, getAnyDailyStreak, dailySummary, DAILY_GAME_IDS } from './daily.js';
+import { dailySummary, DAILY_GAME_IDS } from './daily.js';
 
 import { GAMES } from './catalogue.js';
 export const GAME_TITLES = Object.freeze({
@@ -96,6 +96,13 @@ export const ACHIEVEMENTS = Object.freeze([
       {game,id:prefix+'-daily',icon:'📅',title:index?'Daily picnic':'Daily cells',desc:'Play the daily 3 days in a row.',test:dailyHabit(game)}];
   }),
 
+  ...[1,5,10,20].map((amount,i)=>({
+    id:'sy-'+amount, game:'switchyard', icon:'🚂', title:['First freight','Yard hand','Dispatcher','Station master'][i],
+    desc:'Clear '+amount+(i?' different rooms.':' room.'), test:c=>n(c.stats.switchyard.extra.cleared)>=amount,
+  })),
+  { id:'sy-stars', game:'switchyard', icon:'⭐', title:'Full steam', desc:'Earn all 60 stars.', test:c=>n(c.stats.switchyard.extra.stars)>=60 },
+  { id:'sy-daily', game:'switchyard', icon:'📅', title:'On schedule', desc:'Play the daily 3 days in a row.', test:dailyHabit('switchyard') },
+
   // Whole collection
   { id: 'all-explorer', game: 'collection', icon: '🧳', title: 'Explorer', desc: 'Play every game in the collection.', test: (c) => DAILY_GAME_IDS.every((id) => n(c.stats[id].gamesPlayed) >= 1 || c.daily[id].played >= 1) },
   { id: 'all-full', game: 'collection', icon: '🗓️', title: 'Full House', desc: 'Finish every daily in one day.', test: (c) => c.today.done >= DAILY_GAME_IDS.length },
@@ -104,13 +111,14 @@ export const ACHIEVEMENTS = Object.freeze([
 
 /** Everything the tests look at, read once. */
 export function buildContext() {
+  const today = dailySummary();
   const stats = {};
   const daily = {};
-  for (const id of DAILY_GAME_IDS) {
-    stats[id] = storage.getGameStats(id);
-    daily[id] = getDailyStreak(id);
+  for (const game of today.games) {
+    stats[game.id] = storage.getGameStats(game.id);
+    daily[game.id] = game;
   }
-  return { stats, daily, days: getAnyDailyStreak(), today: dailySummary() };
+  return { stats, daily, days: today.any, today };
 }
 
 function getUnlocked() {
@@ -119,9 +127,8 @@ function getUnlocked() {
 }
 
 /** All achievements with their unlocked state (and date, if unlocked). */
-export function listAchievements() {
+export function listAchievements(ctx = buildContext()) {
   const unlocked = getUnlocked() || {};
-  const ctx = buildContext();
   return ACHIEVEMENTS.map((a) => {
     let met = false;
     try {
@@ -134,8 +141,8 @@ export function listAchievements() {
   });
 }
 
-export function countUnlocked(gameId = null) {
-  const list = listAchievements().filter((a) => !gameId || a.game === gameId);
+export function countUnlocked(gameId = null, awards = listAchievements()) {
+  const list = awards.filter((a) => !gameId || a.game === gameId);
   return { unlocked: list.filter((a) => a.unlocked).length, total: list.length };
 }
 
@@ -144,11 +151,10 @@ export function countUnlocked(gameId = null) {
  * list yet) saves silently, so records from before achievements existed don't
  * produce a burst of notices.
  */
-export function checkAchievements() {
+export function checkAchievements(ctx = buildContext()) {
   const saved = getUnlocked();
   const firstRun = saved === null;
   const unlocked = { ...(saved || {}) };
-  const ctx = buildContext();
   const fresh = [];
   for (const a of ACHIEVEMENTS) {
     if (unlocked[a.id]) continue;

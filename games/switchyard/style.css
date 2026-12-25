@@ -1,0 +1,112 @@
+body {
+  background:radial-gradient(ellipse at top,#20385455,transparent 70%),repeating-linear-gradient(125deg,#101925 0 8px,#111b28 8px 16px);
+}
+main, #map { --gold:#ffc566; --mint:#64f3cc; color:#f2f7ff; }
+main {
+  margin:auto; max-width:1120px; padding:clamp(7px,2vmin,22px); height:var(--content-height);
+  display:grid; grid-template-rows:auto minmax(155px,1fr) auto; gap:clamp(5px,1.4vmin,16px);
+}
+main button, #map button {
+  min-height:39px; border:1px solid #50647f; border-radius:9px; color:inherit; cursor:pointer;
+  background:linear-gradient(#2c4059,#203046); font:700 .9rem var(--font-sans); box-shadow:0 3px #080f1c;
+}
+main button:disabled { opacity:.48; cursor:default; }
+main button:active:enabled { transform:translateY(1px); }
+main button:focus-visible,#map button:focus-visible {outline:3px solid white; z-index:2;}
+section { margin:auto; width:min(100%,570px); }
+.panel header { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+small, .meters, #map h3 { font:800 .73rem var(--font-mono); text-transform:uppercase; letter-spacing:.09em; color:#afc5dc; }
+small,#map h3 { color:var(--gold); }
+h1 { font:850 clamp(1.15rem,4vw,1.6rem)/1.22 var(--font-sans); letter-spacing:-.035em; }
+#rooms,#map form button { padding-inline:12px; }
+.meters {
+  display:grid; grid-template-columns:repeat(4,1fr); margin-top:10px; text-align:center; font-size:clamp(.62rem,2.5vw,.75rem);
+  background:#0b1320; border:1px solid #304259; border-radius:12px; padding:8px 2px;
+}
+.meters div+div { border-left:1px solid #2b4157; }
+.meters b { display:block; font-size:1.28rem; color:white; padding-top:2px; }
+#bays { color:var(--mint); }
+#par,#progress { color:var(--gold); }
+.stage { container-type:size; min-height:0; display:grid; place-items:center; }
+#yard {
+  --unit:min(calc((100cqw - 14px)/var(--w)),calc((100cqh - 14px)/var(--h)),93px);
+  display:grid; grid-template-columns:repeat(var(--w),var(--unit)); grid-auto-rows:var(--unit);
+  border:4px solid #0b121f; outline:1px solid #475b73; border-radius:10px; overflow:hidden;
+  background:#17283b; box-shadow:0 14px 34px #02091275; touch-action:manipulation; user-select:none;
+}
+#yard>* { position:relative; min-width:0; min-height:0; border:0; padding:0; border-radius:0; box-shadow:none; }
+#yard .track {
+  background:radial-gradient(circle at 12% 12%,#61748a 1.4%,transparent 2.2%),linear-gradient(125deg,#405468,#33475c);
+  box-shadow:inset 1px 1px #62789080,inset -1px -1px #22344a;
+}
+#yard .track:hover { filter:brightness(1.15); }
+.wall {
+  background:linear-gradient(#405164 0 6%,#2c3b4e 6% 76%,#202c3b 76% 82%,#152033 82%);
+  outline:1px solid #111c2a; outline-offset:-1px;
+}
+.wall::before {
+  content:''; position:absolute; inset:25% 22% 42%; border-radius:12%; box-shadow:inset 0 2px 1px #0d1628,0 1px #455266;
+  background:repeating-linear-gradient(90deg,#18283b 0 13%,#314255 13% 24%);
+}
+.wall:first-child::before,.wall:last-child::before { background:repeating-linear-gradient(-55deg,#faba50 0 18%,#151f2c 18% 36%); inset:23% 12% 40%; }
+.track.bay::before { content:''; position:absolute; inset:12%; border:calc(var(--unit)*.055) dashed var(--mint); border-radius:22%; background:#10484382; }
+.track.bay::after { content:'+'; position:absolute; inset:0; font:bold calc(var(--unit)*.55)/var(--unit) monospace; color:var(--mint); }
+.track svg { position:absolute; inset:1%; width:98%; height:98%; z-index:1; pointer-events:none; filter:drop-shadow(0 2px 1px #10182490); }
+.box { color:#faa249; }
+.bay .box { color:var(--mint); }
+.box .check { display:none; }
+.bay .box .check { display:block; }
+#yard .selected { box-shadow:inset 0 0 0 3px white; }
+.target span {
+  position:absolute; inset:12%; z-index:1; display:grid; place-items:center;
+  color:#192539; background:#ffcf73; border-radius:50%; font:900 calc(var(--unit)*.46)/1 var(--font-sans);
+}
+#message { min-height:2.8em; font:600 .92rem/1.35 var(--font-sans); color:#d7e4f1; text-align:center; }
+#message.clear { color:var(--mint); }
+.actions,.pad { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
+.pad button { font-size:1.4rem; }
+#next,#hint { background:var(--gold); border-color:transparent; color:#182033; }
+#next { width:100%; }
+#map { margin:auto; width:min(94vw,480px); padding:20px; border:1px solid #435873; background:#142335; border-radius:16px; }
+#map::backdrop { background:#030817cb; }
+#map form { float:right; }
+#map h3 { grid-column:1/-1; margin-top:13px; }
+#routes { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+#routes button { padding:6px 0; }
+#routes span { display:block; font-size:.7rem; color:var(--gold); }
+#routes [aria-current=true] { border-color:var(--gold); }
+@media (min-width:850px), (orientation:landscape) and (max-height:600px) {
+  main { grid-template-columns: minmax(0,1fr) clamp(242px,33%,365px); grid-template-rows:1fr 1fr; }
+  .stage { grid-area:1/1/3/2; }
+  .tools { margin-top:0; }
+  .panel { margin-bottom:0; }
+}
+@media (max-height:620px) {
+  main { padding:5px; gap:5px; }
+  main button { min-height:32px; font-size:.8rem; }
+  .meters { margin-top:4px; padding:4px 0; }
+  .meters b { font-size:1rem; }
+  #message { font-size:.82rem; }
+  .pad button { font-size:1.05rem; }
+  h1 {font-size:1.03rem;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-reduce-motion]) #yard .target span { animation:signal 1.2s ease-in-out infinite alternate; }
+  @keyframes signal { to { transform:scale(.87); } }
+}
+
+@media (orientation:landscape) and (max-height:400px) {
+  main { grid-template-rows:minmax(0,1fr) auto; }
+  .panel { margin:auto; }
+  h1 { margin:0; font-size:min(1.03rem,17px); }
+  small {font-size:11px;}
+  .meters {letter-spacing:0; font-size:11px;}
+  #message {font-size:min(.82rem,14px); min-height:0;}
+  main button {font-size:min(.8rem,14px);}
+  .tools:has(#next:not([hidden])) .pad {display:none;}
+}
+@media (orientation:portrait) {
+  main { grid-template-rows:auto minmax(155px,min(105vw,620px)) auto; align-content:center; }
+  h1 {margin:2px 0;}
+}
+#yard .track:focus-visible {outline-offset:-3px;}

@@ -3,6 +3,7 @@
  * Injects a compact sticky top bar, syncs Sound/CRT preferences, and manages the Help modal.
  */
 
+import { containFocus } from './modal-focus.js';
 import { audio } from './audio.js';
 import { storage } from './storage.js';
 import { initDeviceProfile } from './device.js';
@@ -225,6 +226,7 @@ export function initGameShell({
 
   // Mount into DOM
   document.body.prepend(header);
+  containFocus(backdrop);
   document.body.appendChild(backdrop);
 
   // Re-measure now that the header exists so --content-height excludes it

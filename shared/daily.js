@@ -105,7 +105,10 @@ function liveStreak(streak, last, key) {
 }
 
 export function getDailyStreak(gameId, key = todayKey()) {
-  const rec = getDailyRecord(gameId);
+  return streakInfo(getDailyRecord(gameId), key);
+}
+
+function streakInfo(rec, key) {
   return { streak: liveStreak(rec.streak, rec.last, key), best: rec.best, played: rec.played, won: rec.won };
 }
 
@@ -164,7 +167,10 @@ export function recordDailyResult(gameId, result, key = todayKey()) {
 
 /** Today's progress across every game. */
 export function dailySummary(key = todayKey()) {
-  const games = DAILY_GAME_IDS.map((id) => ({ id, result: getTodayResult(id, key), ...getDailyStreak(id, key) }));
+  const games = DAILY_GAME_IDS.map((id) => {
+    const rec = getDailyRecord(id);
+    return { id, result: rec.results[key] || null, ...streakInfo(rec, key) };
+  });
   return { key, number: dailyNumber(key), done: games.filter((g) => g.result).length, games, any: getAnyDailyStreak(key) };
 }
 

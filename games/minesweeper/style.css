@@ -789,3 +789,10 @@ html[data-colorblind] .ms-cell.n-3 { color: #7c3aed; }
 html[data-colorblind] .ms-cell.n-4 { color: #1e1b4b; }
 html[data-colorblind] .ms-cell.n-5 { color: #9d174d; }
 html[data-colorblind] .ms-cell.n-6 { color: #0f766e; }
+
+@media (orientation:landscape) and (max-height:400px) {
+  .ms-meta-strip {gap:4px;}
+  .ms-meta-strip .ms-meta-btn {padding-inline:7px; font-size:min(.8rem,14px);}
+  .ms-meta-pill {font-size:min(.76rem,13px);}
+  .ms-app,.ms-toolbar,.ms-controls {row-gap:4px;}
+}

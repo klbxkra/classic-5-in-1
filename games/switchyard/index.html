@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Switchyard — Classic Arcade</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <section class="panel">
+    <header>
+      <div><small id="zone"></small><h1 id="name"></h1></div>
+      <button id="rooms">Rooms</button>
+    </header>
+    <div class="meters">
+      <div>Loaded<b id="bays"></b></div>
+      <div>Pushes<b id="count"></b></div>
+      <div>Par<b id="par"></b></div>
+      <div>Best<b id="best"></b></div>
+    </div>
+  </section>
+  <div class="stage">
+    <div id="yard" role="group" aria-label="Freight yard. Use arrow keys to move."></div>
+  </div>
+  <section class="tools">
+    <p id="message" role="status"></p>
+    <button id="next" hidden>Next room →</button>
+    <div class="actions">
+      <button id="undo">Undo</button><button id="redo">Redo</button>
+      <button id="retry">Retry</button><button id="hint">Hint</button>
+    </div>
+    <div class="pad">
+      <button data-dir="L" aria-label="Left">←</button>
+      <button data-dir="U" aria-label="Up">↑</button>
+      <button data-dir="D" aria-label="Down">↓</button>
+      <button data-dir="R" aria-label="Right">→</button>
+    </div>
+  </section>
+</main>
+<dialog id="map">
+  <form method="dialog"><button>Close</button></form>
+  <h2>Route map</h2><p id="progress"></p><div id="routes"></div>
+</dialog>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

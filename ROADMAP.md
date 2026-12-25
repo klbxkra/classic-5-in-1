@@ -4,7 +4,7 @@ Reviewed against [357c1b4](https://github.com/klbxkra/classic-5-in-1/commit/357c
 
 [Release sequence](#suggested-delivery-sequence) · [New games](#5-new-games-in-recommended-order) · [Klondike](#2-give-klondike-a-progression-worth-replaying) · [Other games](#3-deepen-the-other-seven-games) · [Arcade UI](#4-make-the-arcade-easier-to-use-as-it-grows)
 
-## Progress through Phase 11
+## Progress through Phase 12
 
 - **Phase 6** protects free-play saves and pencil marks, verifies Minesweeper openings and Sudoku grades, and awards full Rush credit to bonus anagrams. The five cases below are covered by [engine tests](tests/phase6.test.mjs) and [browser tests](tests/browser.mjs).
 - **Phase 7** expands Klondike to three chapters and 54 stars, with three playable lessons, visible-card and solver hints, numbered deals, a five-hand Vegas ledger, rule-specific records and new table options. The [campaign tests](tests/klondike.test.mjs) replay a three-star solution on every deal.
@@ -12,6 +12,7 @@ Reviewed against [357c1b4](https://github.com/klbxkra/classic-5-in-1/commit/357c
 - **Phase 9** adds staged Sudoku hints, four practice exercises and persistent undo and redo. Minesweeper adds chord previews, visible-clue coaching and same-board retries with separate records.
 - **Phase 10** adds FreeCell with numbered deals, verified dailies, a transfer lesson and fewest-move records. The launcher uses a shared catalogue and offers three recent saves.
 - **Phase 11** covers the variety milestone. Word Twister adds five-rack runs, Penguin Plunge adds two episodes, Hangman adds private matches and Five Guess adds Strict play and guess review. Pixel Picnic brings the collection to ten games. The [engine suite](tests/expansion.test.mjs) checks picture uniqueness and replays FreeCell solutions as single moves. The [browser suite](tests/expansion.mjs) exercises saves, game modes and offline play.
+- **Phase 12** adds Switchyard with 20 rooms, 60 stars, daily dispatches and hints that run in a worker. The [room tests](tests/phase12.test.mjs) replay the recorded routes, check the minimum push count and cover the daily orientations. The collection now shares one set of records per render and keeps keyboard focus inside its dialogs.
 
 ## 1. Fix progress and rules before adding modes
 
@@ -151,5 +152,6 @@ Effort is relative to this codebase and assumes an offline daily, help, accessib
 | 9 · Complete | Sudoku and Minesweeper coaching | Hints explain legal deductions |
 | 10 · Complete | Continue row, catalogue cleanup and FreeCell | A numbered deal survives reload, works offline and can be completed by touch and keyboard |
 | 11 · Complete | Four word-game upgrades and Pixel Picnic | The four word games reward different skills and every released picture has a unique solution |
+| 12 · Complete | Switchyard, storage efficiency, keyboard and small-screen fixes | Each par has a recorded solution, daily saves stay separate and all 11 games reopen offline |
 
 For every release, run `node --test tests/*.test.mjs`, check [real devices](TESTING.md), test an old save and a fresh install, and update the service worker cache version when site files change. Verify the deployed game and an offline reopening. Keep the launcher and existing deep links working throughout.

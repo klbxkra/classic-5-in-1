@@ -392,6 +392,8 @@ body.crt-enabled::after {
 }
 
 .shell-modal-backdrop.is-open {
+  /* Focus must move into the dialog synchronously, before its fade starts. */
+  transition-property: opacity;
   opacity: 1;
   visibility: visible;
 }
@@ -707,7 +709,7 @@ html[data-os='ios'] textarea {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -729,7 +731,7 @@ html[data-reduce-motion] *::before,
 html[data-reduce-motion] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition: none !important;
   scroll-behavior: auto !important;
 }
 

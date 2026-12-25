@@ -1254,3 +1254,21 @@ html[data-colorblind] .letter-tile.is-missed {
   border-color: #f97316;
   color: #9a3412;
 }
+
+@media (orientation:landscape) and (max-height:400px) {
+  .pp-app {gap:4px;}
+  .kb-key {min-width:0;padding:0;font-size:min(.95rem,16px);}
+  .kb-row {gap:3px;}
+  .pp-stage-card {grid-template-columns:70px 1fr;gap:4px;padding-inline:4px;}
+  .speech-bubble {min-height:30px;}
+  .speech-text {font-size:12px;line-height:1.15;}
+  .strikes-count,.solve-btn {font-size:12px;}
+  .mode-tab {font-size:min(.7rem,12px);}
+}
+
+@media (max-width:430px), (orientation:landscape) and (max-height:540px) {
+  .category-icon,.category-kicker {display:none;}
+  .category-banner {padding-inline:6px;justify-content:center;}
+  .category-name {font-size:clamp(12px,3.4vw,14px);line-height:1.08;letter-spacing:0;white-space:normal;text-align:center;}
+  .category-select {font-size:12px;padding-left:6px;max-width:118px;}
+}

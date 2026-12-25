@@ -5,6 +5,7 @@
  * puzzle, then calls finishDaily() with the result. The dialog shows the result,
  * the streak, a Share button and a countdown to tomorrow's puzzle.
  */
+import { containFocus } from './modal-focus.js';
 import { audio } from './audio.js';
 import {
   todayKey,
@@ -137,6 +138,7 @@ export function showDailyDialog(session, { onFreePlay } = {}) {
   renderNext();
   const timer = window.setInterval(renderNext, 30000);
 
+  const previous = document.activeElement;
   const close = () => {
     window.clearInterval(timer);
     backdrop.classList.remove('is-open');
@@ -147,6 +149,10 @@ export function showDailyDialog(session, { onFreePlay } = {}) {
     close();
     leaveDailyUrl();
     if (typeof onFreePlay === 'function') onFreePlay();
+    if (previous?.isConnected && !previous.disabled) previous.focus({preventScroll:true});
+    if (backdrop.contains(document.activeElement) || document.activeElement===document.body) {
+      document.querySelector('.shell-header a, .shell-header button')?.focus({preventScroll:true});
+    }
   };
   function onKey(e) {
     if (e.key === 'Escape') {
@@ -169,6 +175,7 @@ export function showDailyDialog(session, { onFreePlay } = {}) {
   });
   document.addEventListener('keydown', onKey, true);
 
+  containFocus(backdrop);
   document.body.appendChild(backdrop);
   requestAnimationFrame(() => {
     backdrop.classList.add('is-open');

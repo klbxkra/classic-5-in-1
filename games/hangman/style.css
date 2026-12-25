@@ -1055,3 +1055,19 @@ html[data-colorblind] .hm-slot.is-missed {
   color: #fdba74;
   border-bottom-color: rgba(249, 115, 22, 0.7);
 }
+
+@media (orientation:landscape) and (max-height:400px) and (max-width:720px) {
+  .hm-app {padding-block:4px;gap:3px;}
+  .hm-stage {padding:5px 7px 9px;}
+  .hm-board-header {gap:4px;padding-bottom:3px;margin-bottom:3px;}
+  .hm-category-pill,.hm-diff-pill {font-size:11px;padding:2px 5px;}
+  .hm-lives-dots,.hm-hint-icon {display:none;}
+  .hm-stage-grid {grid-template-columns:68px 1fr;gap:4px;}
+  .hm-svg {width:68px;height:66px;}
+  .hm-word-column,.hm-action-row {gap:3px;}
+  .hm-word {min-height:28px;}
+  .hm-wrong-bar {min-height:18px;font-size:13px;}
+  .hm-hint-btn,#hm-bet {min-height:29px;padding:2px 5px;font-size:12px;gap:2px;}
+  .hm-hint-cost {font-size:10px;}
+  .hm-key {padding-inline:0;}
+}

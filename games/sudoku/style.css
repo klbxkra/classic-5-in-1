@@ -552,3 +552,21 @@ html[data-left-handed][data-layout='short-landscape'] .sd-side {
 html[data-left-handed][data-layout='short-landscape'] .sd-app {
   grid-template-columns: minmax(0, 1fr) auto;
 }
+
+@media (max-height:400px) {
+  html[data-layout='short-landscape'] .sd-app {padding-block:4px; column-gap:8px;row-gap:4px;}
+  .sd-info {font-size:min(.75rem,11px);gap:3px;}
+  .sd-levels {gap:1px;padding:2px;}
+  html[data-layout='short-landscape'] .sd-level {font-size:min(.72rem,11px);padding:0;}
+  html[data-layout='short-landscape'] .sd-new {padding-inline:5px;}
+  .sd-pad,.sd-side,.sd-tools {gap:3px;}
+  .sd-tools .sd-tool small {font-size:12px;}
+  html[data-layout='short-landscape'] .sd-num {font-size:18px;}
+  .sd-num small {font-size:10px;margin:0;}
+  #sd-coach {flex-shrink:0;padding:4px 7px;font-size:13px;}
+}
+
+@media (orientation:landscape) and (max-width:660px) {
+  #sd-notes-state {display:none;}
+  #sd-notes[aria-pressed=true] small::after {content:' ✓';}
+}

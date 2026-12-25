@@ -345,8 +345,7 @@
     import { initUpdates } from './shared/update.js';
     import { saveBackupFile, parseBackup, applyBackup } from './shared/backup.js';
     import { attachSettingsButton } from './shared/settings-panel.js';
-    import { listAchievements, GAME_TITLES, checkAchievements } from './shared/achievements.js';
-    import { dailySummary, getDailyStreak } from './shared/daily.js';
+    import { buildContext, listAchievements, GAME_TITLES, checkAchievements } from './shared/achievements.js';
 
     initDeviceProfile();
     const settings = storage.applySettings();
@@ -386,6 +385,7 @@
         return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Fastest win', fmtTime(s.bestTime)], ['Best score', num(s.highScore)], ['Fewest moves', s.extra.fewestMoves == null ? '—' : num(s.extra.fewestMoves)], ['Draw 3 wins', num(s.extra.draw3Wins)]];
       }
       if (id === 'freecell') return [['Deals cleared',num(s.gamesWon)],['Fewest moves',s.extra?.fewest || '—']];
+      if (id === 'switchyard') return [['Rooms cleared',(s.extra?.cleared||0)+'/20'],['Stars',(s.extra?.stars||0)+'/60']];
       if (id === 'pixel-picnic') return [['Pictures solved',num(s.gamesWon)],['Collected',(s.extra?.collected?.length||0)+'/12']];
       if (id === 'sudoku') {
         const t = s.extra.bestTimes || {};
@@ -408,18 +408,19 @@
     }
 
     function render() {
-      checkAchievements();
-      const awards = listAchievements();
-      const today = dailySummary();
+      const ctx = buildContext();
+      checkAchievements(ctx);
+      const awards = listAchievements(ctx);
+      const today = ctx.today;
       let played = 0;
       let won = 0;
 
       const gamesEl = document.getElementById('games');
       gamesEl.innerHTML = GAMES.map((g) => {
-        const s = storage.getGameStats(g.id);
+        const s = ctx.stats[g.id];
         played += Number(s.gamesPlayed) || 0;
         won += Number(s.gamesWon) || 0;
-        const d = getDailyStreak(g.id);
+        const d = ctx.daily[g.id];
         const facts = [...gameFacts(g.id, s), ['Daily streak', `${d.streak} (best ${d.best})`], ['Dailies played', num(d.played)], ['Dailies won', num(d.won)]];
         const mine = awards.filter((a) => a.game === g.id);
         const got = mine.filter((a) => a.unlocked).length;
@@ -454,7 +455,7 @@
     }
 
     render();
-    window.addEventListener('pageshow', render);
+    window.addEventListener('pageshow', e => { if (e.persisted) render(); });
 
     // ---------- Back up / restore ----------
     const dataStatus = document.getElementById('data-status');

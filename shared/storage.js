@@ -6,16 +6,11 @@
 const PREFIX = 'classic5in1:';
 const memoryStore = new Map();
 
-function hasLocalStorage() {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
-    const probe = `${PREFIX}__probe__`;
-    window.localStorage.setItem(probe, '1');
-    window.localStorage.removeItem(probe);
-    return true;
-  } catch {
-    return false;
-  }
+// Only failed writes live here. A full quota can block writes while existing
+// records are still readable, so never test readability by writing a probe.
+function localStore() {
+  try { return typeof window === 'undefined' ? null : window.localStorage; }
+  catch { return null; }
 }
 
 const DEFAULT_STATS = Object.freeze({
@@ -92,16 +87,10 @@ function announce(type, detail) {
 export const storage = {
   get(key, fallback = null) {
     const fullKey = PREFIX + key;
-    let raw = null;
-
-    if (hasLocalStorage()) {
-      try {
-        raw = window.localStorage.getItem(fullKey);
-      } catch {
-        raw = memoryStore.has(fullKey) ? memoryStore.get(fullKey) : null;
-      }
-    } else if (memoryStore.has(fullKey)) {
-      raw = memoryStore.get(fullKey);
+    let raw = memoryStore.get(fullKey);
+    if (raw === undefined) {
+      try { raw = localStore()?.getItem(fullKey); }
+      catch { return fallback; }
     }
 
     if (raw === null || raw === undefined) {
@@ -118,15 +107,17 @@ export const storage = {
   set(key, value) {
     const fullKey = PREFIX + key;
     const serialized = JSON.stringify(value);
-    memoryStore.set(fullKey, serialized);
-
-    if (hasLocalStorage()) {
+    const local = localStore();
+    if (local) {
       try {
-        window.localStorage.setItem(fullKey, serialized);
+        local.setItem(fullKey, serialized);
+        memoryStore.delete(fullKey);
+        return value;
       } catch {
-        // Quota exceeded or private browsing — keep in memoryStore
+        // Keep the newest value in this tab if storage is full or read-only.
       }
     }
+    memoryStore.set(fullKey, serialized);
     return value;
   },
 
