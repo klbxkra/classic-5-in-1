@@ -578,7 +578,7 @@ function undo(redo = false) {
   const res = redo ? game.redo() : game.undo();
   if (!res.ok) return;
   say('');
-  audio.play('toggle');
+  audio.play(redo ? 'redo' : 'undo');
   render();
   saveProgress(true);
 }
@@ -606,7 +606,7 @@ function autoFinish() {
 
 function win() {
   stopTimer();
-  audio.play('mineWin');
+  audio.play('win');
   if (challenge?.series) closeHand();
   else if (challenge?.par) {
     const key = challengeKey(challenge) + ':best';

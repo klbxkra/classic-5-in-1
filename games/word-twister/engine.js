@@ -115,12 +115,14 @@ export function shuffleLetters(letters, rng = Math.random, ensureDifferent = tru
   return arr;
 }
 
-export function pickRack(rackSize, usedRacks = [], rng = Math.random) {
-  const pool = rackSize === 7 ? RACKS_7 : RACKS_6;
-  const usedSet = new Set(usedRacks.map((r) => r.toUpperCase()));
-  let candidates = pool.filter((r) => !usedSet.has(r));
-  if (candidates.length === 0) {
-    candidates = pool;
+export function pickRack(rackSize, usedRacks = [], rng = Math.random, dailyKey = '') {
+  const legacy = dailyKey && dailyKey < '2027-01-01';
+  const pool = rackSize === 7 ? RACKS_7 : legacy ? RACKS_6.slice(0, 514) : RACKS_6;
+  let candidates = pool;
+  if (usedRacks.length) {
+    const usedSet = new Set(usedRacks.map((r) => r.toUpperCase()));
+    const remaining = pool.filter(r => !usedSet.has(r));
+    if (remaining.length) candidates = remaining;
   }
   const idx = Math.min(candidates.length - 1, Math.max(0, Math.floor(rng() * candidates.length)));
   return candidates[idx];

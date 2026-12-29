@@ -13,7 +13,14 @@
 <body class="fg-body">
   <dialog id="fg-analysis"><form method="dialog"><button class="fg-chip">Close</button></form><h2>Guess review</h2>
     <p>✓ Exact · ● Elsewhere · × Absent or extra</p><p>Exact matches get first pick. Each remaining answer letter can earn only one dot.</p>
-    <div></div><p>Strict practice accepts only guesses that could reproduce every mark.</p>
+    <div></div>
+    <section aria-label="Word tour">
+      <strong>Word tour</strong>
+      <span id="fg-tour"></span>
+      <progress id="fg-progress" aria-label="Current stage" max="3" value="0"></progress>
+      Solve three free-play words to clear a stage. Solved words stay out of rotation until you finish the tour.
+    </section>
+    <p>Strict practice accepts only guesses that could reproduce every mark.</p>
   </dialog><div class="sr-only" role="status" id="fg-announce"></div>
   <main class="fg-app" id="fg-app">
     <section class="fg-topbar" aria-label="Game options and statistics">

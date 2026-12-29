@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   muted: false,
   crt: false,
   volume: 0.8,
+  sfxVolume: 1,
   music: false,
   musicVolume: 0.5,
   reduceMotion: false,
@@ -68,6 +69,8 @@ function normalizeSettings(raw) {
   next.crt = Boolean(next.crt);
   next.volume = normalizeVolume(next.volume);
   next.music = Boolean(next.music);
+  const fx = Number(next.sfxVolume);
+  next.sfxVolume = Number.isFinite(fx) ? Math.max(0, Math.min(1, fx)) : DEFAULT_SETTINGS.sfxVolume;
   const mv = Number(next.musicVolume);
   next.musicVolume = Number.isFinite(mv) ? Math.max(0, Math.min(1, mv)) : DEFAULT_SETTINGS.musicVolume;
   next.reduceMotion = Boolean(next.reduceMotion);

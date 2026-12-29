@@ -172,9 +172,9 @@ let hitThisFrame=false;
 function effect(type,obj) {
   if (type==='hit') {
     view.hit(obj);
-    if (!hitThisFrame) audio.play('brickHit');
+    if (!hitThisFrame) audio.play('prism',{armored:obj.hp>0,burst:obj.kind==='X',combo:game.combo});
     hitThisFrame=true;
-  } else audio.play(type==='catch'?'powerup':type==='guard'?'steelHit':'cardPlace');
+  } else audio.play(type==='catch'?'powerup':type);
 }
 
 function schedule() {
@@ -200,6 +200,7 @@ function frame(now) {
     return ready || game.phase==='playing';
   });
   if (!ready && game.phase!=='playing') {
+    audio.play(game.phase==='ready' ? 'wrong' : game.phase==='lost' ? 'lose' : 'win');
     resetInput();
     if (game.phase!=='ready') record();
     save();

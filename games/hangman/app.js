@@ -1,7 +1,7 @@
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell } from '../../shared/shell.js';
-import { CATEGORIES } from './words.js';
+import { CATEGORIES, pickDailyWord } from './words.js';
 import { HangmanEngine, MAX_STRIKES, STRIKE_PARTS } from './engine.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { blocks } from '../../shared/share.js';
@@ -20,7 +20,7 @@ const HELP_HTML = `
   <ul>
     <li><strong>6 Strikes:</strong> Head → Torso → Left Arm → Right Arm → Left Leg → Right Leg.</li>
     <li><strong>Hints:</strong> Tap <strong>Hint</strong> to reveal one unguessed letter (up to 2 per word, -25 pts each).</li>
-    <li>Choose Category ladder to clear a word from each category in order. A loss resets the climb. Solve risks two strikes on a wrong word. Two players alternate setting words, with the first to three taking the match.</li>
+    <li>Choose Category ladder to clear a word from each category in order. Completed stages are saved. A loss resets the climb. Solve risks two strikes on a wrong word. Two players alternate setting words, with the first to three taking the match.</li>
     <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared word a day (medium difficulty). Share your result and keep your streak going.</li>
     <li><strong>2-Player Pass &amp; Play:</strong> Switch to <em>2-Player</em>, enter a secret word (masked by default) and an optional clue, then hand the device to Player 2.</li>
   </ul>
@@ -56,6 +56,14 @@ const pass = document.getElementById('hm-pass');
 const bet = document.getElementById('hm-bet');
 let scores=[0,0], setter=0, step=0;
 const ladder = CATEGORIES.filter(c=>c.id!=='all');
+function savedStep() {
+  const count = storage.getGameStats(GAME_ID).extra.ladderStep;
+  return Number.isInteger(count) && count > 0 && count < ladder.length ? count : 0;
+}
+function ladderLabel() {
+  const count = savedStep();
+  return count ? `Resume ladder · ${count}/${ladder.length} cleared` : `Category ladder · ${ladder.length} stages`;
+}
 const matchOver = () => scores.includes(3);
 function handoff(text) {
   pass.querySelector('h2').textContent=text;
@@ -67,6 +75,7 @@ bet.onclick=()=>{
   const result=engine.bet(value);
   if (!result.accepted) return;
   if (engine.status!=='playing') persistRoundResult(result.correct);
+  audio.play(result.correct ? 'win' : engine.status === 'lost' ? 'lose' : 'chalkWrong');
   if (!result.correct) triggerBoardShake();
   render();
 };
@@ -132,7 +141,7 @@ function initUI() {
     els.categorySelect.appendChild(opt);
   }
 
-  els.categorySelect.add(new Option('Category ladder','ladder'));
+  els.categorySelect.add(new Option(ladderLabel(),'ladder'));
 
   // Build 6 life indicator dots
   els.livesDots.innerHTML = '';
@@ -167,7 +176,8 @@ function persistRoundResult(won) {
     scores[won ? 1-setter : setter]++;
     return;
   }
-  if (!daily && els.categorySelect.value==='ladder') step=won ? step+1 : 0;
+  const climbing = !daily && els.categorySelect.value==='ladder';
+  if (climbing) step=won ? step+1 : 0;
   const prev = storage.getGameStats(GAME_ID);
   const nextHigh = Math.max(prev.highScore || 0, engine.highScore, engine.score);
   const nextBestStreak = Math.max(prev.bestStreak || 0, engine.bestStreak);
@@ -180,10 +190,15 @@ function persistRoundResult(won) {
     gamesWon: (prev.gamesWon || 0) + (won ? 1 : 0),
     bestStreak: nextBestStreak,
     extra: {
+      ...(climbing ? {
+        ladderStep: step % ladder.length,
+        laddersWon: (extra.laddersWon || 0) + Number(step === ladder.length),
+      } : {}),
       flawlessWins: (extra.flawlessWins || 0) + (won && engine.strikes === 0 && engine.hintsUsed === 0 ? 1 : 0),
       hardWins: (extra.hardWins || 0) + (won && solo && engine.difficulty === 'hard' ? 1 : 0),
     },
   });
+  if (climbing) els.categorySelect.querySelector('[value="ladder"]').textContent = ladderLabel();
   if (won || engine.status === 'lost') endDailyIfOver();
 }
 
@@ -265,7 +280,7 @@ function startSoloRound() {
 
 function startDailyRound() {
   showPlayView('solo');
-  engine.startSoloRound({ category: 'all', difficulty: 'medium', rng: daily.rng });
+  engine.startSoloRound({ category: 'all', difficulty: 'medium', wordEntry: pickDailyWord(daily.key, daily.rng) });
   render();
 }
 
@@ -477,6 +492,11 @@ function render() {
     }
 
     els.nextBtn.textContent = state.mode === 'two-player' ? matchOver() ? 'New match' : 'Swap roles' : daily ? 'Free Play' : 'Next Word';
+    if (state.mode==='solo' && !daily && els.categorySelect.value==='ladder' && step===ladder.length) {
+      els.resultTitle.textContent='Ladder complete!';
+      els.resultSub.textContent='All '+step+' categories cleared.';
+      els.nextBtn.textContent='Climb again';
+    }
     if (state.mode==='two-player' && matchOver()) {
       els.resultTitle.textContent='Player '+(scores.indexOf(3)+1)+' wins · '+scores.join(' – ');
     }
@@ -515,7 +535,7 @@ els.mode2p.addEventListener('click', () => {
 });
 
 els.categorySelect.addEventListener('change', () => {
-  step=0;
+  step=els.categorySelect.value==='ladder' ? savedStep() : 0;
   audio.play('uiClick');
   startSoloRound();
   // Return focus to the page so physical-keyboard guesses work immediately

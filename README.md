@@ -4,12 +4,12 @@ A retro-style collection of word, puzzle, card and arcade games that runs entire
 
 | # | Game | Genre | What you do |
 |---|------|-------|-------------|
-| 1 | **Word Twister** | Word | Unscramble 6- and 7-letter racks (1,375 of them, about 6,000 common words). Find the full-length word to qualify. Bonus points for less common words, a Hint button, and Classic (timed/untimed), Rush, and 7-Letter Master modes. Bank or risk a bonus in Five Racks and practise missed words. |
-| 2 | **Penguin Plunge** | Phrase | Guess the hidden phrase letter by letter (415 phrases, 11 categories). Every miss cracks the ice; four misses and the penguin goes for a swim. Solve-it guesses, 10-round arcade, endless streak, and 2-player pass-and-play. Try the Harbor or Orbit episode and pick up to three letters for its finale. |
-| 3 | **Hangman** | Word | Classic six-strike word guessing: 675 words and phrases in 10 categories, difficulty levels, hints, a category ladder, whole-word bets and private best-of-five matches. |
+| 1 | **Word Twister** | Word | Unscramble 6- and 7-letter racks (2,361 racks, 28,231 accepted words). Find the full-length word to qualify. Bonus points for less common words, a Hint button, and Classic (timed/untimed), Rush, and 7-Letter Master modes. Bank or risk a bonus in Five Racks and practise missed words. |
+| 2 | **Penguin Plunge** | Phrase | Guess the hidden phrase letter by letter (775 phrases, 23 categories). Every miss cracks the ice; four misses and the penguin goes for a swim. Solve-it guesses, 10-round arcade, endless streak, and 2-player pass-and-play. Play 18 five-stage episodes with 90 additional phrases and a three-letter finale. Check marks show completed stories. |
+| 3 | **Hangman** | Word | Guess 1,410 words and phrases across 21 categories with three difficulties, hints, whole-word bets and private best-of-five matches. The 21-stage ladder saves each cleared category until a loss. |
 | 4 | **Minesweeper** | Logic | Beginner / Intermediate / Expert / Custom boards, verified no-guess openings with retry and standard-board options, per-board stats, safe first click, chord previews, flag mode and zoom. Ask the coach for a deduction or replay a lost board. |
 | 5 | **Iron Bastion** | Arcade | Defend the Core solo or in local co-op through 20 sectors. Three bosses, four difficulty settings, medals, seeded daily battles, controller support and a sector editor with route checks and instant testing. |
-| 6 | **Five Guess** | Word | Find a hidden 5-letter word in six guesses. Each guess marks letters as right (blue), in the word but elsewhere (orange with a dot) or absent. 872 answer words and about 11,000 accepted guesses, optional Hard and Strict rules, duplicate-letter review, a chart of how many guesses your wins took, a Share button, and progress that survives a reload. |
+| 6 | **Five Guess** | Word | Find a hidden 5-letter word in six guesses. Each guess marks letters as right (blue), in the word but elsewhere (orange with a dot) or absent. The game draws from 1,941 answers and accepts 11,378 guesses. Solve three different free-play words per stage in the 647-stage Word tour. Open Review to track progress and check repeated letters. Hard and Strict rules are optional. |
 | 7 | **Klondike** | Cards | Draw 1 and Draw 3, Standard and Vegas records, 18 challenges, practice positions, shareable numbered deals, a five-hand Vegas series and visible-card or solver hints. Includes verified winnable deals by default and up to 300 turns of saved undo and redo. |
 | 8 | **Sudoku Daily** | Logic | Freshly generated 9×9 puzzles in Easy, Medium, Hard and Expert, each with exactly one solution and graded by the techniques it needs. Notes (press and hold a number for a quick note), auto notes, staged hints, practice exercises, saved undo and redo, mistake marking that can be turned off, an optional 3-mistake limit, and per-difficulty best times. |
 | 9 | **FreeCell** | Cards | Use four free cells to rearrange eight open columns. Practise group transfers, share numbered deals and beat your best move count. |
@@ -47,7 +47,7 @@ Everything is saved in this browser's `localStorage`.
 - **Switchyard** supports arrows, WASD and touch. Tap a floor tile to walk, or tap a crate and choose a push direction. U undoes the whole action, Y redoes it and H suggests a push. Retry starts a fresh attempt. Rooms retain separate progress and bests. The daily cycles through four orientations of the 20 rooms over 80 days.
 - **Prism Break** uses mouse, touch drag, arrows or A and D. Tap the court or press Space to launch. Press P to pause or resume. Hit near either end of the paddle for a sharper angle. Catch ↔ for 14 seconds of wider reach, ◇ for a one-miss guard or Ⅲ for extra balls. Choose Arenas for practice or to start a single-ball campaign. Daily and campaign saves are independent. Opening a saved rally leaves it paused until you resume.
 
-Every game has a **?** button with full rules. The header's sound button opens a volume slider; ⚙ opens Settings. Open any game with `?daily` on the end of its address to play that day's daily.
+Every game has a **?** button with a playing tip and full rules. The speaker button controls master volume, effects volume and mute. Open ⚙ for music volume and other preferences. Open any game with `?daily` on the end of its address to play that day's daily.
 
 ## Testing on real devices
 
@@ -73,7 +73,9 @@ Word Twister's list is generated from [SCOWL](http://wordlist.aspell.net/) (see 
 node tools/build-wordlist.mjs <path-to-scowl>/final
 ```
 
-Five Guess's answers come from Word Twister's common words, and its accepted guesses also take in SCOWL up to level 80 (about 11,000 words in all): `node tools/build-five-guess.mjs <path-to-scowl>/final`. Without the SCOWL path the script keeps the guesses already in the file. Daily #n uses answer number n, so the script keeps the released order and only appends new words.
+Word Twister keeps the original core board slots, adds full-length answers from level 35 for new racks and accepts bonus words through level 60. Five Guess uses filtered levels 10–35 for answers and accepts guesses through level 80. Rebuild it with `node tools/build-five-guess.mjs <path-to-scowl>/final`. Without the SCOWL path the script keeps the guesses already in the file. Daily #n uses answer number n, so the script keeps the released order and only appends new words.
+
+December 2026 dailies in Word Twister, Penguin Plunge and Hangman use the previous pools. Their expanded pools enter daily rotation on January 1, 2027. Free play uses them immediately.
 
 The home-screen icons are drawn by `python tools/build-icons.py` (needs Pillow and the Windows fonts it names).
 

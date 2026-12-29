@@ -1,3 +1,4 @@
+import { audio } from '../../shared/audio.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { storage } from '../../shared/storage.js';
 import { createDailySession, finishDaily, showDailyDialog, leaveDailyUrl } from '../../shared/daily-ui.js';
@@ -154,13 +155,20 @@ function move(route,redo=false) {
   if (solved(room,state)) return;
   cancelSearch();
   selected=null;
-  if (!apply(route)) return draw('Blocked. Push one crate at a time into open space.');
+  if (!apply(route)) {
+    audio.play('cardReject');
+    return draw('Blocked. Push one crate at a time into open space.');
+  }
+  const before=history.at(-1).before;
+  if (solved(room,state)) audio.play('win');
+  else if (redo) audio.play('redo');
+  else if (before.pushes===state.pushes) audio.play('step');
+  else audio.play('crate',{docked:room.bays.has(state.crates[before.crates.indexOf(state.player)])});
   if (!redo) future=[];
   if (solved(room,state)) finish();
   draw();
   if (!document.documentElement.hasAttribute('data-reduce-motion') &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const before=history.at(-1).before;
     const slide=(from,to)=>{
       const x=from%room.width-to%room.width;
       const y=Math.floor(from/room.width)-Math.floor(to/room.width);
@@ -199,6 +207,7 @@ $('undo').onclick=()=>{
   cancelSearch();
   selected=null;
   const last=history.pop();
+  audio.play('undo');
   future.push(last.route);
   state=last.before;
   draw();

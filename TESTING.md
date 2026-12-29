@@ -19,6 +19,17 @@ Run `node tests/phase12.mjs` for Switchyard, settings, keyboard focus and offlin
 
 Run `node tests/phase13.mjs` to check Prism Break. The test measures one browser touch move through the first sampled paddle repaint. This excludes physical touchscreen and display latency. The browser resumes checkpoints created by the engine pilot to test scoring and end-of-run behavior. The engine suite also plays both campaigns from the start.
 
+Run `node tests/collection-play.mjs` to render 16 effects with Web Audio, test sound controls and keyboard focus in all games, and play through the new word progression. Use `QA_MOTION=1` to exercise the full Five Guess reveal.
+
+## Collection and word expansion
+
+- Open the speaker panel with a keyboard. Tab between master volume, effects volume and mute. Arrow keys should adjust the slider without moving a game piece. Escape should return focus to the speaker.
+- With music on, turn effects down to zero. Check music continues and a move is silent. Mute everything during a win effect. Reload and verify the levels persist.
+- Complete three free-play words in Five Guess. Open Review to see stage two. Check the daily has its own progress.
+- Clear one Hangman ladder word and reopen the ladder from the category menu. Finish a Penguin Plunge episode, check the completion mark and continue to the next story.
+- Try Word Twister in both rack sizes, including a rack with repeated letters. A bonus guess should leave the standard slots alone.
+- In short landscape, check all nine rows of the starter Minesweeper board. Check arrow navigation at the edges of Pixel Picnic and undo a dragged stroke.
+
 ## Phase 13
 
 - [ ] Launch from the edge of the court and drag without lifting. Check the paddle follows a finger even above the bricks. Switch apps and rotate the phone during play. Resume when ready.

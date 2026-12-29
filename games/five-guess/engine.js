@@ -58,6 +58,26 @@ export function randomAnswer(rng = Math.random, avoid = []) {
   return ANSWER_LIST[Math.floor(rng() * ANSWER_LIST.length)];
 }
 
+// Each stage collects three distinct solves. The final stage can be shorter
+// if future dictionary releases append another batch of answers.
+export function tourProgress(collection) {
+  const total = ANSWER_LIST.length;
+  const count = collection.size;
+  const stages = Math.ceil(total / 3);
+  const stage = Math.min(stages, Math.floor(count / 3) + 1);
+  const start = (stage - 1) * 3;
+  return { stage, stages, count, total, filled: count - start, goal: Math.min(3, total - start) };
+}
+
+export function tourAnswer(collection, recent, rng = Math.random) {
+  if (collection.size >= ANSWER_LIST.length) return randomAnswer(rng, recent);
+  const skip = new Set(recent);
+  const remaining = ANSWER_LIST.filter(w => !collection.has(w));
+  const fresh = remaining.filter(w => !skip.has(w));
+  const pool = fresh.length ? fresh : remaining;
+  return pool[Math.floor(rng() * pool.length)];
+}
+
 export class FiveGuessGame {
   constructor({ answer, hardMode = false, strict = false } = {}) {
     this.answer = String(answer || randomAnswer()).toUpperCase();

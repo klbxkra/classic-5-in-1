@@ -166,7 +166,7 @@ let lastPhase = engine.phase;
 let statsSavedForRun = false;
 
 function playEvents(events) {
-  for (const ev of events) {
+  for (const ev of new Set(events)) {
     audio.play(ev);
   }
 }
@@ -759,12 +759,24 @@ renderer.render(engine);
 // 60 FPS Main Loop
 let lastTime = performance.now();
 
+let lastMenuFrame = 0;
 function frame(now) {
+  // The title and result screens only animate slow pulses behind the menus.
+  if (engine.phase !== 'playing' && engine.phase !== 'stage_intro' && engine.phase === lastPhase) {
+    if (now - lastMenuFrame < 1000 / 12) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    lastMenuFrame = now;
+  }
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
 
   // Opening the Help dialog mid-battle pauses the game
-  if (engine.phase === 'playing' && (isHelpOpen() || document.hidden)) {
+  const blocked = isHelpOpen() || document.hidden;
+  if (engine.phase === 'playing' && blocked) {
+    touchDir = null;
+    touchFire = false;
     secondKeys.length = 0;
     secondFire = false;
     keyDirStack.length = 0;
@@ -772,9 +784,9 @@ function frame(now) {
     handleTogglePause();
   }
 
-  const pad = isHelpOpen() ? {} : readGamepad();
+  const pad = blocked ? {} : readGamepad();
   const activeDir = touchDir || pad.dir || (keyDirStack.length > 0 ? keyDirStack[keyDirStack.length - 1] : null);
-  const pad2 = engine.coop ? readGamepad(1) : null;
+  const pad2 = engine.coop && !blocked ? readGamepad(1) : null;
   const { events, phase } = engine.advance(dt, {
     p2: pad2 && { dir: pad2.dir || secondKeys.at(-1), fire: secondFire || pad2.fire },
     dir: activeDir,

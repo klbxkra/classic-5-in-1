@@ -25,10 +25,25 @@ function createEl(tag, attrs = {}, html = '') {
   return el;
 }
 
-/** True while the shared How-to-Play dialog is open (games ignore gameplay keys then). */
+/** Games ignore gameplay keys while help, settings or the sound panel is open. */
 export function isHelpOpen() {
-  return typeof document !== 'undefined' && Boolean(document.querySelector('.shell-modal-backdrop.is-open'));
+  return typeof document !== 'undefined' && Boolean(document.querySelector('.shell-modal-backdrop.is-open, .sound-pop.is-open'));
 }
+
+const tips = {
+  'word-twister': 'Try common endings like -ER or -ING. Press Space to shuffle without losing your words.',
+  'penguin-plunge': 'Choose an episode in Categories for five linked phrases. In the finale, pick up to three letters before solving.',
+  hangman: 'Start with vowels, then look for repeated letters. A whole-word miss costs two of your six strikes.',
+  minesweeper: 'When the flags around a number match it, tap that number to open its other neighbours. Check each flag first.',
+  'iron-bastion': 'Keep a clear route back to the Core. Leave cover in place until you need a firing lane.',
+  'five-guess': 'If a guess has two copies of a letter and only one gets colour, the answer has just one. Review explains each guess.',
+  klondike: 'Only a King or a run headed by a King can fill an empty column. Press D to draw or recycle the stock.',
+  sudoku: 'Look for a row with just one gap. Press N to switch between notes and final digits.',
+  freecell: 'Keep a cell free for long moves. An empty column doubles your carrying capacity unless it is the destination.',
+  'pixel-picnic': 'In a line of five, a run of three always covers the middle square. Cross off gaps to narrow the possibilities.',
+  switchyard: 'Check where the driver will stand for the next push. A crate in a corner needs Undo unless it belongs there.',
+  'prism-break': 'Aim with the edges of the paddle. With three bricks left, a centre hit targets the nearest one.',
+};
 
 export function initGameShell({
   id = '',
@@ -66,13 +81,6 @@ export function initGameShell({
       href: new URL('../icons/apple-touch-icon-180.png', import.meta.url).href,
     }));
   }
-
-  // Unlock audio cleanly on first gesture
-  const unlockOnce = () => {
-    audio.unlock();
-  };
-  window.addEventListener('pointerdown', unlockOnce, { once: true, capture: true, passive: true });
-  window.addEventListener('keydown', unlockOnce, { once: true, capture: true, passive: true });
 
   // Prevent duplicate shell injection
   const existingHeader = document.querySelector('.shell-header');
@@ -150,6 +158,10 @@ export function initGameShell({
 
   actions.append(muteBtn, settingsBtn, helpBtn);
   header.append(left, actions);
+  // Leave native button and link activation intact without also submitting a guess.
+  header.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+  });
 
   // Build Help Modal
   const backdrop = createEl('div', {
@@ -183,6 +195,17 @@ export function initGameShell({
 
   const modalBody = createEl('div', { class: 'shell-modal-body' }, helpHtml);
 
+  if (tips[id]) {
+    const tip = createEl('p', { class: 'play-tip' });
+    const heading = createEl('strong', {});
+    heading.textContent = 'Playing tip';
+    tip.append(heading, tips[id]);
+    modalBody.prepend(tip);
+  }
+  modalBody.tabIndex = 0;
+  modalBody.setAttribute('role', 'region');
+  modalBody.setAttribute('aria-label', 'Game instructions');
+
   const modalFooter = createEl('div', { class: 'shell-modal-footer' });
   const gotItBtn = createEl('button', { type: 'button', class: 'btn btn-primary' }, 'Got it');
   modalFooter.appendChild(gotItBtn);
@@ -192,6 +215,7 @@ export function initGameShell({
 
   function openHelp() {
     backdrop.removeAttribute('hidden');
+    modalBody.scrollTop = 0;
     requestAnimationFrame(() => {
       backdrop.classList.add('is-open');
       closeX.focus();

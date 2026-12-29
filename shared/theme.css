@@ -558,6 +558,32 @@ html[data-os='ios'] textarea {
   }
 }
 
+@media (max-width: 600px) {
+  .shell-header, .shell-left { gap: 7px; }
+  .shell-header { padding-inline: calc(8px + var(--safe-left)) calc(8px + var(--safe-right)); }
+  .shell-header .shell-back, .shell-header .shell-btn {
+    min-width: 40px;
+    padding-inline: 6px;
+    justify-content: center;
+  }
+  .shell-header .shell-back span:last-child, .shell-subtitle { display: none; }
+  .shell-back span:first-child { font-size: 19px; }
+  .shell-title { font-size: clamp(13px, 3.95vw, 18px); white-space: normal; letter-spacing: .01em; }
+  .shell-actions { gap: 4px; }
+  .shell-status { max-width: 112px; }
+  .shell-modal-body { padding: .9rem; }
+}
+.shell-modal-body .play-tip {
+  border-left: 3px solid var(--accent);
+  background: var(--bg-card);
+  border-radius: 0 9px 9px 0;
+  padding: .7em .9em;
+  margin: 0 0 1em;
+  color: var(--text-primary);
+}
+.shell-modal-body .play-tip strong { display: block; color: var(--accent); font-size: .83em; letter-spacing: .04em; }
+.shell-modal-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
 /* Narrow phones: the game title matters more than the status pill (games show it elsewhere) */
 @media (max-width: 420px) {
   .shell-status {
@@ -653,9 +679,10 @@ html[data-os='ios'] textarea {
   color: var(--text-primary);
 }
 
+.sound-pop:focus-within { border-color: var(--accent); }
 .sound-pop-row {
   display: grid;
-  grid-template-columns: auto 1fr 3.2em;
+  grid-template-columns: 4em minmax(0,1fr) 3.2em;
   align-items: center;
   gap: 0.6rem;
   font-size: 0.82rem;
@@ -667,6 +694,8 @@ html[data-os='ios'] textarea {
 }
 
 .sound-pop-range {
+  min-width: 0;
+  margin: 0;
   width: 100%;
   min-height: 32px;
   accent-color: var(--accent);
@@ -683,7 +712,7 @@ html[data-os='ios'] textarea {
 }
 
 .sound-pop-mute {
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 9px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);

@@ -229,7 +229,7 @@ function startTimer() {
       return;
     }
     // The clock holds while the How-to-Play dialog is open
-    if (isHelpOpen() || document.hidden || document.querySelector('.shell-modal-backdrop.is-open')) return;
+    if (isHelpOpen() || document.hidden) return;
     const prevStatus = state.status;
     state = tickTimer(state, 1);
 
@@ -275,7 +275,7 @@ function startMode(modeId, five=false) {
 }
 
 function startDaily() {
-  state = createGame({ mode: 'classic-timed', fixedRack: pickRack(6, [], daily.rng) });
+  state = createGame({ mode: 'classic-timed', fixedRack: pickRack(6, [], daily.rng, daily.key) });
   launcherView.classList.add('is-hidden');
   gameView.classList.remove('is-hidden');
   shell.setStatusText(dailyLabel(daily));
@@ -538,7 +538,7 @@ function handleSubmit() {
     if (result.isPangram || result.autoAdvanced) {
       audio.play('pangram');
     } else {
-      audio.play('correct');
+      audio.play(result.bonus ? 'line' : 'correct');
     }
 
     if (result.autoAdvanced) {
@@ -551,7 +551,7 @@ function handleSubmit() {
       persistStats({ finishedRun: false, wonRound: false });
     }
   } else {
-    audio.play('wrong');
+    audio.play(result.reason === 'duplicate' ? 'undo' : 'wrong');
   }
 
   renderGame();
@@ -665,7 +665,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'Backspace') {
     e.preventDefault();
     if (state.guessTileIds.length > 0) {
-      audio.play('tileTap');
+      audio.play('erase');
       state = removeLastTile(state);
       renderTraysAndControls();
     }

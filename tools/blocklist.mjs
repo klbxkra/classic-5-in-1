@@ -7,7 +7,7 @@ export const BLOCKLIST = new Set(`
 anal anus arse arses ass asses asshole bastard bastards bitch bitched bitches bitchy bollock bollocks
 boner boners boob boobs booby booze boozed boozer boozes bugger buggers butt butts chink chinks clit
 cock cocks coke coon coons crap crappy cum cunt cunts damn damned damns dago dagos dick dicks dildo
-dong dongs dope doped dopes dyke dykes erotic fag fags faggot fart farted farts fuck fucked fucker
+dong dongs dope doped dopes dyke dykes erotic fag fags fagot fagots faggot fart farted farts fuck fucked fucker
 fucks gook gooks gyp gypped gyps gypsy heroin homo homos hooker horny hump humped humps incest jap
 japs jizz kike kikes kraut krauts lesbo muff nazi nazis negro nigga nigger orgasm orgies orgy paki
 pakis pecker penis pimp pimped pimps piss pissed pisses porn porno prick pricks pube pubes pussy

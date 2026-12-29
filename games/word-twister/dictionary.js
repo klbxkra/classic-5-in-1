@@ -3,7 +3,7 @@
  *
  * Words come from wordlist.js, generated from SCOWL by tools/build-wordlist.mjs:
  *   - CORE words are the common words a round can ask the player to find.
- *   - BONUS words are real but less common: accepted for extra points, never required.
+ *   - BONUS words are less common. Only the new rack's own answer gets a required slot.
  */
 import { CORE_WORDS, BONUS_WORDS, RACK_WORDS_6, RACK_WORDS_7 } from './wordlist.js';
 
@@ -26,32 +26,36 @@ export const DICTIONARY_WORDS = CORE_WORDS.map((w) => w.toUpperCase()).sort();
 export const DICTIONARY_SET = new Set(DICTIONARY_WORDS);
 export const BONUS_SET = new Set(BONUS_WORDS.map((w) => w.toUpperCase()));
 
-/** True for a real word that is accepted for extra points but is not one of a round's slots. */
+/** True for a real word that is eligible for bonus points when it isn't one of the round's slots. */
 export function isBonusWord(word) {
   return BONUS_SET.has(String(word).toUpperCase());
 }
 
-/**
- * All CORE words (3+ letters) that can be formed from the rack,
- * sorted by length then alphabetically.
- */
+// Index anagrams once. A seven-letter rack has at most 128 distinct
+// subsets, including the empty one, regardless of dictionary size.
+const families = new Map();
+for (const word of DICTIONARY_WORDS) {
+  const key = [...word].sort().join('');
+  if (!families.has(key)) families.set(key, []);
+  families.get(key).push(word);
+}
+
 export function getValidSubwords(rack) {
-  const upperRack = String(rack).toUpperCase();
-  const have = letterCounts(upperRack);
+  const word = String(rack).toUpperCase();
+  const sorted = [...word].sort();
   const results = [];
-  for (const word of DICTIONARY_WORDS) {
-    if (word.length > upperRack.length) continue;
-    let ok = true;
-    for (const [ch, need] of letterCounts(word)) {
-      if ((have.get(ch) || 0) < need) {
-        ok = false;
-        break;
-      }
+  function visit(key, start) {
+    const group = families.get(key);
+    if (group) results.push(...group);
+    for (let i = start; i < sorted.length; i++) {
+      if (i === start || sorted[i] !== sorted[i - 1]) visit(key + sorted[i], i + 1);
     }
-    if (ok) results.push(word);
   }
+  visit('', 0);
+  if (extraRacks.has(word)) results.push(word);
   return results.sort((a, b) => a.length - b.length || a.localeCompare(b));
 }
 
 export const RACKS_6 = RACK_WORDS_6.map((w) => w.toUpperCase());
 export const RACKS_7 = RACK_WORDS_7.map((w) => w.toUpperCase());
+const extraRacks = new Set([...RACKS_6, ...RACKS_7].filter(w => !DICTIONARY_SET.has(w)));

@@ -332,8 +332,8 @@ function updateViewportBounds() {
 
 function fitBoardToViewport() {
   const room = updateViewportBounds();
-  // Touch needs finger-sized cells; if the board can't fit at that size it scrolls inside its frame
-  const minCell = document.documentElement.dataset.input === 'touch' ? 26 : 16;
+  // Keep bigger boards scrollable on touch. Fit the full starter board in short landscape.
+  const minCell = document.documentElement.dataset.input === 'touch' ? (engine.rows <= 9 ? 18 : 26) : MIN_CELL_SIZE;
   const fit = Math.floor(Math.min(room.availW / engine.cols, room.availH / engine.rows));
   applyCellSize(Math.max(minCell, Math.min(42, fit)), true);
 }
@@ -681,7 +681,7 @@ function performToggleFlag(row, col) {
   cancelTip();
   syncCellDom(row, col, { animateFlag: res.flagged });
   updateCounters();
-  audio.play('mineFlag');
+  audio.play(res.flagged ? 'mineFlag' : 'unflag');
 }
 
 function startNewGame(preset = currentPreset) {

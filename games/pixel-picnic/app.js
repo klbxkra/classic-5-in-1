@@ -1,3 +1,4 @@
+import { audio } from '../../shared/audio.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { storage } from '../../shared/storage.js';
 import { createDailySession, finishDaily, showDailyDialog, leaveDailyUrl } from '../../shared/daily-ui.js';
@@ -7,7 +8,7 @@ const id='pixel-picnic';
 initGameShell({id,title:'Pixel Picnic',accent:'#fcd34d',subtitle:'Picture logic',helpHtml:`
 <p>Numbers describe solid runs in order, separated by at least one gap. A clue of 2 1 means two filled squares, a gap, then a single square. Zero means leave the line empty.</p>
 <p>Press and drag to paint. Mark gaps with Cross or right-click. Repeat a mark to erase it. Undo reverses an entire stroke. A crossed-out clue matches your current line. Check both directions.</p>
-<p>Arrow keys move, Space paints, X crosses and U undoes. Complete pictures to collect them. Each puzzle saves separately.</p>`});
+<p>Arrow keys move, Space uses your tool, X crosses, U undoes and R redoes. Complete pictures to collect them. Each puzzle saves separately.</p>`});
 const $=id=>document.getElementById(id);
 const grid=$('grid'), menu=document.querySelector('dialog');
 let daily=createDailySession(id,'Pixel Picnic');
@@ -22,7 +23,8 @@ function start(index, reset=false) {
   puzzle=gallery[index] || gallery[0];
   const n=puzzle.size;
   const saved=storage.get(key());
-  const resume=!reset && saved?.id===puzzle.id && saved.date===daily?.key && saved.board.length===n*n;
+  const resume=!reset && saved?.id===puzzle.id && saved.date===daily?.key && Array.isArray(saved.board) && saved.board.length===n*n &&
+    saved.board.every(v=>v===0 || v===1 || v===2) && Array.isArray(saved.past) && Array.isArray(saved.future);
   board=resume ? saved.board : Array(n*n).fill(0);
   past=resume ? saved.past : [];
   future=resume ? saved.future : [];
@@ -56,12 +58,13 @@ function start(index, reset=false) {
   render();
   save();
 }
-function render() {
+function render(cue) {
   const n=puzzle.size;
   const bits=board.map(v=>Number(v===1)).join('');
   const solved=bits===puzzle.picture;
   if (solved && !done) {
     done=true;
+    cue='win';
     const stats=storage.getGameStats(id);
     const collected=[...new Set([...(stats.extra?.collected||[]),puzzle.id])];
     storage.updateGameStats(id,{gamesPlayed:stats.gamesPlayed+1,gamesWon:stats.gamesWon+1,extra:{collected}});
@@ -74,21 +77,28 @@ function render() {
   $('reset').disabled=Boolean(done && daily);
   cells.forEach((b,i)=>{
     const value=board[i];
+    if (!done && b.dataset.value===String(value)) return;
+    b.dataset.value=value;
     b.classList.toggle('ink',value===1);
     b.textContent=value===2 && !done ? '×':'';
     b.setAttribute('aria-label','Row '+(Math.floor(i/n)+1)+', column '+(i%n+1)+', '+['blank','filled','crossed'][value]);
   });
   rows.forEach((row,i)=>{
-    row.classList.toggle('match',clue(bits.slice(n*i,n*i+n))===puzzle.rows[i]);
-    cols[i].classList.toggle('match',clue(rows.map((_,j)=>bits[j*n+i]).join(''))===puzzle.cols[i]);
+    const rowMatch=clue(bits.slice(n*i,n*i+n))===puzzle.rows[i];
+    const colMatch=clue(rows.map((_,j)=>bits[j*n+i]).join(''))===puzzle.cols[i];
+    if (cue==='ink' && ((rowMatch && !row.classList.contains('match')) ||
+        (colMatch && !cols[i].classList.contains('match')))) cue='line';
+    row.classList.toggle('match',rowMatch);
+    cols[i].classList.toggle('match',colMatch);
   });
+  if (cue) audio.play(cue);
 }
 function begin(i, t) {
   stroke={before:board.slice(),value:board[i]===t ? 0:t};
   paint(i);
 }
 function paint(i) {
-  if (!cells[i]) return;
+  if (!cells[i] || stroke.last===i) return;
   const n=puzzle.size;
   const prev=stroke.last;
   // Fill skipped cells along a straight stroke even on low sample-rate touchscreens.
@@ -107,15 +117,19 @@ function paint(i) {
 }
 function end(cancel=false) {
   if (!stroke) return;
-  if (cancel) board=stroke.before;
+  if (cancel) {
+    board=stroke.before;
+    for (const b of cells) delete b.dataset.value;
+  }
   else {
     past.push(stroke.before);
     if (past.length>100) past.shift();
     future=[];
   }
+  const cue=cancel ? null : ['erase','ink','cross'][stroke.value];
   stroke=null;
-  render();
-  save();
+  render(cue);
+  if (!cancel) save();
 }
 function mark(i,t) { if (!done && !stroke) { begin(i,t);end(); } }
 grid.oncontextmenu=e=>e.preventDefault();
@@ -137,7 +151,7 @@ function travel(from,to) {
   if (!from.length || done || stroke) return;
   to.push(board);
   board=from.pop();
-  render();save();
+  render(from===past?'undo':'redo');save();
 }
 $('undo').onclick=()=>travel(past,future);
 $('redo').onclick=()=>travel(future,past);
@@ -147,13 +161,18 @@ for (const name of ['fill','cross']) $(name).onclick=()=>{
   for (const t of ['fill','cross']) $(t).setAttribute('aria-pressed',String(t===name));
 };
 window.addEventListener('keydown',e=>{
-  if (menu.open || isHelpOpen()) return;
+  if (menu.open || isHelpOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key==='r') $('redo').click();
   if (e.key==='u') $('undo').click();
   if (!grid.contains(e.target)) return;
   const i=+e.target.dataset.index;
-  if (e.key==='x') mark(i,2);
+  if (e.key==='x' && !e.repeat) mark(i,2);
   const delta={ArrowUp:-puzzle.size,ArrowDown:puzzle.size,ArrowLeft:-1,ArrowRight:1}[e.key];
-  if (delta) { e.preventDefault(); cells[i+delta]?.focus(); }
+  if (delta) {
+    e.preventDefault();
+    if ((delta===1 && i%puzzle.size===puzzle.size-1) || (delta===-1 && i%puzzle.size===0)) return;
+    cells[i+delta]?.focus();
+  }
 });
 $('album').onclick=()=>{
   const earned=storage.getGameStats(id).extra?.collected || [];

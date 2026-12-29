@@ -1,3 +1,4 @@
+import { audio } from '../../shared/audio.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { storage } from '../../shared/storage.js';
 import { createDailySession, finishDaily, showDailyDialog, leaveDailyUrl } from '../../shared/daily-ui.js';
@@ -76,7 +77,8 @@ function play(action, redo=false) {
   selected=null;
   return true;
 }
-function commit() {
+function commit(cue) {
+  audio.play(won(board) ? 'win' : cue || (actions.at(-1)?.[1] >= 12 ? 'cardFound' : 'cardPlace'));
   save();
   draw();
   if (practice || !won(board)) return;
@@ -94,12 +96,17 @@ function select(i,n) {
     const [from,count]=selected;
     if (from!==i && play([from,i,count])) return commit();
     if (from!==i) {
+      audio.play('cardReject');
       message(count>capacity(board,i) ? 'Not enough space. This destination allows '+capacity(board,i)+'.' : 'That move does not fit. Tap the selection to clear it.');
       return;
     }
     selected=null;
   } else if (i<12 && n>0) {
-    if (n>run(board,i)) return message('Select a descending run in alternating colours.');
+    if (n>run(board,i)) {
+      audio.play('cardReject');
+      return message('Select a descending run in alternating colours.');
+    }
+    audio.play('cardPick');
     selected=[i,n];
   }
   draw();
@@ -114,9 +121,10 @@ function draw() {
   $('redo').disabled=!future.length || won(board);
   $('auto').disabled=practice || !safeHome(board);
   $('hint').disabled=practice || won(board);
-  const width=(table.clientWidth-7*parseFloat(getComputedStyle(table).columnGap))/8;
+  const style=getComputedStyle(table);
+  const width=(table.clientWidth-7*parseFloat(style.columnGap))/8;
   const h=Math.floor(Math.min(width*1.6,table.clientHeight*.265));
-  const room=table.clientHeight-2*h-parseFloat(getComputedStyle(table).rowGap);
+  const room=table.clientHeight-2*h-parseFloat(style.rowGap);
   const step=Math.max(11,Math.floor(Math.min(width*.80,room/Math.max(6,...board.slice(0,8).map(c=>c.length-1)))));
   table.style.setProperty('--card',h+'px');
   table.style.setProperty('--w',Math.min(width,h*.84)+'px');
@@ -175,23 +183,24 @@ window.addEventListener('pointerup',e=>{
   const dest=target ? +target.dataset.pile : -1;
   selected=null;
   if (dest>=0 && play([i,dest,n])) commit();
-  else draw();
+  else { audio.play('cardReject'); draw(); }
 });
 $('undo').onclick=()=>{
   if (history.length && !won(board)) {
     future.push(actions.pop());
     board=history.pop();
     selected=null;
-    commit();
+    commit('undo');
   }
 };
-$('redo').onclick=()=>{ if (future.length && !won(board) && play(future.pop(),true)) commit(); };
+$('redo').onclick=()=>{ if (future.length && !won(board) && play(future.pop(),true)) commit('redo'); };
 $('auto').onclick=()=>{
   let action;
   while ((action=safeHome(board))) play(action);
   commit();
 };
 $('hint').onclick=()=>{
+  audio.play('hint');
   const hintPath=solve(board,450);
   if (!hintPath?.length) return message('No path found within the search limit. Try clearing a cell or undoing.');
   const [from,to,n]=hintPath[0];
@@ -219,8 +228,8 @@ $('copy').onclick=async()=>{
 $('lesson').onclick=()=>{menu.close();load(1,null,true);};
 $('new').onclick=()=>{ menu.close();resume(random()); };
 window.addEventListener('keydown',e=>{
-  if (menu.open || isHelpOpen() || document.querySelector('.shell-modal-backdrop.is-open')) return;
-  if (e.key==='Escape') {selected=null;draw();}
+  if (e.ctrlKey || e.metaKey || e.altKey || menu.open || isHelpOpen()) return;
+  if (e.key==='Escape' && selected) {selected=null;draw();}
   if (e.key==='u') $('undo').click();
   if (e.key==='r') $('redo').click();
 });

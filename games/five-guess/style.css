@@ -40,6 +40,18 @@
 #fg-analysis { color:white; background:#14233d; border:1px solid #a78bfa; border-radius:14px; max-width:min(94vw,460px); padding:16px; }
 #fg-analysis p { margin:12px 0; }
 #fg-analysis div { font-weight:bold; color:#fde68a; }
+#fg-analysis section {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 12px;
+  font-size: .9rem;
+  line-height: 1.4;
+  background: #0c162c;
+  border-radius: 10px;
+}
+#fg-analysis section strong { color: #c4b5fd; }
+#fg-progress { width: 100%; accent-color: #5eead4; }
 #fg-analysis form { float:right; }
 .fg-tile.is-hit::after,.fg-tile.is-miss::after { position:absolute; right:3%; bottom:3%; font:900 calc(var(--fg-tile)*.22)/1 system-ui; content:'✓'; }
 .fg-tile.is-miss::after { content:'×'; }
@@ -473,6 +485,13 @@ html[data-left-handed][data-layout='short-landscape'] .fg-play {
   .fg-chip {
     padding: 0.25rem 0.6rem;
   }
+}
+
+@media (max-width: 460px) {
+  .fg-options { width: 100%; gap: 5px; }
+  .fg-options .fg-chip { flex: 1 0 auto; padding: .25rem 4px; font-size: clamp(12px, 3.7vw, 16px); }
+  .fg-stats { width: 100%; }
+  .fg-stat { flex: 1; }
 }
 
 /* Example tiles in the How to Play dialog */

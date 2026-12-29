@@ -4,7 +4,7 @@ import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { shareText } from '../../shared/share.js';
 import { showToast } from '../../shared/toast.js';
-import { FiveGuessGame, dailyAnswer, randomAnswer, WORD_LENGTH, MAX_GUESSES } from './engine.js';
+import { FiveGuessGame, dailyAnswer, ANSWER_LIST, tourProgress, tourAnswer, WORD_LENGTH, MAX_GUESSES } from './engine.js';
 
 const GAME_ID = 'five-guess';
 
@@ -15,6 +15,7 @@ const HELP_HTML = `
     <li><span class="fg-help-tile is-hit">B</span> <strong>Blue:</strong> right letter in the right spot.</li>
     <li><span class="fg-help-tile is-near">O</span> <strong>Orange with a dot:</strong> the word has this letter, in another spot.</li>
     <li><span class="fg-help-tile is-miss">X</span> <strong>Grey:</strong> the letter isn't in the word (or not that many times).</li>
+    <li><strong>Word tour</strong> — Solve three different free-play words per stage. Each win adds a word, even in Strict practice. Open Review to see your collection. Misses can turn up again.</li>
     <li><strong>Hard mode:</strong> letters you've found must be used in every later guess, and blue letters stay where they are. Switch it on before your first guess.</li>
     <li><strong>New word:</strong> starting a new word part-way through counts as a loss for your streak.</li>
     <li><strong>Daily:</strong> open <em>Daily</em> from the menu for one shared word a day. Your progress is saved, so reloading the page won't give you a fresh start.</li>
@@ -63,9 +64,22 @@ const els = {
 };
 
 let game = null;
+const savedTour = storage.get('five-guess:tour', []);
+const collected = new Set(Array.isArray(savedTour) ? savedTour : []);
+const answers = new Set(ANSWER_LIST);
+for (const w of collected) if (!answers.has(w)) collected.delete(w);
+
+function showTour() {
+  const { stage, stages, count, total, filled, goal } = tourProgress(collected);
+  const label = count === total ? 'Tour complete' : `Stage ${stage} of ${stages}`;
+  document.getElementById('fg-tour').textContent = `${label} · ${count} / ${total} words`;
+  document.getElementById('fg-progress').max = goal;
+  document.getElementById('fg-progress').value = filled;
+}
 const strict = document.getElementById('fg-strict');
 const review = document.getElementById('fg-analysis');
 document.getElementById('fg-review').onclick = () => {
+  showTour();
   review.querySelector('div').replaceChildren(...game.review().map(text=>{
     const p=document.createElement('p'); p.textContent=text; return p;
   }));
@@ -349,6 +363,7 @@ function typeLetter(letter) {
 
 function backspace() {
   if (busy || game.status !== 'playing' || !typed) return;
+  audio.play('erase');
   typed = typed.slice(0, -1);
   paintRow(game.guesses.length, typed, null);
 }
@@ -372,12 +387,15 @@ function submit() {
   saveProgress();
   const animate = !reduceMotion();
   paintRow(row, game.guesses[row].word, res.marks, { animate });
-  busy = animate;
+  busy = true;
+  els.hard.disabled = strict.disabled = true;
+  // A reload during the reveal must not discard a free-play win.
+  const progress = !daily && res.status !== 'playing' ? recordFreeResult(res.status === 'won') : '';
   const delay = animate ? WORD_LENGTH * 260 + 200 : 0;
   if (animate) {
     for (let c = 0; c < WORD_LENGTH; c++) window.setTimeout(() => audio.play('fgFlip', { mark: res.marks[c] }), c * 260 + 180);
   }
-  window.setTimeout(() => {
+  function finishReveal() {
     busy = false;
     renderKeyboard();
     if (res.status === 'won') {
@@ -391,7 +409,7 @@ function submit() {
           t.classList.add('is-hit');
         });
       }
-      endRound(true);
+      endRound(true, progress);
     } else if (res.status === 'lost') {
       audio.play('lose');
       endRound(false);
@@ -401,11 +419,26 @@ function submit() {
       paintRow(game.guesses.length, '', null);
     }
     renderResult();
-  }, delay);
+  }
+  if (animate) window.setTimeout(finishReveal, delay);
+  else finishReveal();
 }
 
-function endRound(won) {
+function recordFreeResult(won) {
   recordRound(won);
+  if (won && !collected.has(game.answer)) {
+    collected.add(game.answer);
+    storage.set('five-guess:tour', [...collected]);
+    const { count, total, stage, filled, goal } = tourProgress(collected);
+    if (count === total) return 'Word tour complete!';
+    return filled ? `Stage ${stage} · ${filled}/${goal} solved` : `Stage ${stage - 1} complete!`;
+  }
+  return '';
+}
+
+function endRound(won, progress) {
+  if (progress) say(progress, 0);
+  if (daily) recordRound(won);
   renderStats();
   if (daily && !daily.finished && !daily.existing) {
     const n = game.guesses.length;
@@ -431,12 +464,13 @@ function startFree({ restore = false } = {}) {
     game = FiveGuessGame.fromJSON(saved);
   } else {
     const recent = storage.get('five-guess:recent', []);
-    const answer = randomAnswer(Math.random, Array.isArray(recent) ? recent : []);
+    const answer = tourAnswer(collected, Array.isArray(recent) ? recent : []);
     storage.set('five-guess:recent', [answer, ...(Array.isArray(recent) ? recent : [])].slice(0, 50));
     game = new FiveGuessGame({ answer, hardMode, strict:storage.get('five-guess:strict',false) });
     saveProgress();
   }
   typed = '';
+  say('', 0);
   renderAll();
 }
 
@@ -490,7 +524,7 @@ els.hard.addEventListener('click', () => {
 
 window.addEventListener('keydown', (e) => {
   if (review.open || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (isHelpOpen() || document.querySelector('.shell-modal-backdrop.is-open')) return;
+  if (isHelpOpen()) return;
   const t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
   if (/^[a-zA-Z]$/.test(e.key)) {

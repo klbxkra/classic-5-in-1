@@ -1,7 +1,7 @@
 import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
-import { CATEGORIES, CATEGORY_ICONS, PHRASES, QUIPS } from './phrases.js';
+import { CATEGORIES, CATEGORY_ICONS, PHRASES, QUIPS, dailyPhrase } from './phrases.js';
 import {
   createGame,
   guessLetter,
@@ -22,7 +22,7 @@ const HELP_HTML = `
     <li><strong>4-Miss Rule:</strong> Each wrong letter cracks the ice floe. On the 4th miss the ice breaks and the round ends.</li>
     <li><strong>Auto-Revealed Punctuation:</strong> Spaces, apostrophes, hyphens, and punctuation are shown automatically — only guess letters <strong>A–Z</strong>.</li>
     <li><strong>10-Round Arcade:</strong> Clear 10 progressively trickier rounds to win the <strong>Penguin Champion Trophy</strong> (+1,000 bonus).</li>
-    <li>Select a Harbor or Orbit episode in Categories. After four phrases, pick up to three letters before solving the finale. Classic still has ten rounds. Change the category between rounds to choose the next stop. An incorrect solve costs one crack.</li>
+    <li>Choose a five-stage episode in Categories. A check marks each finished story. After four phrases, pick up to three letters before solving the finale. Classic still has ten rounds. Change the category between rounds to choose the next stop. An incorrect solve costs one crack.</li>
     <li><strong>Endless Streak:</strong> Keep solving phrases as long as you can to push your high score and streak multiplier.</li>
     <li><strong>Solve it:</strong> Know the answer? Tap <strong>Solve it</strong> and type the whole phrase. Right = every hidden letter scores plus <strong>+${SOLVE_BONUS}</strong>; wrong = one miss.</li>
     <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared phrase a day. Share your result and keep your streak going.</li>
@@ -78,12 +78,22 @@ const keyButtons = new Map(
   Array.from(keyboardEl.querySelectorAll('.kb-key')).map((btn) => [btn.dataset.key, btn])
 );
 
-// Populate category filter select
+const cleared = new Set(storage.getGameStats('penguin-plunge').extra?.episodes || []);
+const stories = document.createElement('optgroup');
+function renderStories() {
+  stories.label = `Episodes · ${cleared.size}/${Object.keys(episodes).length} complete`;
+  stories.replaceChildren(...Object.keys(episodes).map(name =>
+    new Option((cleared.has(name) ? '✓ ' : '') + name, name)));
+}
+renderStories();
+const categories = document.createElement('optgroup');
+categories.label = 'Categories';
+categorySelectEl.append(stories, categories);
 for (const cat of CATEGORIES) {
   const opt = document.createElement('option');
   opt.value = cat;
   opt.textContent = cat;
-  categorySelectEl.appendChild(opt);
+  categories.appendChild(opt);
 }
 
 // Persistent stats & local UI state
@@ -111,7 +121,7 @@ function backToRun() {
 let lastWasSolve = false;
 
 let state = daily && !daily.existing
-  ? createGame({ mode: 'endless', fixedPhrase: PHRASES[Math.floor(daily.rng() * PHRASES.length)] })
+  ? createGame({ mode: 'endless', fixedPhrase: dailyPhrase(daily.key, daily.rng) })
   : restoreRun();
 let lastQuip = '';
 let lastRevealedLetter = null;
@@ -162,12 +172,18 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
   };
 
   const extra = storage.getGameStats('penguin-plunge').extra || {};
+  if (state.episode && state.status === 'arcade_won') {
+    cleared.add(state.episode);
+    renderStories();
+    categorySelectEl.value = state.episode;
+  }
   storage.updateGameStats('penguin-plunge', {
     highScore,
     gamesPlayed,
     gamesWon,
     bestStreak,
     extra: {
+      episodes: [...cleared],
       arcadeWins: (extra.arcadeWins || 0) + (state.status === 'arcade_won' && !state.episode ? 1 : 0),
       solves: (extra.solves || 0) + (wonRound && lastWasSolve ? 1 : 0),
     },
@@ -363,7 +379,8 @@ function renderResultBanner() {
     resultBannerEl.classList.add('is-trophy');
     resultBadgeEl.textContent = state.episode ? '🏆 EPISODE COMPLETE' : '🏆 10-ROUND CHAMPION!';
     resultDetailEl.textContent = `Final Score: ${state.score.toLocaleString()} pts (+1,000 Trophy Bonus!)`;
-    resultActionBtn.textContent = 'Play Again';
+    const next = nextEpisode();
+    resultActionBtn.textContent = next ? 'Next · ' + next : 'Play Again';
   } else if (state.status === 'lost') {
     resultBannerEl.classList.add('is-loss');
     resultBadgeEl.textContent = '💦 4 MISSES — THE ICE BROKE!';
@@ -512,7 +529,7 @@ function reactToResult(result, revealedLetter) {
       persistStats({ finishedRun: true, wonRound: false });
       setSpeech(pickQuip('lose'));
     } else {
-      audio.play('phraseMiss');
+      audio.play('phraseMiss', { strikes: state.strikes });
       const missBucket =
         result.strikes === 1 ? 'miss1' : result.strikes === 2 ? 'miss2' : 'miss3';
       setSpeech(pickQuip(missBucket));
@@ -521,6 +538,13 @@ function reactToResult(result, revealedLetter) {
 
   renderAll();
   endDailyIfOver();
+}
+
+function nextEpisode() {
+  if (!state.episode || state.status !== 'arcade_won') return null;
+  const names = Object.keys(episodes);
+  const start = names.indexOf(state.episode) + 1;
+  return [...names.slice(start), ...names.slice(0, start)].find(name => !cleared.has(name));
 }
 
 function handleResultAction() {
@@ -539,7 +563,7 @@ function handleResultAction() {
     setSpeech(pickQuip('start'));
     renderAll();
   } else {
-    startNewGame(state.mode, state.categoryFilter);
+    startNewGame(state.mode, nextEpisode() || state.categoryFilter);
   }
 }
 

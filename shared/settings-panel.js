@@ -42,8 +42,9 @@ function build() {
       </div>
       <div class="shell-modal-body settings-body">
         <h3 class="set-group">Sound</h3>
-        ${row('Sound effects', '', toggle('sfx', 'Sound effects'))}
-        ${row('Volume', '', range('volume', 'Volume'))}
+        ${row('All sound', '', toggle('sfx', 'All sound'))}
+        ${row('Master volume', '', range('volume', 'Master volume'))}
+        ${row('Effects volume', '', range('sfxVolume', 'Effects volume'))}
         ${row('Music', 'Chiptune loops while you play.', toggle('music', 'Music'))}
         ${row('Music volume', '', range('musicVolume', 'Music volume'))}
         ${canVibrate() ? row('Vibration', 'A short buzz on mistakes and wins.', toggle('vibrate', 'Vibration')) : ''}
@@ -86,12 +87,9 @@ function build() {
     if (name === 'sfx') {
       audio.setMuted(!e.target.checked);
       if (e.target.checked) audio.play('toggle');
-    } else if (name === 'volume') {
-      audio.setVolume(Number(e.target.value) / 100);
+    } else if (name === 'volume' || name === 'sfxVolume') {
       audio.play('toggle');
-    } else if (name === 'musicVolume') {
-      storage.setSettings({ musicVolume: Number(e.target.value) / 100 });
-    } else {
+    } else if (name !== 'musicVolume') {
       storage.setSettings({ [name]: e.target.checked });
       audio.play('toggle');
       if (name === 'vibrate' && e.target.checked && canVibrate()) navigator.vibrate(30);
@@ -99,6 +97,7 @@ function build() {
     render();
   });
   backdrop.addEventListener('input', (e) => {
+    if (e.target.dataset.set === 'sfxVolume') audio.setEffectsVolume(Number(e.target.value) / 100);
     if (e.target.dataset.set === 'volume') audio.setVolume(Number(e.target.value) / 100);
     if (e.target.dataset.set === 'musicVolume') storage.setSettings({ musicVolume: Number(e.target.value) / 100 });
   });
@@ -117,6 +116,7 @@ function render() {
   const s = storage.getSettings();
   const q = (name) => backdrop.querySelector(`[data-set="${name}"]`);
   q('sfx').checked = !s.muted;
+  q('sfxVolume').value = String(Math.round(s.sfxVolume * 100));
   q('volume').value = String(Math.round(s.volume * 100));
   q('music').checked = s.music;
   q('musicVolume').value = String(Math.round(s.musicVolume * 100));

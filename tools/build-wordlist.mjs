@@ -6,10 +6,10 @@
  *
  * - CORE words (the ones a round asks you to find): SCOWL levels 10-20, the most
  *   common English words.
- * - BONUS words (accepted for extra points, never required): SCOWL level 35.
+ * - BONUS words (accepted for extra points, never required): SCOWL through level 60.
  * - Only plain lowercase a-z words of 3-7 letters (no names, abbreviations,
  *   contractions or accented words), minus the BLOCKLIST below.
- * - Racks: 6- and 7-letter CORE words whose rack yields a playable board.
+ * - Racks: 6- and 7-letter words through level 35 whose rack yields a playable board.
  *
  * SCOWL is Copyright 2000-2018 Kevin Atkinson; see CREDITS.md for the licence text.
  */
@@ -24,9 +24,9 @@ if (!scowlDir || !fs.existsSync(path.join(scowlDir, 'english-words.10'))) {
   process.exit(1);
 }
 
-function readLevel(level) {
+function readLevel(level, variants = ['english', 'american']) {
   const words = [];
-  for (const variant of ['english', 'american']) {
+  for (const variant of variants) {
     const file = path.join(scowlDir, `${variant}-words.${level}`);
     if (!fs.existsSync(file)) continue;
     // SCOWL files are Latin-1; accented words are dropped by the a-z filter anyway
@@ -39,37 +39,52 @@ function readLevel(level) {
 }
 
 const core = new Set([...readLevel(10), ...readLevel(20)]);
-const bonus = new Set(readLevel(35).filter((w) => !core.has(w)));
-
-function counts(word) {
-  const c = new Map();
-  for (const ch of word) c.set(ch, (c.get(ch) || 0) + 1);
-  return c;
-}
-function canForm(word, rackCounts) {
-  const need = counts(word);
-  for (const [ch, n] of need) if ((rackCounts.get(ch) || 0) < n) return false;
-  return true;
+const extensions = [...new Set(readLevel(35))].filter(w => !core.has(w)).sort();
+const bonus = new Set(extensions);
+for (const level of [10, 20, 35, 40, 50, 55, 60]) {
+  for (const w of readLevel(level, ['english', 'american', 'british', 'canadian', 'australian'])) {
+    if (!core.has(w)) bonus.add(w);
+  }
 }
 
 const coreList = [...core].sort();
+const signature = w => [...w].sort().join('');
+const counts = new Map();
+for (const w of coreList) {
+  const key = signature(w);
+  counts.set(key, (counts.get(key) || 0) + 1);
+}
 function subwordCount(rack) {
-  const rc = counts(rack);
-  let n = 0;
-  for (const w of coreList) if (w.length <= rack.length && canForm(w, rc)) n++;
-  return n;
+  let total = 0;
+  function visit(key, start) {
+    if (key.length >= 3) total += counts.get(key) || 0;
+    for (let i = start; i < rack.length; i++) {
+      if (i === start || rack[i] !== rack[i - 1]) visit(key + rack[i], i + 1);
+    }
+  }
+  visit('', 0);
+  return total;
 }
 
 // Playable rack: enough words to be fun, few enough to fit on a phone screen.
 // Racks that are anagrams of each other count once.
+const skipPrompts = new Set(`
+  abuser acuter ampler arouse badder betcha brandy cretin fatter fetish fondle gayest hugest
+  lamest laxest likest manure midget molest nudest pantie pusher rifest snatch snider tawdry
+  bondage autopsy enslave flasher gunshot hustler insaner knacker latrine leprosy nudists
+  obesity puberty satanic sensual slavery urinate wannest wronger
+`.trim().split(/\s+/));
 function pickRacks(length, min, max) {
   const seen = new Set();
   const racks = [];
-  for (const w of coreList) {
+  // Keep original racks first for existing daily seeds. A new rack adds
+  // just its own full-length word to the board, never new slots on old racks.
+  for (const w of [...coreList, ...extensions]) {
     if (w.length !== length) continue;
     const key = [...w].sort().join('');
     if (seen.has(key)) continue;
-    const n = subwordCount(w);
+    if (!core.has(w) && (counts.has(key) || skipPrompts.has(w) || /(ed|ing|s|ier|est)$/.test(w))) continue;
+    const n = subwordCount(key) + Number(!core.has(w));
     if (n >= min && n <= max) {
       seen.add(key);
       racks.push(w);

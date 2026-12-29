@@ -398,7 +398,7 @@ function pressDigit(d, asNote = notesMode) {
   } else {
     const res = game.setValue(selected, d, { useAllValues: !prefs.showMistakes });
     if (res.ok) hinted.delete(selected);
-    if (res.ok) audio.play(res.correct || !prefs.showMistakes ? 'chalkWrite' : 'wrong');
+    if (res.ok) audio.play(res.correct || !prefs.showMistakes ? 'ink' : 'wrong');
     if (res.ok) revealWrong = false;
     afterMove(res);
   }
@@ -410,7 +410,7 @@ function erase() {
   const res = game.erase(selected);
   if (res.ok) {
     hinted.delete(selected);
-    audio.play('uiClick');
+    audio.play('erase');
   }
   afterMove(res);
   render();
@@ -420,7 +420,7 @@ function undo(forward = false) {
   const res = forward === true ? game.redo() : game.undo();
   if (res.ok) hinted.delete(res.index);
   if (res.ok) {
-    audio.play('toggle');
+    audio.play(forward === true ? 'redo' : 'undo');
     if (res.index >= 0) selected = res.index;
   }
   afterMove(res);
@@ -479,7 +479,7 @@ function lose() {
 
 function win() {
   stopTimer();
-  audio.play('mineWin');
+  audio.play('win');
   recordWin();
   saveProgress(true);
   if (daily && !daily.finished && !daily.existing) {

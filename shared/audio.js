@@ -9,8 +9,9 @@ import { storage } from './storage.js';
 
 let ctx = null;
 let noiseBuffer = null;
-let muted = storage.getSettings().muted;
-let volume = storage.getSettings().volume;
+let { muted, volume, sfxVolume } = storage.getSettings();
+let primed = false;
+let effects = null;
 let master = null;
 let unlockBound = false;
 
@@ -30,14 +31,17 @@ function ensureContext() {
   }
   // Every sound goes through one master gain, so the volume setting applies to all
   master = ctx.createGain();
-  master.gain.value = volume;
+  master.gain.value = muted ? 0 : volume;
+  effects = ctx.createGain();
+  effects.gain.value = sfxVolume;
+  effects.connect(master);
   master.connect(ctx.destination);
   return ctx;
 }
 
-function output(ac) {
-  return master || ac.destination;
-}
+const minInterval = { uiHover: .07, step: .055, tankShoot: .042, tankBoom: .06,
+  steelHit: .047, brickHit: .035, prism: .026, paddle: .042, cardReject: .1 };
+const lastPlay = new Map();
 
 function getNoiseBuffer(ac) {
   if (noiseBuffer && noiseBuffer.sampleRate === ac.sampleRate) {
@@ -87,7 +91,7 @@ function playTone(ac, {
     osc.connect(amp);
   }
 
-  amp.connect(output(ac));
+  amp.connect(effects);
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }
@@ -141,7 +145,7 @@ function playNoise(ac, {
 
   src.connect(filter);
   filter.connect(amp);
-  amp.connect(output(ac));
+  amp.connect(effects);
 
   src.start(t0);
   src.stop(t0 + duration + 0.02);
@@ -149,6 +153,54 @@ function playNoise(ac, {
 
 const SOUNDS = {
   /* ---------------- UI / Cozy (Stardew / Minecraft inspired) ---------------- */
+  // Short, non-looping effects. Keep repeatable actions softer than rewards.
+  undo(ac) {
+    playNoise(ac, { duration: .09, freq: 2400, endFreq: 550, gain: .09 });
+    playTone(ac, { freq: 460, endFreq: 225, duration: .09, gain: .075 });
+  },
+  redo(ac) {
+    playNoise(ac, { duration: .08, freq: 550, endFreq: 2400, gain: .09 });
+    playTone(ac, { freq: 225, endFreq: 460, duration: .09, gain: .075 });
+  },
+  erase(ac) {
+    playNoise(ac, { duration: .07, freq: 2100, endFreq: 680, gain: .10 });
+  },
+  ink(ac) {
+    playTone(ac, { freq: 380, endFreq: 180, duration: .059, gain: .1 });
+    playNoise(ac, { duration: .025, freq: 1050, gain: .07 });
+  },
+  cross(ac) {
+    for (const start of [0, .034]) playNoise(ac, { start, duration: .045, freq: 2700, endFreq: 1800, gain: .1 });
+  },
+  line(ac) {
+    playTone(ac, { freq: 620, endFreq: 1020, duration: .13, gain: .10 });
+    playTone(ac, { freq: 1630, duration: .11, gain: .036 });
+  },
+  step(ac) {
+    playNoise(ac, { duration: .055, freq: 620, gain: .13 });
+    playTone(ac, { freq: 175, endFreq: 95, duration: .049, gain: .065 });
+  },
+  crate(ac, { docked }) {
+    playNoise(ac, { duration: .15, freq: 780, endFreq: 310, gain: .2 });
+    playTone(ac, { start: .07, freq: 195, endFreq: 85, duration: .13, gain: .16 });
+    if (docked) playTone(ac, { start: .09, freq: 1040, duration: .23, gain: .105 });
+  },
+  prism(ac, { armored, burst, combo = 0 }) {
+    const freq = armored ? 395 : 795 + Math.min(combo, 12) * 36;
+    playTone(ac, { freq, duration: .145, gain: .104 });
+    playTone(ac, { freq: freq * 2.61, duration: .094, gain: .046 });
+    if (burst) playNoise(ac, { duration: .21, freq: 3500, endFreq: 180, gain: .17 });
+  },
+  paddle(ac) {
+    playTone(ac, { freq: 250, endFreq: 390, duration: .075, gain: .11 });
+  },
+  guard(ac) {
+    playNoise(ac, { duration: .14, freq: 800, endFreq: 3900, gain: .1 });
+    playTone(ac, { freq: 430, endFreq: 1480, duration: .15, gain: .115 });
+  },
+  unflag(ac) {
+    playTone(ac, { type: 'triangle', freq: 850, endFreq: 470, duration: .06, gain: .11 });
+  },
   uiClick(ac) {
     playMarimba(ac, 523.25, 0, 0.08, 0.14);
     playTone(ac, { type: 'sine', freq: 784, endFreq: 660, start: 0, duration: 0.04, gain: 0.05 });
@@ -213,9 +265,9 @@ const SOUNDS = {
     playMarimba(ac, 783.99, 0.07, 0.2, 0.15);
   },
 
-  phraseMiss(ac) {
-    playTone(ac, { type: 'sawtooth', freq: 320, endFreq: 170, start: 0, duration: 0.22, gain: 0.1, filterFreq: 950 });
-    playTone(ac, { type: 'triangle', freq: 240, endFreq: 130, start: 0.06, duration: 0.2, gain: 0.11 });
+  phraseMiss(ac, { strikes = 1 }) {
+    playNoise(ac, { freq: 3600, endFreq: 400, duration: .08 + .04 * strikes, gain: .15 });
+    playTone(ac, { type: 'triangle', freq: 340 - 40 * strikes, endFreq: 92, duration: .18, gain: .12 });
   },
 
   phraseWin(ac) {
@@ -464,7 +516,9 @@ export const audio = {
   },
 
   setMuted(value) {
+    if (muted === Boolean(value)) return muted;
     muted = Boolean(value);
+    if (master) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, .005);
     storage.setSettings({ muted });
     return muted;
   },
@@ -476,10 +530,21 @@ export const audio = {
 
   setVolume(value) {
     const v = Math.max(0, Math.min(1, Number(value)));
+    if (v === volume) return volume;
     volume = Number.isFinite(v) ? v : 0.8;
-    if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.02);
+    if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.02);
     storage.setSettings({ volume });
     return volume;
+  },
+
+  getEffectsVolume() { return sfxVolume; },
+
+  setEffectsVolume(value) {
+    const v = Math.max(0, Math.min(1, Number(value)));
+    if (!Number.isFinite(v) || v === sfxVolume) return;
+    sfxVolume = v;
+    if (effects) effects.gain.setTargetAtTime(v, ctx.currentTime, .01);
+    storage.setSettings({ sfxVolume });
   },
 
   toggleMute() {
@@ -487,9 +552,11 @@ export const audio = {
   },
 
   unlock() {
+    if (muted) return false;
+    if (primed && ctx?.state === 'running') return true;
     const ac = ensureContext();
     if (!ac) return false;
-    if (ac.state === 'suspended') {
+    if (ac.state === 'suspended' || ac.state === 'interrupted') {
       ac.resume().catch(() => {});
     }
     // iOS Safari silent buffer kick
@@ -499,6 +566,7 @@ export const audio = {
       src.buffer = buf;
       src.connect(ac.destination);
       src.start(0);
+      primed = true;
     } catch {
       // Ignore if not yet permitted
     }
@@ -508,13 +576,17 @@ export const audio = {
   /** @param {string} name @param {object} [opts] passed to sounds that take options (e.g. pitch) */
   play(name, opts) {
     buzz(name);
-    if (muted) return;
+    if (muted || !volume || !sfxVolume) return;
     const synth = SOUNDS[name];
     if (!synth) return;
     const ac = ensureContext();
     if (!ac) return;
-    if (ac.state === 'suspended') {
+    if (ac.state === 'suspended' || ac.state === 'interrupted') {
       ac.resume().catch(() => {});
+    }
+    if (minInterval[name]) {
+      if (ac.currentTime - lastPlay.get(name) < minInterval[name]) return;
+      lastPlay.set(name, ac.currentTime);
     }
     try {
       synth(ac, opts || {});
@@ -528,7 +600,7 @@ export const audio = {
 export function getAudioGraph() {
   const ac = ensureContext();
   if (!ac) return null;
-  return { ctx: ac, master: output(ac) };
+  return { ctx: ac, master };
 }
 
 export function playSfx(name) {
