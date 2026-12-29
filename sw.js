@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v18';
+const CACHE_NAME = 'classic-arcade-v19';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -27,6 +27,22 @@ const CORE_ASSETS = [
   './icons/icon-maskable-192.png',
   './icons/icon-maskable-512.png',
   './shared/theme.css',
+  './shared/launcher.css',
+  './shared/launcher.js',
+  './icons/arcade/summit.png',
+  './icons/arcade/summit-small.png',
+  './icons/arcade/word-twister.png',
+  './icons/arcade/penguin-plunge.png',
+  './icons/arcade/hangman.png',
+  './icons/arcade/minesweeper.png',
+  './icons/arcade/iron-bastion.png',
+  './icons/arcade/five-guess.png',
+  './icons/arcade/klondike.png',
+  './icons/arcade/sudoku.png',
+  './icons/arcade/freecell.png',
+  './icons/arcade/pixel-picnic.png',
+  './icons/arcade/switchyard.png',
+  './icons/arcade/prism-break.png',
   './shared/catalogue.js',
   './shared/storage.js',
   './shared/audio.js',

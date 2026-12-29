@@ -17,9 +17,10 @@ function iconFor(muted, volume) {
 
 /**
  * @param {HTMLButtonElement} button  the header button to enhance
+ * @param {(muted:boolean, volume:number) => string} [formatIcon] optional trusted icon markup
  * @returns {{ render: () => void }}
  */
-export function attachSoundControl(button) {
+export function attachSoundControl(button, formatIcon) {
   const panel = document.createElement('div');
   panel.className = 'sound-pop';
   panel.hidden = true;
@@ -55,7 +56,7 @@ export function attachSoundControl(button) {
     const volume = audio.getVolume();
     const pct = Math.round(volume * 100);
     button.setAttribute('aria-pressed', String(!muted));
-    button.innerHTML = `<span aria-hidden="true">${iconFor(muted, volume)}</span><span class="shell-btn-label">${muted ? 'Muted' : `${pct}%`}</span>`;
+    button.innerHTML = formatIcon ? formatIcon(muted, volume) : `<span aria-hidden="true">${iconFor(muted, volume)}</span><span class="shell-btn-label">${muted ? 'Muted' : `${pct}%`}</span>`;
     range.value = String(pct);
     value.textContent = `${pct}%`;
     effects.value = Math.round(audio.getEffectsVolume() * 100);

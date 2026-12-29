@@ -39,7 +39,7 @@ function ensureContext() {
   return ctx;
 }
 
-const minInterval = { uiHover: .07, step: .055, tankShoot: .042, tankBoom: .06,
+const minInterval = { menuHover: .09, menuFilter: .045, menuLaunch: .12, uiHover: .07, step: .055, tankShoot: .042, tankBoom: .06,
   steelHit: .047, brickHit: .035, prism: .026, paddle: .042, cardReject: .1 };
 const lastPlay = new Map();
 
@@ -201,6 +201,34 @@ const SOUNDS = {
   unflag(ac) {
     playTone(ac, { type: 'triangle', freq: 850, endFreq: 470, duration: .06, gain: .11 });
   },
+  // Arcade menu. Short sweeps and clicks keep browsing quieter than launching.
+  menuHover(ac) {
+    playTone(ac, { type:'triangle', freq:900, endFreq:1190, duration:.043, gain:.035, attack:.003 });
+  },
+  menuFilter(ac) {
+    playNoise(ac, { duration:.031, freq:2100, endFreq:950, gain:.05 });
+    playTone(ac, { type:'square', freq:500, endFreq:770, duration:.086, gain:.074, filterFreq:1700, attack:.003 });
+  },
+  menuStar(ac) {
+    playTone(ac, { type:'triangle', freq:620, endFreq:1470, duration:.14, gain:.12 });
+    playTone(ac, { start:.049, freq:1530, endFreq:1570, duration:.23, gain:.087 });
+    playTone(ac, { start:.056, freq:2380, duration:.12, gain:.023 });
+  },
+  menuOpen(ac) {
+    playTone(ac, { type:'triangle', freq:300, endFreq:790, duration:.15, gain:.126 });
+    playNoise(ac, { duration:.115, freq:480, endFreq:2250, gain:.085 });
+    playTone(ac, { start:.053, type:'square', freq:850, endFreq:990, duration:.092, gain:.049, filterFreq:1670 });
+  },
+  menuClose(ac) {
+    playTone(ac, { type:'triangle', freq:620, endFreq:230, duration:.105, gain:.096 });
+    playNoise(ac, { duration:.043, freq:1550, endFreq:350, gain:.053 });
+  },
+  menuLaunch(ac) {
+    playTone(ac, { type:'square', freq:365, endFreq:1220, duration:.115, gain:.102, attack:.002, filterFreq:2050 });
+    playTone(ac, { type:'triangle', freq:185, endFreq:415, duration:.094, gain:.115, attack:.003 });
+    playNoise(ac, { duration:.037, freq:1440, gain:.081 });
+  },
+
   uiClick(ac) {
     playMarimba(ac, 523.25, 0, 0.08, 0.14);
     playTone(ac, { type: 'sine', freq: 784, endFreq: 660, start: 0, duration: 0.04, gain: 0.05 });
