@@ -2,8 +2,8 @@ import { WIDTH as W, HEIGHT as H, BW, BH, PADDLE_Y, R, paddleWidth, aim } from '
 import { mulberry32 } from '../../shared/daily.js';
 
 const tones=['#fa57a7','#ff8d62','#ffcd61','#44e5ba','#36caff','#9678ff','#e47afa'];
-const glyph={W:'↔',G:'◇',S:'Ⅲ',X:'✦'};
-const powers={W:'#60f6ff',G:'#94ffb6',S:'#edb3ff'};
+const glyph={W:'↔',G:'◇',S:'Ⅲ',X:'✦',P:'»'};
+const powers={W:'#60f6ff',G:'#94ffb6',S:'#edb3ff',P:'#ffd267'};
 function polygon(ctx,color,points) {
   ctx.fillStyle=color;
   ctx.beginPath();
@@ -217,9 +217,9 @@ export class Court {
         }
         for (let i=points.length-1;i>=0;i--) disk(ctx,points[i].x,points[i].y,5-i*.5,'#75eaff5c');
       }
-      glow(ctx,b.x,b.y,18,'#77f5ffcc');
+      glow(ctx,b.x,b.y,18,g.pierce?'#ffab34ee':'#77f5ffcc');
       disk(ctx,b.x,b.y,R+1.5,'#1b4463');
-      disk(ctx,b.x,b.y,R,'#fff');
+      disk(ctx,b.x,b.y,R,g.pierce?powers.P:'#fff');
     }
     if (this.reduced) this.particles.length=0;
     for (let i=this.particles.length-1;i>=0;i--) {

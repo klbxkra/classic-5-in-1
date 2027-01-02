@@ -155,5 +155,6 @@ Effort is relative to this codebase and assumes an offline daily, help, accessib
 | 11 · Complete | Four word-game upgrades and Pixel Picnic | The four word games reward different skills and every released picture has a unique solution |
 | 12 · Complete | Switchyard, storage efficiency, keyboard and small-screen fixes | Each par has a recorded solution, daily saves stay separate and all 11 games reopen offline |
 | 13 · Complete | Prism Break, paddle controls and collision testing | Both campaigns clear all ten arenas, daily results stay separate and touch, keyboard and offline play pass browser tests |
+| 14 · Complete | New challenges in all 12 games | Both card tours have replayable solutions. Logic exercises explain deductions. The four word games add 132 stages. Frontier and Overdrive expand arcade play. |
 
 For every release, run `node --test tests/*.test.mjs`, check [real devices](TESTING.md), test an old save and a fresh install, and update the service worker cache version when site files change. Verify the deployed game and an offline reopening. Keep the launcher and existing deep links working throughout.

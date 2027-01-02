@@ -363,42 +363,43 @@
       return m > 0 ? `${m}:${String(sec % 60).padStart(2, '0')}` : `${sec}s`;
     }
 
+    const completed = key => Object.values(storage.get(key) || {}).filter(Boolean).length;
     function gameFacts(id, s) {
       const rate = s.gamesPlayed > 0 ? `${Math.round((s.gamesWon / s.gamesPlayed) * 100)}%` : '—';
       const base = [['Played', num(s.gamesPlayed)]];
       if (id === 'word-twister') {
-        return [...base, ['Rounds cleared', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best streak', num(s.bestStreak)], ['Bonus words', num(s.extra.bonusWords)], ['Perfect racks', num(s.extra.perfectRacks)]];
+        return [...base, ['Rounds cleared', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best streak', num(s.bestStreak)], ['Bonus words', num(s.extra.bonusWords)], ['Word trail',num(storage.get('word-twister:trail'))+'/24'], ['Perfect racks', num(s.extra.perfectRacks)]];
       }
       if (id === 'penguin-plunge') {
-        return [...base, ['Phrases solved', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best streak', num(s.bestStreak)], ['Arcade wins', num(s.extra.arcadeWins)], ['Solve-its', num(s.extra.solves)]];
+        return [...base, ['Phrases solved', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best streak', num(s.bestStreak)], ['Arcade wins', num(s.extra.arcadeWins)], ['Episodes',(s.extra.episodes?.length||0)+'/26'], ['Solve-its', num(s.extra.solves)]];
       }
       if (id === 'hangman') {
-        return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Best streak', num(s.bestStreak)], ['Best score', num(s.highScore)], ['Flawless', num(s.extra.flawlessWins)]];
+        return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Best streak', num(s.bestStreak)], ['Best score', num(s.highScore)], ['Rescue',num(storage.get('hangman:rescue')?.stage)+'/32'], ['Flawless', num(s.extra.flawlessWins)]];
       }
       if (id === 'five-guess') {
         const d = Array.isArray(s.extra.dist) ? s.extra.dist : [];
         const tries = d.reduce((sum, n, i) => sum + (Number(n) || 0) * (i + 1), 0);
         const avg = s.gamesWon > 0 ? (tries / s.gamesWon).toFixed(1) : '—';
-        return [...base, ['Solved', num(s.gamesWon)], ['Win rate', rate], ['Best streak', num(s.bestStreak)], ['Average guesses', avg], ['Guesses 1–6', [0, 1, 2, 3, 4, 5].map((i) => num(d[i])).join(' · ')], ['Hard mode wins', num(s.extra.hardWins)]];
+        return [...base, ['Solved', num(s.gamesWon)], ['Win rate', rate], ['Best streak', num(s.bestStreak)], ['Average guesses', avg], ['Guesses 1–6', [0, 1, 2, 3, 4, 5].map((i) => num(d[i])).join(' · ')], ['Endgames',num(storage.get('five-guess:endgames'))+'/36'], ['Hard mode wins', num(s.extra.hardWins)]];
       }
       if (id === 'klondike') {
         return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Fastest win', fmtTime(s.bestTime)], ['Best score', num(s.highScore)], ['Fewest moves', s.extra.fewestMoves == null ? '—' : num(s.extra.fewestMoves)], ['Draw 3 wins', num(s.extra.draw3Wins)]];
       }
-      if (id === 'freecell') return [['Deals cleared',num(s.gamesWon)],['Fewest moves',s.extra?.fewest || '—']];
+      if (id === 'freecell') return [['Deals cleared',num(s.gamesWon)],['Best numbered deal',s.extra?.fewest || '—'],['Cell tour',Object.keys(s.extra.tour||{}).length+'/24'],['Tour stars',Object.values(s.extra.tour||{}).reduce((a,b)=>a+(Number(b)||0),0)+'/72']];
       if (id === 'prism-break') return [...base, ['Runs won',num(s.gamesWon)],['Campaign best',num(s.highScore)],
         ['Single ball',num(s.extra.soloBest)],['Multiball',num(s.extra.multiBest)],['Best daily',num(s.extra.dailyBest)],
-        ['Campaign progress',num(s.extra.furthest)+'/10'],['Longest chain',num(s.extra.peak)]];
-      if (id === 'switchyard') return [['Rooms cleared',(s.extra?.cleared||0)+'/20'],['Stars',(s.extra?.stars||0)+'/60']];
-      if (id === 'pixel-picnic') return [['Pictures solved',num(s.gamesWon)],['Collected',(s.extra?.collected?.length||0)+'/12']];
+        ['Campaign progress',num(s.extra.furthest)+'/10'],['Overdrive',num(s.extra.overdriveFurthest)+'/10'],['Overdrive solo',num(s.extra.overdriveSoloBest)],['Overdrive multiball',num(s.extra.overdriveMultiBest)],['Longest chain',num(s.extra.peak)]];
+      if (id === 'switchyard') return [['Rooms cleared',(s.extra?.cleared||0)+'/40'],['Stars',(s.extra?.stars||0)+'/120']];
+      if (id === 'pixel-picnic') return [['Pictures solved',num(s.gamesWon)],['Collected',(s.extra?.collected?.length||0)+'/30']];
       if (id === 'sudoku') {
         const t = s.extra.bestTimes || {};
-        return [...base, ['Solved', num(s.gamesWon)], ['Easy', fmtTime(t.easy)], ['Medium', fmtTime(t.medium)], ['Hard', fmtTime(t.hard)], ['Expert', fmtTime(t.expert)], ['Clean solves', num(s.extra.cleanWins)]];
+        return [...base, ['Solved', num(s.gamesWon)], ['Easy', fmtTime(t.easy)], ['Medium', fmtTime(t.medium)], ['Hard', fmtTime(t.hard)], ['Expert', fmtTime(t.expert)], ['Deductions',completed('sudoku:lessons')+'/36'], ['Clean solves', num(s.extra.cleanWins)]];
       }
       if (id === 'minesweeper') {
         const t = s.extra.bestTimes || {};
-        return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Beginner', fmtTime(t.beginner)], ['Intermediate', fmtTime(t.intermediate)], ['Expert', fmtTime(t.expert)]];
+        return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Logic drills',completed('minesweeper:drills')+'/24'], ['Beginner', fmtTime(t.beginner)], ['Intermediate', fmtTime(t.intermediate)], ['Expert', fmtTime(t.expert)]];
       }
-      return [...base, ['Sectors cleared', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best run', `${num(s.bestStreak)} sectors`], ['Furthest', `Sector ${Number(s.extra.highestSector) || 1}`], ['Campaign wins', num(s.extra.campaignClears)]];
+      return [...base, ['Sectors cleared', num(s.gamesWon)], ['Best score', num(s.highScore)], ['Best run', `${num(s.bestStreak)} sectors`], ['Furthest', `Sector ${Number(s.extra.highestSector) || 1}`], ['Campaign wins', num(s.extra.campaignClears)], ['Frontier wins', num(s.extra.frontierClears)]];
     }
 
     function awardItem(a) {

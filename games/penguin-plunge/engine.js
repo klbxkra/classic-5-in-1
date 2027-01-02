@@ -10,6 +10,23 @@ export const ARCADE_TROPHY_BONUS = 1000;
 export const SOLVE_BONUS = 200;
 export const MAX_CUSTOM_PHRASE_LENGTH = 40;
 
+// These stories use a shared score as a purse until the three-pick finale.
+const marketStories = {
+  Bazaar: ['BRASS BELL', 'SILK AND SPICE', 'A RUG THAT HOVERS', 'HOLD ON TO THE TASSELS', 'A VIEW ABOVE THE MARKET'],
+  Cinema: ['FILM REEL', 'THE HOUSE LIGHTS DIM', 'A SHADOW ON THE SCREEN', 'THE HERO TAKES A BOW', 'A MYSTERY AFTER THE CREDITS'],
+  Quarry: ['PICK AXE', 'A GLINT OF GOLD', 'A SUDDEN RUMBLE', 'A RIDE IN A MINE CART', 'A POCKET FULL OF PEBBLES'],
+  Fairground: ['STRIPED BOOTH', 'THREE RINGS TO THROW', 'A BOTTLE STARTS TO TIP', 'ONE LAST CHANCE', 'A BEAR BIGGER THAN THE CAR'],
+  Regatta: ['SAIL CLOTH', 'THE STARTING HORN', 'A TANGLE OF ROPES', 'A BREEZE FROM THE EAST', 'THE LITTLE BOAT TAKES THE LEAD'],
+  Carnival: ['MASK SHOP', 'FEATHERS AND BELLS', 'A TAILOR WITH A SECRET', 'THE MIRROR WINKS BACK', 'A FOX IN A VELVET SUIT'],
+  Balloon: ['GAS BURNER', 'A WICKER BASKET', 'UP THROUGH THE MIST', 'A FLOCK OF WILD GEESE', 'A LANDING IN A HAYSTACK'],
+  Orchard: ['FRUIT STALL', 'A BUSHEL OF APPLES', 'THE CART ROLLS AWAY', 'A CHASE DOWN THE HILL', 'FRESH CIDER FOR THE VILLAGE'],
+};
+export const VOWEL_COST = 100;
+export const isMarket = name => Object.hasOwn(marketStories, name);
+export function vowelCost(state, letter) {
+  return isMarket(state.episode) && !finale(state) && /^[AEIOU]$/.test(letter) ? VOWEL_COST : 0;
+}
+
 export const episodes = {
   Harbor: ['TIDAL POOLS','PUFFIN PATROL','LANTERNS ON THE PIER','A SEAL STOLE MY MAP','THE LAST FERRY HOME'],
   Orbit: ['MOON DUST','SATURN AT SUNRISE','A TELESCOPE ON ICE','COMET WITH A CURL','CONSTELLATIONS OVER THE BAY'],
@@ -28,6 +45,7 @@ export const episodes = {
   Circus: ['RED NOSE', 'THE HIGH WIRE', 'A WOBBLE IN THE AIR', 'A LEAP INTO THE NET', 'A BOW AND A ROAR OF CHEERS'],
   River: ['WOODEN RAFT', 'A SLOW CURRENT', 'ROCKS IN THE RAPIDS', 'PADDLE FOR THE BANK', 'A PICNIC AROUND THE BEND'],
   Workshop: ['LOOSE BOLT', 'A WHEEL FALLS OFF', 'THE WRONG SIZE WRENCH', 'A LITTLE HELP FROM DAD', 'BACK ON THE ROAD AGAIN'],
+  ...marketStories,
   Aurora: ['COLD NIGHT', 'A STREAK OF GREEN', 'CURTAINS OF LIGHT', 'THE WHOLE SKY GLOWS', 'DANCING UNDER THE NORTHERN LIGHTS'],
 };
 export function episodePhrase(name, round) {
@@ -277,13 +295,17 @@ export function guessLetter(state, rawLetter) {
     };
   }
 
+  const cost = vowelCost(state, letter);
+  if (cost > state.score) return {state, result: {valid: false, reason: 'funds', letter}};
+  if (cost) state = {...state, score: state.score - cost};
+
   const guessedLetters = [...state.guessedLetters, letter];
   const occurrences = countLetterOccurrences(state.currentPhrase.phrase, letter);
 
   if (occurrences > 0) {
     const correctLetters = [...state.correctLetters, letter];
     const multiplier = getStreakMultiplier(state.streak);
-    const pointsEarned = Math.round(occurrences * BASE_LETTER_POINTS * multiplier);
+    const pointsEarned = cost ? 0 : Math.round(occurrences * BASE_LETTER_POINTS * multiplier);
 
     const uniqueLetters = getUniqueLetters(state.currentPhrase.phrase);
     const allSolved = uniqueLetters.every((ch) => correctLetters.includes(ch));

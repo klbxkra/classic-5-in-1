@@ -22,6 +22,7 @@ const HELP_HTML = `
     <p><strong>Local co-op</strong> on campaign sectors adds a tank. Teal uses WASD and Space, gold uses arrows and /. Two controllers work too. Tanks block one another. Friendly shells pass through teammates and can destroy your Core. Share lives, score and upgrades. Losing a tank resets both weapons.</p>
     <h4>Threats and medals</h4>
     <p>Red raiders race for the Core. Violet heavies cut through brick. Orange gunners hunt the nearest player. Siege pierces steel in sector 10, Viper fires pairs in 15, and Titan fires faster at half health in 20.</p>
+    <p>In the Frontier, Sentinel (25) and Tempest (30) block four head-on hits with cyan plates. Flank them or use tier four to bypass the plates. At half health Tempest starts hunting you and firing pairs.</p>
     <p>Earn Cover for keeping the fortress intact, Survival for losing no tanks and Speed for finishing within 75 seconds. Collect medals over multiple clears on each difficulty. Blitz sends the next tank in almost twice as fast.</p>
     <h4>Terrain</h4>
     <ul>
@@ -35,7 +36,7 @@ const HELP_HTML = `
     </ul>
     <h4>Campaign</h4>
     <ul>
-      <li>Sectors 1–10 are open from the start; 11–20 unlock as you reach them. Bosses guard sectors 10, 15 and 20.</li>
+      <li>Sectors 1–10 are open from the start. Unlock 11–20 as you reach them and 21–30 in the Frontier after defeating Titan.</li>
       <li><strong>Continue</strong> starts from the furthest sector you've reached; <strong>Retry Sector</strong> replays the one you lost.</li>
       <li><strong>Difficulty:</strong> Easy = 5 lives and calmer enemies, Hard = 2 lives and faster, sharper enemies.</li>
       <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared sector a day on Normal. Clear it to keep your streak and share your result.</li>
@@ -74,13 +75,16 @@ let customLayout = sharedCode ? decodeSectorCode(sharedCode) : null;
 
 // Opened as ?daily: today's shared sector (3-20) on Normal
 let daily = createDailySession('iron-bastion', 'Iron Bastion');
-const dailyStage = daily ? 3 + Math.floor(daily.rng() * (STAGES.length - 2)) : 0;
+const dailyStage = daily ? 3 + Math.floor(daily.rng() * 18) : 0;
 let dailyInBattle = false;
 
 /** Furthest sector reached in the campaign (sectors 1-10 are always open). */
 function highestSector() {
   const s = storage.getGameStats('iron-bastion');
-  return Math.max(1, Math.min(STAGES.length, Number(s.extra?.highestSector) || 1));
+  // Previous builds wrapped from 20 to 1. A team victory also stores a medal entry.
+  const titanCleared = s.extra?.campaignClears > 0 ||
+    Object.keys(s.extra?.medals || {}).some(key => key.endsWith('-20'));
+  return Math.max(titanCleared ? 21 : 1, Math.min(STAGES.length, Number(s.extra?.highestSector) || 1));
 }
 
 function unlockedSectors() {
@@ -90,7 +94,8 @@ function unlockedSectors() {
 function noteSectorReached() {
   // A daily sector can be one you haven't unlocked yet; it doesn't count as reached
   if (engine.customLayout || dailyInBattle) return;
-  if (engine.stage > highestSector()) {
+  const reached = storage.getGameStats('iron-bastion').extra?.highestSector || 1;
+  if (engine.stage > reached) {
     storage.updateGameStats('iron-bastion', { extra: { highestSector: engine.stage } });
   }
 }
@@ -187,12 +192,14 @@ function persistStats(wonStage = false) {
     storage.updateGameStats('iron-bastion', { extra });
     return;
   }
-  const finale = wonStage && !dailyInBattle && engine.stage >= STAGES.length;
+  const titan = wonStage && !dailyInBattle && engine.stage === 20;
+  const finale = wonStage && !dailyInBattle && engine.stage === STAGES.length;
   storage.updateGameStats('iron-bastion', {
     highScore: Math.max(current.highScore || 0, engine.highScore, engine.score),
     gamesWon: (current.gamesWon || 0) + (wonStage ? 1 : 0),
     bestStreak: Math.max(current.bestStreak || 0, engine.stagesCleared),
-    extra: { ...extra, campaignClears: (current.extra?.campaignClears || 0) + (finale ? 1 : 0) },
+    extra: { ...extra, campaignClears: (current.extra?.campaignClears || 0) + Number(titan),
+      frontierClears: (current.extra?.frontierClears || 0) + Number(finale) },
   });
 }
 
@@ -262,7 +269,7 @@ function updateTitleMeta() {
     const earned = stats.extra?.medals?.[medalKey(engine.selectedStage)] || [];
     els.titleNote.hidden = false;
     const hint = team ? 'P1 WASD + Space · P2 arrows + Slash'
-      : ['Stop red raiders', 'Violet heavies breach brick', 'Orange gunners hunt you'][engine.selectedStage - 1]
+      : meta.hint || ['Stop red raiders', 'Violet heavies breach brick', 'Orange gunners hunt you'][engine.selectedStage - 1]
         || (meta.boss ? meta.wave.at(-1).toUpperCase() : 'Protect the Core');
     els.titleNote.textContent = `${hint} · ${earned.length ? earned.join(' · ') : '0/3 medals'}`;
     const furthest = highestSector();
@@ -335,7 +342,7 @@ function syncHud() {
   const danger = engine.enemies.some(e => e.y >= 144 && Math.abs(e.x - 96) < 42)
     || engine.bullets.some(b => b.owner === 'enemy' && b.dir === 'down' && b.y >= 130 && Math.abs(b.x - 102) < 10);
   const key = [snap.score, snap.highScore, snap.lives, snap.playerTier, snap.stage, snap.phase,
-    snap.remainingEnemies, ...shields, danger, Math.ceil(snap.freezeTimer), Math.ceil(snap.fortifyTimer), snap.boss?.hp].join(',');
+    snap.remainingEnemies, ...shields, danger, Math.ceil(snap.freezeTimer), Math.ceil(snap.fortifyTimer), snap.boss?.hp, snap.boss?.plates].join(',');
   if (hudKey === key) return;
   hudKey = key;
   els.hudScore.textContent = String(snap.score);
@@ -364,7 +371,10 @@ function syncHud() {
   // Active power-up status chips
   const chips = [];
   if (danger) chips.push('<span class="bc-status-chip danger">CORE AT RISK</span>');
-  if (snap.boss) chips.push(`<span class="bc-status-chip">${snap.boss.type.toUpperCase()} ${snap.boss.hp} HP</span>`);
+  if (snap.boss) {
+    const { type, hp, plates } = snap.boss;
+    chips.push(`<span class="bc-status-chip">${type.toUpperCase()} ${hp} HP${plates ? ' · ' + plates + ' PLATES' : ''}</span>`);
+  }
   shields.forEach((sec, i) => {
     if (sec) chips.push(`<span class="bc-status-chip freeze">${engine.coop ? 'P' + (i + 1) : 'SHIELD'} ◇ ${sec}s</span>`);
   });

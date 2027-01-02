@@ -382,6 +382,59 @@ export function nextStep(grid) {
   }
 }
 
+// Each candidate list describes all remaining squares in a unit. The first
+// list entry is the target before we rotate the squares and rename the digits.
+const exercises = [
+  ['Hidden single', ['124','12','23','13'], 4],
+  ['Naked pair', ['123','12','12','345','345'], 3],
+  ['Naked triple', ['1234','12','23','13','456','456'], 4],
+  ['Hidden pair', ['123','124','34','45','35'], 3],
+  ['Hidden triple', ['124','235','136','45','56','46'], 4],
+];
+
+export const lessons = exercises.flatMap(([name, pattern, result], technique) =>
+  Array.from({length:6}, (_,round) => {
+    const digit = n => String(1 + (Number(n)*[1,2,4,5,7,8][round] + technique + round) % 9);
+    const cells = pattern.map(cell => [...cell].map(digit).sort().join(''));
+    const focus = cells.shift();
+    if (round%2) {
+      const pair = [7,8].map(digit).sort().join('');
+      cells.splice(round%cells.length, 0, pair);
+      cells.unshift(pair);
+    }
+    if (round>=3) cells.reverse();
+    const target = (round*3 + technique + Math.floor(round/2)) % (cells.length+1);
+    cells.splice(target, 0, focus);
+    const answer = digit(result);
+    const remove = technique >= 3;
+    const group = [1,2,3].slice(0, result-1).map(digit).sort().join(', ');
+    const why = technique === 0 ? 'Only the outlined cell allows ' + answer + '.' :
+      remove ? group + ' can occur only in the same ' + (result-1) + ' cells. Remove ' + answer + ' from the outlined cell.' :
+      group + ' are reserved by the other ' + (result-1) + ' cells that allow only those digits. That leaves ' + answer + '.';
+    const unit = ['row','column','box'][round%3];
+    return { name, cells, target, answer, remove, why, choices:[...cells[target]],
+      prompt:'All open cells in one ' + unit + ' are shown. Which digit ' +
+        (remove ? 'can you eliminate from' : 'must go in') + ' the outlined cell?' };
+  }));
+
+for (let i=0; i<6; i++) {
+  const row = i<3;
+  const start = i%3*3 + 1;
+  const line = row ? 'Row' : 'Column';
+  const offset = (i*2+1)%3;
+  const answer = line + ' ' + (start + offset);
+  const number = [7,2,5,4,9,3][i];
+  const box = row ? (start + i%3) : (i%3 + 1 + ((i+1)%3)*3);
+  const square = Array.from({length:9}, (_,n) => {
+    const r = Math.floor(n/3), c = n%3;
+    return (row ? r : c) === offset && (row ? c : r) !== i%3 ? number : null;
+  });
+  lessons.push({ name:'Locked candidates', square, answer, choices:[0,1,2].map(n => line + ' ' + (start+n)),
+    prompt:'Box ' + box + ' spans ' + line.toLowerCase() + 's ' + start + '–' + (start+2) +
+      '. Only the marked cells can hold ' + number + '. Where outside the box can you cross it off?',
+    why:answer + ' must use its ' + number + ' inside box ' + box + '.' });
+}
+
 export class SudokuGame {
   /** @param {{puzzle:number[], solution?:number[], difficulty?:string, mistakeLimit?:number}} opts mistakeLimit 0 = none */
   constructor({ puzzle, solution, difficulty = 'medium', mistakeLimit = 0 }) {

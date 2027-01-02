@@ -2,13 +2,14 @@ import { audio } from '../../shared/audio.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { storage } from '../../shared/storage.js';
 import { createDailySession, finishDaily, showDailyDialog, leaveDailyUrl } from '../../shared/daily-ui.js';
-import { gallery, clue } from './engine.js';
+import { gallery, clue, lineHint, dailyPicture } from './engine.js';
 
 const id='pixel-picnic';
 initGameShell({id,title:'Pixel Picnic',accent:'#fcd34d',subtitle:'Picture logic',helpHtml:`
 <p>Numbers describe solid runs in order, separated by at least one gap. A clue of 2 1 means two filled squares, a gap, then a single square. Zero means leave the line empty.</p>
 <p>Press and drag to paint. Mark gaps with Cross or right-click. Repeat a mark to erase it. Undo reverses an entire stroke. A crossed-out clue matches your current line. Check both directions.</p>
-<p>Arrow keys move, Space uses your tool, X crosses, U undoes and R redoes. Complete pictures to collect them. Each puzzle saves separately.</p>`});
+<p>Hint (H) checks possible patterns against your marks. An outlined line means no pattern fits. A single outlined square has the same answer in every pattern for that line, assuming your marks are right. The daily has no hints.</p>
+<p>Arrow keys move, Space uses your tool, X crosses, U undoes and R redoes. Collect all 30 pictures. Each puzzle saves separately.</p>`});
 const $=id=>document.getElementById(id);
 const grid=$('grid'), menu=document.querySelector('dialog');
 let daily=createDailySession(id,'Pixel Picnic');
@@ -31,6 +32,7 @@ function start(index, reset=false) {
   done=resume && saved.done;
   stroke=null;
   $('album').disabled=Boolean(daily);
+  $('hint').hidden=Boolean(daily);
   grid.style.setProperty('--ink',puzzle.color);
   grid.style.gridTemplateColumns='2.1fr repeat('+n+',1fr)';
   grid.style.gridTemplateRows='2.1fr repeat('+n+',1fr)';
@@ -72,7 +74,9 @@ function render(cue) {
   }
   $('name').textContent=done ? puzzle.name : (daily?'Daily #'+daily.number:'Picture '+(puzzle.id+1));
   $('info').textContent=done ? 'Collected! Open Album to play another picture.' : 'Drag to mark a run. Leave a gap between runs.';
+  $('hint').disabled=!!done;
   $('undo').disabled=!past.length || done;
+  grid.querySelectorAll('.hint').forEach(el=>el.classList.remove('hint'));
   $('redo').disabled=!future.length || done;
   $('reset').disabled=Boolean(done && daily);
   cells.forEach((b,i)=>{
@@ -153,6 +157,15 @@ function travel(from,to) {
   board=from.pop();
   render(from===past?'undo':'redo');save();
 }
+$('hint').onclick=()=>{
+  if (done || stroke || daily) return;
+  const hint=lineHint(puzzle,board);
+  grid.querySelectorAll('.hint').forEach(el=>el.classList.remove('hint'));
+  $('info').textContent=hint?.reason || 'No forced square on a single line. Compare crossing runs.';
+  if (!hint) return;
+  for (const i of hint.line||[hint.index]) cells[i].classList.add('hint');
+  audio.play('hint');
+};
 $('undo').onclick=()=>travel(past,future);
 $('redo').onclick=()=>travel(future,past);
 $('reset').onclick=()=>{ if (done || confirm('Clear every mark on this picture?')) start(puzzle.id,true); };
@@ -162,6 +175,7 @@ for (const name of ['fill','cross']) $(name).onclick=()=>{
 };
 window.addEventListener('keydown',e=>{
   if (menu.open || isHelpOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key==='h' && !e.repeat) $('hint').click();
   if (e.key==='r') $('redo').click();
   if (e.key==='u') $('undo').click();
   if (!grid.contains(e.target)) return;
@@ -176,6 +190,7 @@ window.addEventListener('keydown',e=>{
 });
 $('album').onclick=()=>{
   const earned=storage.getGameStats(id).extra?.collected || [];
+  menu.querySelector('h2').textContent='Album · '+earned.length+'/'+gallery.length;
   $('list').replaceChildren(...gallery.map(p=>{
     const b=document.createElement('button');
     const art=[...p.picture].map((v,i)=>v==='1' ? '<rect width="1" height="1" x="'+(i%p.size)+'" y="'+Math.floor(i/p.size)+'"/>' : '').join('');
@@ -188,5 +203,5 @@ $('album').onclick=()=>{
 };
 function free() { daily=null;leaveDailyUrl();start(storage.get(id+':current')?.id??0); }
 if (daily?.existing) { const session=daily;free();showDailyDialog(session); }
-else if (daily) start((daily.number-1)%gallery.length);
+else if (daily) start(dailyPicture(daily.number));
 else free();

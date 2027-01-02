@@ -63,6 +63,7 @@ export class KlondikeGame {
     this.moves = 0;
     this.passes = 0; // times the waste went back into the stock
     this.firstFlips = 0;
+    this.challengeStats = { run: 0, home: 0, draws: 0 };
     this.fan = 0; // waste cards still showing from the last draw (Draw 3 fans these out)
     this.undos = 0;
     this.hints = 0;
@@ -91,6 +92,7 @@ export class KlondikeGame {
       score: this.score,
       passes: this.passes,
       firstFlips: this.firstFlips,
+      challengeStats: { ...this.challengeStats },
       fan: this.fan,
     });
   }
@@ -114,6 +116,7 @@ export class KlondikeGame {
     this.moves += 1; // Rewinding never improves a move record.
     this.passes = s.passes;
     this.firstFlips = s.firstFlips || 0;
+    this.challengeStats = s.challengeStats ?? { run: 0, home: 0, draws: 0 };
     this.fan = s.fan ?? Math.min(this.drawCount, this.waste.length);
     return { ok: true };
   }
@@ -148,6 +151,7 @@ export class KlondikeGame {
     if (this.status !== 'playing' || !this.canDraw()) return { ok: false };
     this.remember();
     if (this.stock.length === 0) {
+      if (!this.passes) this.challengeStats.home = this.foundationCount();
       this.stock = this.waste.slice().reverse();
       this.waste = [];
       this.fan = 0;
@@ -156,6 +160,7 @@ export class KlondikeGame {
       this.moves += 1;
       return { ok: true, recycled: true };
     }
+    this.challengeStats.draws++;
     const n = Math.min(this.drawCount, this.stock.length);
     for (let i = 0; i < n; i++) this.waste.push(this.stock.pop());
     this.fan = n;
@@ -214,6 +219,7 @@ export class KlondikeGame {
     if (!this.canMove(src, dest)) return { ok: false };
     this.remember(auto);
     const cards = this.cardsAt(src);
+    this.challengeStats.run = Math.max(this.challengeStats.run, cards.length);
     // Take the cards off the source
     if (src.pile === 'waste') {
       this.waste.pop();
@@ -340,6 +346,7 @@ export class KlondikeGame {
       moves: this.moves,
       passes: this.passes,
       firstFlips: this.firstFlips,
+      challengeStats: { ...this.challengeStats },
       fan: this.fan,
       undos: this.undos,
       hints: this.hints,
@@ -359,6 +366,7 @@ export class KlondikeGame {
     g.moves = Number(data.moves) || 0;
     g.passes = Number(data.passes) || 0;
     g.firstFlips = Number(data.firstFlips) || 0;
+    Object.assign(g.challengeStats, data.challengeStats);
     g.fan = Number.isFinite(data.fan) ? data.fan : Math.min(g.drawCount, g.waste.length);
     g.undos = Number(data.undos) || 0;
     g.hints = Number(data.hints) || 0;

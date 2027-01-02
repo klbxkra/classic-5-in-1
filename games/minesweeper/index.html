@@ -35,7 +35,7 @@
         <span class="ms-meta-pill" id="ms-best-time">Best: --</span>
         <button type="button" class="ms-meta-btn" id="ms-noguess-btn" aria-pressed="false" title="Only deal boards that can be solved by logic, with no 50/50 guesses">No-guess: Off</button>
         <button class="ms-meta-btn" id="ms-coach">Coach</button>
-        <button type="button" class="ms-meta-btn" id="ms-stats-btn">Stats</button>
+        <button type="button" class="ms-meta-btn" id="ms-stats-btn">Stats &amp; drills</button>
       </div>
     </section>
 
@@ -46,6 +46,15 @@
         <h2 id="ms-stats-title">Your Minesweeper stats</h2>
         <button type="button" class="ms-meta-btn" id="ms-stats-close">Close</button>
       </div>
+      <section class="ms-drills">
+        <label>Flag drills <select id="ms-drill"></select></label>
+        <span id="ms-progress"></span>
+        <p>Flag mines in the top row. Each number counts mines directly above and diagonally above it. A dash hides a clue.</p>
+        <div id="ms-strip"></div>
+        <p id="ms-feedback" role="status"></p>
+        <button type="button" class="ms-meta-btn" id="ms-check">Check flags</button>
+        <button type="button" class="ms-meta-btn" id="ms-next">Next drill</button>
+      </section>
       <div id="ms-stats-body"></div>
     </dialog>
 

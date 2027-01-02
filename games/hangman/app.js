@@ -2,7 +2,7 @@ import { audio } from '../../shared/audio.js';
 import { storage } from '../../shared/storage.js';
 import { initGameShell } from '../../shared/shell.js';
 import { CATEGORIES, pickDailyWord } from './words.js';
-import { HangmanEngine, MAX_STRIKES, STRIKE_PARTS } from './engine.js';
+import { HangmanEngine, MAX_STRIKES, STRIKE_PARTS, RESCUE_COUNT, rescueProgress } from './engine.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { blocks } from '../../shared/share.js';
 
@@ -20,6 +20,7 @@ const HELP_HTML = `
   <ul>
     <li><strong>6 Strikes:</strong> Head → Torso → Left Arm → Right Arm → Left Leg → Right Leg.</li>
     <li><strong>Hints:</strong> Tap <strong>Hint</strong> to reveal one unguessed letter (up to 2 per word, -25 pts each).</li>
+    <li><strong>Rescue:</strong> Clear four words in each location with six shared lives and no hints. Each solve restores one life. Lose the last life and retry that location. Progress saves automatically.</li>
     <li>Choose Category ladder to clear a word from each category in order. Completed stages are saved. A loss resets the climb. Solve risks two strikes on a wrong word. Two players alternate setting words, with the first to three taking the match.</li>
     <li><strong>Daily:</strong> Open <em>Daily</em> from the menu for one shared word a day (medium difficulty). Share your result and keep your streak going.</li>
     <li><strong>2-Player Pass &amp; Play:</strong> Switch to <em>2-Player</em>, enter a secret word (masked by default) and an optional clue, then hand the device to Player 2.</li>
@@ -52,6 +53,28 @@ const soloEngine = new HangmanEngine({
 });
 
 let engine = soloEngine;
+const rescueEngine = new HangmanEngine();
+const rescueKey = 'hangman:rescue';
+const rescueOption = new Option('Rescue', 'rescue');
+let rescueStage = 0;
+function readRescue() {
+  const p = storage.get(rescueKey);
+  return Number.isInteger(p?.stage) && p.stage >= 0 && p.stage <= RESCUE_COUNT
+    && Number.isInteger(p.strikes) && p.strikes >= 0 && p.strikes < MAX_STRIKES
+    ? p : {stage: 0, strikes: 0};
+}
+function labelRescue({stage}) {
+  rescueOption.textContent = `Rescue · ${stage}/${RESCUE_COUNT}`;
+}
+function saveRescue() {
+  const progress = rescueProgress(rescueStage, engine.strikes, engine.status);
+  if (engine.status === 'playing') {
+    progress.letters = [...engine.guessedLetters].join('');
+    progress.bets = [...engine.bets];
+  }
+  storage.set(rescueKey, progress);
+  labelRescue(progress);
+}
 const pass = document.getElementById('hm-pass');
 const bet = document.getElementById('hm-bet');
 let scores=[0,0], setter=0, step=0;
@@ -75,6 +98,7 @@ bet.onclick=()=>{
   const result=engine.bet(value);
   if (!result.accepted) return;
   if (engine.status!=='playing') persistRoundResult(result.correct);
+  else if (engine === rescueEngine) saveRescue();
   audio.play(result.correct ? 'win' : engine.status === 'lost' ? 'lose' : 'chalkWrong');
   if (!result.correct) triggerBoardShake();
   render();
@@ -142,6 +166,8 @@ function initUI() {
   }
 
   els.categorySelect.add(new Option(ladderLabel(),'ladder'));
+  labelRescue(readRescue());
+  els.categorySelect.add(rescueOption);
 
   // Build 6 life indicator dots
   els.livesDots.innerHTML = '';
@@ -172,6 +198,7 @@ function initUI() {
 }
 
 function persistRoundResult(won) {
+  if (engine === rescueEngine) return saveRescue();
   if (engine.mode==='two-player') {
     scores[won ? 1-setter : setter]++;
     return;
@@ -236,6 +263,7 @@ function handleGuess(letter) {
     triggerBoardShake();
   }
 
+  if (engine === rescueEngine && result.status === 'playing') saveRescue();
   if (result.status === 'won') {
     audio.play('win');
     persistRoundResult(true);
@@ -268,6 +296,15 @@ function startSoloRound() {
     leaveDailyUrl();
   }
   els.p1Word.value = els.p1Clue.value = '';
+  if (els.categorySelect.value === 'rescue') {
+    engine = rescueEngine;
+    const saved = readRescue();
+    rescueStage = saved.stage % RESCUE_COUNT;
+    engine.startRescue({...saved, stage: rescueStage});
+    showPlayView('solo');
+    render();
+    return;
+  }
   engine=soloEngine;
   if (step>=ladder.length) step=0;
   showPlayView('solo');
@@ -398,6 +435,10 @@ window.addEventListener('classic5in1:settings', refit);
 function render() {
   const state = engine.getState();
 
+  const rescue = engine === rescueEngine;
+  els.newWordBtn.disabled = rescue;
+  for (const btn of els.diffButtons) btn.disabled = rescue;
+
   // Stats
   els.score.textContent = String(state.score);
   els.streak.textContent = String(state.streak);
@@ -425,7 +466,7 @@ function render() {
     els.displayCategory.textContent=state.displayCategory+' · '+step+'/'+ladder.length+' cleared';
   }
   els.displayDiff.textContent =
-    daily ? 'Daily' : state.mode === 'two-player' ? 'P'+(2-setter)+' guesses' : state.difficulty;
+    rescue ? `${rescueStage + 1}/${RESCUE_COUNT}` : daily ? 'Daily' : state.mode === 'two-player' ? 'P'+(2-setter)+' guesses' : state.difficulty;
   els.livesText.textContent = `${state.remainingLives}/${state.maxStrikes}`;
 
   const dots = els.livesDots.children;
@@ -462,7 +503,8 @@ function render() {
   }
 
   // Hint button
-  els.hintLabel.textContent = `Hint (${state.hintsRemaining})`;
+  els.hintLabel.textContent = rescue ? 'Shared lives · +1/win' : `Hint (${state.hintsRemaining})`;
+  els.hintBtn.querySelector('.hm-hint-cost').hidden = rescue;
   els.hintBtn.disabled =
     state.status !== 'playing' || state.hintsRemaining <= 0;
 
@@ -496,6 +538,19 @@ function render() {
       els.resultTitle.textContent='Ladder complete!';
       els.resultSub.textContent='All '+step+' categories cleared.';
       els.nextBtn.textContent='Climb again';
+    }
+    if (rescue) {
+      if (state.status === 'lost') {
+        els.nextBtn.textContent = 'Retry location';
+      } else if (rescueStage + 1 === RESCUE_COUNT) {
+        els.resultTitle.textContent = 'All rescues complete!';
+        els.nextBtn.textContent = 'Play again';
+      } else if (rescueStage % 4 === 3) {
+        els.resultSub.textContent = 'Location cleared! Lives fully restored.';
+        els.nextBtn.textContent = 'Next location';
+      } else {
+        els.resultSub.textContent = `Next word starts with ${Math.min(state.remainingLives + 1, MAX_STRIKES)} lives.`;
+      }
     }
     if (state.mode==='two-player' && matchOver()) {
       els.resultTitle.textContent='Player '+(scores.indexOf(3)+1)+' wins · '+scores.join(' – ');

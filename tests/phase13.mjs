@@ -137,6 +137,30 @@ await playtest(async ({page,visit,base,read,errors})=>{
   assert.equal((await read('stats:'+id)).highScore,stats.highScore);
   console.log('Seeded daily, campaign records, arena transitions, loss and retry passed');
 
+  await page.click('#choose');
+  assert.equal(await page.locator('[data-arena]').count(),20);
+  await page.check('#multi');
+  await page.click('#overdrive');
+  assert.equal(await page.innerText('#arena'),'Borealis');
+  assert.equal((await read(current)).state.overdrive,true);
+  assert.ok(await page.isVisible('#pierce'));
+  await page.click('#choose');
+  await page.click('[data-arena="19"]');
+  assert.equal(await page.innerText('#arena'),'Supernova');
+  await page.click('#choose');
+  await page.click('#return');
+  assert.equal(await page.innerText('#arena'),'Borealis');
+  await replace(current,lastHit({overdrive:true},9));
+  await page.click('#action');
+  await phase('won');
+  const frontier=(await read('stats:'+id)).extra;
+  assert.equal(frontier.overdriveFurthest,10);
+  assert.ok(frontier.overdriveMultiBest>25000);
+  assert.equal(frontier.soloBest,stats.extra.soloBest);
+  await page.click('#action');
+  assert.equal(await page.innerText('#arena'),'Borealis');
+  console.log('Overdrive retry, separate records and all practice options passed');
+
   await page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.active),null,{timeout:45000});
   await page.context().setOffline(true);
   await visit(id);

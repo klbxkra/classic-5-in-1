@@ -4,7 +4,7 @@ import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { shareText } from '../../shared/share.js';
 import { showToast } from '../../shared/toast.js';
-import { FiveGuessGame, dailyAnswer, ANSWER_LIST, tourProgress, tourAnswer, WORD_LENGTH, MAX_GUESSES } from './engine.js';
+import { FiveGuessGame, ENDGAMES, startEndgame, dailyAnswer, ANSWER_LIST, tourProgress, tourAnswer, WORD_LENGTH, MAX_GUESSES } from './engine.js';
 
 const GAME_ID = 'five-guess';
 
@@ -15,6 +15,7 @@ const HELP_HTML = `
     <li><span class="fg-help-tile is-hit">B</span> <strong>Blue:</strong> right letter in the right spot.</li>
     <li><span class="fg-help-tile is-near">O</span> <strong>Orange with a dot:</strong> the word has this letter, in another spot.</li>
     <li><span class="fg-help-tile is-miss">X</span> <strong>Grey:</strong> the letter isn't in the word (or not that many times).</li>
+    <li><strong>Endgames</strong> — In free play open Review to try 36 deduction stages. Read the first four rows and solve in two guesses. A miss lets you retry. New word becomes Back to return to free play.</li>
     <li><strong>Word tour</strong> — Solve three different free-play words per stage. Each win adds a word, even in Strict practice. Open Review to see your collection. Misses can turn up again.</li>
     <li><strong>Hard mode:</strong> letters you've found must be used in every later guess, and blue letters stay where they are. Switch it on before your first guess.</li>
     <li><strong>New word:</strong> starting a new word part-way through counts as a loss for your streak.</li>
@@ -69,6 +70,32 @@ const collected = new Set(Array.isArray(savedTour) ? savedTour : []);
 const answers = new Set(ANSWER_LIST);
 for (const w of collected) if (!answers.has(w)) collected.delete(w);
 
+const endgameKey = 'five-guess:endgames';
+const endgameButton = document.getElementById('fg-endgame');
+let exercise = null;
+let parked = null;
+function endgameCount() {
+  const n = storage.get(endgameKey, 0);
+  return Number.isInteger(n) && n >= 0 && n <= ENDGAMES.length ? n : 0;
+}
+function beginExercise(index) {
+  if (daily || busy) return;
+  if (!parked) parked = {game, typed};
+  exercise = index;
+  game = startEndgame(index);
+  typed = '';
+  review.close();
+  renderAll();
+  say(`Endgame ${index+1}/${ENDGAMES.length} · Two tries`, 0);
+}
+function exitExercise() {
+  ({game, typed} = parked);
+  parked = exercise = null;
+  say('', 0);
+  renderAll();
+}
+endgameButton.onclick = () => beginExercise(endgameCount() % ENDGAMES.length);
+
 function showTour() {
   const { stage, stages, count, total, filled, goal } = tourProgress(collected);
   const label = count === total ? 'Tour complete' : `Stage ${stage} of ${stages}`;
@@ -79,7 +106,12 @@ function showTour() {
 const strict = document.getElementById('fg-strict');
 const review = document.getElementById('fg-analysis');
 document.getElementById('fg-review').onclick = () => {
+  if (busy) return;
   showTour();
+  document.getElementById('fg-endgame-panel').hidden = Boolean(daily || parked);
+  const cleared = endgameCount();
+  endgameButton.textContent = cleared === ENDGAMES.length ? 'All solved · Replay' :
+    `Play endgame ${cleared + 1} / ${ENDGAMES.length}`;
   review.querySelector('div').replaceChildren(...game.review().map(text=>{
     const p=document.createElement('p'); p.textContent=text; return p;
   }));
@@ -111,6 +143,7 @@ function getStats() {
 }
 
 function saveProgress() {
+  if (parked) return;
   if (!game) return;
   if (daily) storage.set('five-guess:daily', { key: daily.key, game: game.toJSON() });
   else storage.set('five-guess:current', { ...game.toJSON(), updated:Date.now() });
@@ -263,6 +296,7 @@ function renderKeyboard() {
 function renderResult() {
   const over = game.status !== 'playing';
   els.result.hidden = !over;
+  els.newBtn.textContent = parked ? 'Back' : 'New word';
   els.newBtn.disabled = Boolean(daily) && !over;
   strict.hidden=Boolean(daily);
   strict.disabled=busy || game.guesses.length>0;
@@ -274,6 +308,13 @@ function renderResult() {
   els.result.classList.toggle('is-win', won);
   els.result.classList.toggle('is-loss', !won);
   const n = game.guesses.length;
+  if (parked) {
+    els.resultTitle.textContent = won ? 'Deduction complete!' : 'Try again';
+    els.resultSub.textContent = won ? `Solved in ${n - 4} of 2` : 'Review all four clues.';
+    els.dist.hidden = els.share.hidden = true;
+    els.next.textContent = won ? (exercise+1 === ENDGAMES.length ? 'Finish' : 'Next stage') : 'Retry';
+    return;
+  }
   els.resultTitle.textContent = won
     ? ['Genius!', 'Brilliant!', 'Great!', 'Nice!', 'Solid!', 'Phew!'][n - 1]
     : `The word was ${game.answer}`;
@@ -329,6 +370,7 @@ async function shareFree() {
 
 function renderAll() {
   for (let r = 0; r < MAX_GUESSES; r++) {
+    rowEls[r].row.classList.remove('is-win', 'is-shake');
     const g = game.guesses[r];
     if (g) paintRow(r, g.word, g.marks);
     else if (r === game.guesses.length && game.status === 'playing') paintRow(r, typed, null);
@@ -337,7 +379,7 @@ function renderAll() {
   renderKeyboard();
   renderResult();
   renderStats();
-  shell.setStatusText(daily ? dailyLabel(daily) : game.strict ? 'Strict practice' : game.hardMode ? 'Hard mode' : '');
+  shell.setStatusText(parked ? 'Endgame ' + (exercise+1) : daily ? dailyLabel(daily) : game.strict ? 'Strict practice' : game.hardMode ? 'Hard mode' : '');
 }
 
 function say(text, ms = 1600) {
@@ -390,7 +432,8 @@ function submit() {
   busy = true;
   els.hard.disabled = strict.disabled = true;
   // A reload during the reveal must not discard a free-play win.
-  const progress = !daily && res.status !== 'playing' ? recordFreeResult(res.status === 'won') : '';
+  if (parked && res.status === 'won') storage.set(endgameKey, Math.max(endgameCount(),exercise+1));
+  const progress = !parked && !daily && res.status !== 'playing' ? recordFreeResult(res.status === 'won') : '';
   const delay = animate ? WORD_LENGTH * 260 + 200 : 0;
   if (animate) {
     for (let c = 0; c < WORD_LENGTH; c++) window.setTimeout(() => audio.play('fgFlip', { mark: res.marks[c] }), c * 260 + 180);
@@ -418,6 +461,7 @@ function submit() {
       if (!animate) audio.play(res.marks.some((m) => m !== 'miss') ? 'correct' : 'tileTap');
       paintRow(game.guesses.length, '', null);
     }
+    if (parked) say(res.status === 'playing' ? 'One try left' : '', 0);
     renderResult();
   }
   if (animate) window.setTimeout(finishReveal, delay);
@@ -491,7 +535,11 @@ function startDaily() {
 function nextRound() {
   if (busy || daily?.finished) return;
   audio.play('uiClick');
-  startFree({ restore: Boolean(daily) });
+  if (parked) {
+    const next = exercise + Number(game.status === 'won');
+    if (next === ENDGAMES.length) exitExercise();
+    else beginExercise(next);
+  } else startFree({ restore: Boolean(daily) });
 }
 
 els.next.addEventListener('click', nextRound);
@@ -501,6 +549,7 @@ els.share.addEventListener('click', () => {
 });
 els.newBtn.addEventListener('click', () => {
   if (busy || daily?.finished || els.newBtn.disabled) return;
+  if (parked) return exitExercise();
   if (game.status === 'playing' && game.guesses.length > 0 && !daily) {
     // Abandoning a started word counts as a loss so the streak stays honest
     recordRound(false);

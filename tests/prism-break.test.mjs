@@ -12,14 +12,15 @@ const playing=options=>{
   return g;
 };
 
-test('all ten maps fit the court, use distinct formations and keep power markers in single-ball mode',()=>{
-  assert.equal(arenas.length,10);
-  assert.equal(new Set(arenas.map(a=>a.rows.join(''))).size,10);
+test('all twenty maps fit the court, use distinct formations and keep power markers in single-ball mode',()=>{
+  assert.equal(arenas.length,20);
+  assert.equal(new Set(arenas.map(a=>a.rows.join(''))).size,20);
   for (const [arena,{rows}] of arenas.entries()) {
-    assert.ok(rows.every(row=>/^[.123XSGW]{9}$/.test(row)));
+    assert.ok(rows.length<=9 && rows.every(row=>/^[.123XSGWP]{9}$/.test(row)));
     const g=createRun({mode:'practice',arena,multi:false});
     assert.ok(g.bricks.every(b=>b.x>0 && b.x+BW<WIDTH && b.y+BH<300 && b.kind!=='S'));
     assert.ok(g.bricks.some(b=>b.kind==='W'));
+    assert.equal(g.bricks.some(b=>b.kind==='P'),arena>=10);
     assert.equal(g.remaining,g.bricks.length);
   }
   for (let i=0;i<100;i++) {
@@ -158,12 +159,34 @@ function play(options) {
   return g;
 }
 
-test('campaign clears all ten arenas in both modes with a bounded-speed paddle',()=>{
-  const multi=play({}),solo=play({multi:false});
+for (const overdrive of [false,true]) test((overdrive?'Overdrive':'campaign')+' clears all ten arenas in both modes with a bounded-speed paddle',()=>{
+  const multi=play({overdrive}),solo=play({overdrive,multi:false});
   assert.ok(multi.splits>0);
   assert.equal(solo.splits,0);
   assert.equal(solo.broken,multi.broken);
-  assert.equal(solo.broken,arenas.reduce((n,a)=>n+a.rows.join('').replaceAll('.','').length,0));
+  const start=overdrive?10:0;
+  assert.deepEqual(solo.route,Array.from({length:10},(_,i)=>start+i));
+  assert.equal(solo.broken,arenas.slice(start,start+10).reduce((n,a)=>n+a.rows.join('').replaceAll('.','').length,0));
+});
+
+test('Pierce drills through three layered bricks, restores mid-flight and then rebounds normally',()=>{
+  const g=playing({overdrive:true});
+  g.drops.push({x:g.paddle,y:PADDLE_Y-8,kind:'P'});
+  tick(g);
+  assert.equal(g.pierce,3);
+  for (const b of g.bricks.filter(b=>b.max>1).slice(0,4)) {
+    const pass=g.pierce>0;
+    g.balls=[{x:b.x+BW/2,y:b.y+BH+R+1,vx:0,vy:-340}];
+    tick(g);
+    assert.equal(b.hp,pass?0:b.max-1);
+    assert.equal(g.balls[0].vy<0,pass);
+    assert.deepEqual(restore(snapshot(g),'campaign'),g);
+  }
+  assert.equal(restore({...snapshot(g),pierce:4},'campaign'),null);
+  const original=playing(), legacy=snapshot(original);
+  delete legacy.pierce;
+  delete legacy.overdrive;
+  assert.deepEqual(restore(legacy,'campaign'),original);
 });
 
 test('daily runs escape repeated empty rallies',()=>{

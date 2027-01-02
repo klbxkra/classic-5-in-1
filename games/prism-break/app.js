@@ -13,7 +13,8 @@ initGameShell({id,title:'Prism Break',accent:'#70f6ff',subtitle:'Brick arcade',h
   <p>Hit near an edge for a sharper angle. With three bricks left, a centre hit aims at the nearest one. After three returns with no brick hits, the next catch aims automatically. White diamonds count remaining layers. A star bursts through one layer of each neighbouring brick.</p>
   <p>Catch falling capsules with your paddle. ↔ widens it for 14 seconds, ◇ guards one miss and Ⅲ releases up to two extra balls. Losing the last ball costs a life. Clear an arena to recover one life, up to three.</p>
   <p>Break a brick for 100 points or chip it for 35. Every three hits before a paddle return raise the multiplier for the next hit, up to ×5. A catch adds 150. Each clear earns 500 plus 150 per remaining life.</p>
-  <p>The campaign spans ten arenas. Choose Arenas to practise one or start a new run with or without multiball. Practice has no effect on your campaign or records. Each daily has three seeded arenas with multiball and one recorded attempt.</p>`});
+  <p>Choose Arenas for the original ten stages or ten faster Overdrive stages. Catch a gold » capsule in Overdrive to drill through three bricks, breaking all their layers. All balls share those charges.</p>
+  <p>Each circuit tracks separate single-ball and multiball bests. Practise any arena without affecting your run or records. Each daily has three seeded arenas with multiball and one recorded attempt.</p>`});
 const view=new Court(court);
 let daily=createDailySession(id,'Prism Break');
 const seed=daily ? Math.floor(daily.rng()*0x100000000) : 0;
@@ -22,7 +23,8 @@ let game, paused=false, best=0, target=0, pointer=null;
 let raf=0, previous=0, debt=0, checkpoint=0;
 const keys=new Set();
 const slot=()=>id+(daily?':daily':':current');
-const recordKey=()=>daily?'dailyBest':game.multi?'multiBest':'soloBest';
+const recordKey=()=>daily?'dailyBest':game.overdrive?(game.multi?'overdriveMultiBest':'overdriveSoloBest'):
+  game.multi?'multiBest':'soloBest';
 const fmt=n=>n.toLocaleString('en-US');
 function save() {
   if (game.mode==='practice') return;
@@ -73,7 +75,8 @@ function record() {
     highScore:daily ? stats.highScore : game.score,
     extra:{[key]:best,peak:Math.max(game.peak,extra.peak||0),
       splits:Math.max(game.splits,extra.splits||0),
-      furthest:Math.max(daily?0:game.cleared,extra.furthest||0)}
+      furthest:Math.max(daily||game.overdrive?0:game.cleared,extra.furthest||0),
+      overdriveFurthest:Math.max(game.overdrive?game.cleared:0,extra.overdriveFurthest||0)}
   });
   if (daily && ended(game)) {
     finishDaily(daily,{won,score:game.score,headline:won?'Circuit complete':'Run over',
@@ -94,6 +97,7 @@ function hud() {
   const effects=[];
   if (game.wide>0) effects.push('↔ '+Math.ceil(game.wide)+'s');
   if (game.shield) effects.push('◇ Guard');
+  if (game.pierce) effects.push('» Pierce '+game.pierce);
   if (game.balls.length>1) effects.push(game.balls.length+' balls');
   put('boost',effects.join(' · ') || (game.multi?'Multiball':'Single ball'));
   if (game.phase==='playing' && !paused) {
@@ -109,14 +113,15 @@ function show() {
   const cleared=phase==='cleared';
   const overlay=paused||cleared||finished;
   document.querySelector('main').dataset.phase=phase;
-  put('mode',practice?'Practice · '+(num+1)+'/10':
-    (daily?'Daily #'+daily.number:'Campaign')+' · '+(game.stage+1)+'/'+game.route.length);
+  put('mode',practice?'Practice · '+(num+1)+'/'+arenas.length:
+    (daily?'Daily #'+daily.number:game.overdrive?'Overdrive':'Campaign')+' · '+(game.stage+1)+'/'+game.route.length);
   put('arena',arenas[num].name);
   put('best',practice||!best?'—':fmt(best));
   $('overlay').hidden=!overlay;
   $('choose').hidden=!!daily;
   $('restart').hidden=!!daily||finished;
   $('split').hidden=!game.multi;
+  $('pierce').hidden=!game.overdrive;
   put('restart',practice?'Retry':'New run');
   put('action',phase==='paused'?'Resume':phase==='playing'?'Pause':cleared?'Next arena →':
     finished?(daily?'Daily complete':practice?'Retry':'Play again'):'Launch');
@@ -143,14 +148,14 @@ function pause() {
   save();
   show();
 }
-function startNew(multi) {
+function startNew(multi,overdrive=game.overdrive) {
   if (daily) return;
   pause();
   const active=game.mode==='practice'?saved():game;
   if (active && !ended(active) && (active.ticks || active.phase==='playing') &&
       !confirm('Start again and replace the saved campaign?')) return;
   storage.set(id+':multi',multi);
-  install(createRun({multi}));
+  install(createRun({multi,overdrive}));
   save();
 }
 function retry() {
@@ -265,7 +270,8 @@ $('choose').onclick=()=>{
   picker.showModal();
 };
 $('return').onclick=()=>{ picker.close();campaign();$('action').focus(); };
-$('fresh').onclick=()=>{ picker.close();startNew($('multi').checked);$('action').focus(); };
+$('fresh').onclick=()=>{ picker.close();startNew($('multi').checked,false);$('action').focus(); };
+$('overdrive').onclick=()=>{ picker.close();startNew($('multi').checked,true);$('action').focus(); };
 arenas.forEach(({name},arena)=>{
   const b=document.createElement('button');
   b.dataset.arena=arena;

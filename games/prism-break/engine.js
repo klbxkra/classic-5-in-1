@@ -2,7 +2,7 @@
 import { mulberry32 } from '../../shared/daily.js';
 
 export const WIDTH=432, HEIGHT=540, R=6, PADDLE_Y=482, STEP=1/120;
-export const BW=42, BH=20;
+export const BW=42, BH=20, CIRCUIT_SIZE=10;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 // Dots leave channels. Digits give durability. W widens, G guards, S splits and
@@ -37,6 +37,37 @@ export const arenas=[
   ]],
   ['Event horizon',[
     '...3X3...', '.2221222.', '21G1.1W12', '3X1.2.1X3', '12.2S2.21', '3X1.2.1X3', '21W1.1G12', '.2221222.', '...1S1...'
+  ]],
+  // Overdrive. P capsules drill through the next three bricks.
+  ['Borealis',[
+    '.3..2..3.', '.2.1X1.2.', '1X1.2.1X1', '121.S.121', '2.1.3.1.2', 'W...2...G', '..1.P.1..'
+  ]],
+  ['Corkscrew',[
+    '..122X211', '.12.....2', '1G..3X1.2', '2..3.1..1', '2.1X3..1W', '2.....21.', '11X2211..', '...P.S...'
+  ]],
+  ['Skybridge',[
+    '.2111112.', '12X333X21', '2.1...1.2', '3.1.S.1.3', '3.W...G.3', '2.......2', '1P..X..P1', '..12.21..'
+  ]],
+  ['Seismograph',[
+    '....3....', '..3.2.3..', '1.2.X.2.1', '2.X121X.2', '3.1S1G1.3', 'X21...12X', '1W..P..11', '.2..2..2.', '.P.....1.'
+  ]],
+  ['Slipstream',[
+    '1..21X1..', 'X1..321..', '231..21W.', '.23G..211', '..1X1..X1', '1..131..2', 'S2..13P..', '.X1..121.', '.1P...11S'
+  ]],
+  ['Fission',[
+    '...1X1...', '..23.32..', '.21S.G12.', '121.3.121', 'X...X...X', '12P.3.P21', '.21W.S12.', '..23.32..', '...1X1...'
+  ]],
+  ['Jet engine',[
+    '..3X.X3..', '.23W.G32.', '12.121.21', 'X..232..X', '12.1X1.21', '.3.212.3.', '..2.S.2..', '.1P.1.P1.', '12..S..21'
+  ]],
+  ['Night watch',[
+    '3.2...2.3', '2321.1232', '1X1W.G1X1', '113...311', '.2.XSX.2.', 'P1.232.1P', '...121...', '..21.12..', '.1X1P1X1.'
+  ]],
+  ['Interlock',[
+    '2311X...3', 'X...21332', '3.S.1...X', '2.2X3.G.1', '1.P.3.P.1', '1.W.3X2.2', 'X...1.S.3', '23312...X', '3...X1132'
+  ]],
+  ['Supernova',[
+    'X1..3..1X', '131232131', '.2XW.GX2.', '.31P3P13.', '32S3X3S23', '.31P3P13.', '.2XG.WX2.', '131232131', 'X1..P..1X'
   ]]
 ].map(([name,rows])=>({name,rows}));
 
@@ -56,20 +87,22 @@ function loadArena(g) {
     [...row].forEach((ch,i)=>{
       if (ch==='.') return;
       const col=flip?8-i:i;
-      let kind=powers.includes(ch) ? powers[(powers.indexOf(ch)+shift)%3] : ch==='X'?'X':'';
+      let kind=powers.includes(ch) ? powers[(powers.indexOf(ch)+shift)%3] : 'XP'.includes(ch)?ch:'';
       if (kind==='S' && !g.multi) kind='G';
       const hp=Number(ch)||1;
       g.bricks.push({x:11+46*col,y:52+24*j,hp,max:hp,kind,row:j,col});
     });
   });
   g.remaining=g.bricks.length;
-  g.speed=282+index*13;
+  g.speed=g.overdrive ? 335+(index-CIRCUIT_SIZE)*11 : 282+index*13;
   serve(g);
 }
 
-export function createRun({mode='campaign',seed=0,arena=0,multi=true}={}) {
-  const route=mode==='daily' ? dailyRoute(seed) : mode==='practice' ? [arena] : arenas.map((_,i)=>i);
-  const g={mode,seed,route,stage:0,multi:mode==='daily'||multi,score:0,lives:3,
+export function createRun({mode='campaign',seed=0,arena=0,multi=true,overdrive=false}={}) {
+  overdrive=mode==='practice' ? arena>=CIRCUIT_SIZE : mode==='campaign' && overdrive;
+  const route=mode==='daily' ? dailyRoute(seed) : mode==='practice' ? [arena] :
+    Array.from({length:CIRCUIT_SIZE},(_,i)=>i+(overdrive?CIRCUIT_SIZE:0));
+  const g={mode,seed,route,overdrive,stage:0,multi:mode==='daily'||multi,score:0,lives:3,
     peak:0,broken:0,cleared:0,ticks:0,catches:0,splits:0};
   loadArena(g);
   return g;
@@ -84,6 +117,7 @@ function serve(g) {
   g.balls=[];
   g.drops=[];
   g.shield=false;
+  g.pierce=0;
   g.wide=0;
   g.combo=0;
   g.emptyReturns=0;
@@ -169,6 +203,7 @@ function catchDrop(g,d,emit) {
   g.catches++;
   g.score+=150;
   if (d.kind==='G') g.shield=true;
+  if (d.kind==='P') g.pierce=3;
   if (d.kind==='W') {
     g.wide=14;
     steer(g,g.paddle);
@@ -237,9 +272,12 @@ function travel(g,b,dt,oldX,emit) {
       const line=(HEIGHT-23-b.y)/b.vy;
       if (g.shield && line>=0 && line<=t) { t=line; type='shield'; nx=0; ny=-1; }
     }
-    if (Math.min(b.y,b.y+b.vy*t)<=52+24*8+BH+R) {
+    // Bricks are in row order. Skip rows outside this short swept segment.
+    const minY=Math.min(b.y,b.y+b.vy*t)-R, maxY=Math.max(b.y,b.y+b.vy*t)+R;
+    if (minY<=52+24*8+BH && maxY>=52) {
       for (const item of g.bricks) {
-        if (!item.hp) continue;
+        if (item.y>maxY) break;
+        if (!item.hp || item.y+BH<minY) continue;
         const contact=brickContact(b,item,t);
         if (!contact) continue;
         ({t,nx,ny}=contact);
@@ -254,6 +292,9 @@ function travel(g,b,dt,oldX,emit) {
     if (type==='pad') {
       rebound(g,b,center);
       emit('paddle',b);
+    } else if (brick && g.pierce>0) {
+      g.pierce--;
+      while (brick.hp) damage(g,brick,emit);
     } else {
       if (brick) damage(g,brick,emit);
       if (type==='shield') {g.shield=false; emit('guard',b);}
@@ -315,7 +356,7 @@ export function snapshot(g) {
 
 export function restore(data,mode,seed=0) {
   if (!data || data.mode!==mode || data.seed!==seed || typeof data.multi!=='boolean') return null;
-  const g=createRun({mode,seed,multi:data.multi});
+  const g=createRun({mode,seed,multi:data.multi,overdrive:data.overdrive===true});
   if (!Number.isInteger(data.stage) || data.stage<0 || data.stage>=g.route.length ||
       !['ready','playing','cleared'].includes(data.phase)) return null;
   g.stage=data.stage;
@@ -343,7 +384,10 @@ export function restore(data,mode,seed=0) {
     if (!obj || !Number.isFinite(obj.x) || !Number.isFinite(obj.y) ||
         obj.x<0 || obj.x>WIDTH || obj.y<0 || obj.y>HEIGHT+10) return null;
   }
-  if (data.emptyReturns>3 || data.drops.some(d=>!['W','G','S'].includes(d.kind)) ||
+  g.pierce=data.pierce??0;
+  if (!Number.isInteger(g.pierce) || g.pierce<0 || g.pierce>(g.overdrive?3:0)) return null;
+  const kinds=g.overdrive?['W','G','S','P']:['W','G','S'];
+  if (data.emptyReturns>3 || data.drops.some(d=>!kinds.includes(d.kind)) ||
       data.balls.some(b=>!Number.isFinite(b.vx) || !Number.isFinite(b.vy) ||
         Math.hypot(b.vx,b.vy)<280 || Math.hypot(b.vx,b.vy)>491)) return null;
   g.phase=data.phase;

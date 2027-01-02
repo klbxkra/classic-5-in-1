@@ -90,10 +90,11 @@ function formatTime(seconds) {
 
 function formatStatBadge(id, stats) {
   if (id === 'switchyard' && stats.extra?.cleared) {
-    return {text:stats.extra.cleared+'/20 rooms · '+stats.extra.stars+'/60 ★',hasRecord:true};
+    return {text:stats.extra.cleared+'/40 rooms · '+stats.extra.stars+'/120 ★',hasRecord:true};
   }
+  if (id === 'freecell' && stats.extra?.tour) return {text:'Cell tour · '+Object.keys(stats.extra.tour).length+'/24',hasRecord:true};
   if (id === 'freecell' && Number.isFinite(stats.extra?.fewest)) return {text:'Best: '+stats.extra.fewest+' moves',hasRecord:true};
-  if (id === 'pixel-picnic' && Array.isArray(stats.extra?.collected)) return {text:'Collected: '+stats.extra.collected.length+'/12',hasRecord:true};
+  if (id === 'pixel-picnic' && Array.isArray(stats.extra?.collected)) return {text:'Collected: '+stats.extra.collected.length+'/30',hasRecord:true};
   if (id === 'minesweeper') {
     if (stats.bestTime !== null && stats.bestTime !== undefined) {
       return { text: `Best: ${formatTime(stats.bestTime)}`, hasRecord: true };

@@ -340,6 +340,8 @@
   padding-bottom: 6px;
 }
 
+.word-board-bar:has(.is-trail) { flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
+.found-counter.is-trail { color: var(--tt-amber-bright); }
 .found-counter {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.74rem;

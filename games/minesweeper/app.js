@@ -7,7 +7,7 @@ import {
   getPresetConfig,
   clampCustomConfig,
 } from './engine.js';
-import { deduction } from './solver.js';
+import { checkStrip, deduction, strips } from './solver.js';
 import { dailyRng } from '../../shared/daily.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 
@@ -945,6 +945,76 @@ noGuessBtn.addEventListener('click', () => {
   storage.set('minesweeper:noGuess', noGuess);
   startNewGame(currentPreset);
 });
+
+// Training never reads the current board or changes its score.
+const drill = document.getElementById('ms-drill');
+const strip = document.getElementById('ms-strip');
+const feedback = document.getElementById('ms-feedback');
+const drillKey = 'minesweeper:drills';
+const drillWins = { ...storage.get(drillKey, {}) };
+const flags = new Set();
+const checkFlags = document.getElementById('ms-check');
+
+function updateDrills() {
+  const cleared = strips.filter((_,i) => drillWins[i]).length;
+  document.getElementById('ms-progress').textContent = cleared + '/' + strips.length + ' cleared';
+  strips.forEach((_,i) => {
+    drill.options[i].textContent = '#' + (i+1) + (drillWins[i] ? ' ✓' : '');
+  });
+}
+
+function startDrill() {
+  flags.clear();
+  const { mines, clues } = strips[drill.selectedIndex];
+  strip.style.gridTemplateColumns = 'repeat(' + clues.length + ', 1fr)';
+  strip.replaceChildren();
+  const status = () => {
+    feedback.textContent = flags.size + ' marked · ' + mines + ' mines';
+    checkFlags.disabled = flags.size !== mines;
+  };
+  Array.from(clues, (_,i) => {
+    const button = document.createElement('button');
+    button.setAttribute('aria-label', 'Tile ' + (i+1));
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => {
+      if (flags.has(i)) flags.delete(i);
+      else flags.add(i);
+      button.textContent = flags.has(i) ? '⚑' : '';
+      button.setAttribute('aria-pressed', String(flags.has(i)));
+      audio.play('toggle');
+      status();
+    };
+    strip.append(button);
+  });
+  for (const clue of clues) {
+    const label = document.createElement('span');
+    label.dataset.clue = label.textContent = clue;
+    strip.append(label);
+  }
+  status();
+}
+
+strips.forEach((_,i) => drill.add(new Option('', i)));
+updateDrills();
+drill.selectedIndex = Math.max(0, strips.findIndex((_,i) => !drillWins[i]));
+drill.onchange = startDrill;
+startDrill();
+checkFlags.onclick = () => {
+  const index = drill.selectedIndex;
+  const error = checkStrip(strips[index], flags);
+  feedback.textContent = error || 'All clues match. Minefield cleared!';
+  if (!error) {
+    drillWins[index] = true;
+    storage.set(drillKey, drillWins);
+    updateDrills();
+    checkFlags.disabled = true;
+    audio.play('uiClick');
+  }
+};
+document.getElementById('ms-next').onclick = () => {
+  drill.selectedIndex = (drill.selectedIndex + 1) % strips.length;
+  startDrill();
+};
 
 // Stats panel
 const PRESET_LABELS = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Expert', custom: 'Custom', daily: 'Daily' };

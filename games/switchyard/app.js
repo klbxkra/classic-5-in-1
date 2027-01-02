@@ -2,7 +2,7 @@ import { audio } from '../../shared/audio.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { storage } from '../../shared/storage.js';
 import { createDailySession, finishDaily, showDailyDialog, leaveDailyUrl } from '../../shared/daily-ui.js';
-import { parse, solved, step, walks, pushes, directions } from './engine.js';
+import { parse, solved, step, walks, pushes, directions, trapped } from './engine.js';
 import { rooms, lines, dispatch } from './rooms.js';
 
 const id='switchyard';
@@ -75,7 +75,7 @@ function openRoom(n,reset=false) {
     future=Array.isArray(saved.future) ? saved.future : [];
     assisted=!!saved.assisted;
   }
-  $('zone').textContent=daily ? 'Daily dispatch #'+daily.number : lines[Math.floor(index/5)]+' · '+(index+1)+'/20';
+  $('zone').textContent=daily ? 'Daily dispatch #'+daily.number : lines[Math.floor(index/5)]+' · '+(index+1)+'/'+rooms.length;
   $('name').textContent=rooms[index].name;
   $('rooms').disabled=!!daily;
   $('par').textContent=rooms[index].par;
@@ -98,7 +98,7 @@ function openRoom(n,reset=false) {
 }
 function draw(text='',hint=null) {
   const done=solved(room,state);
-  const stuck=state.crates.some(i=>!room.safe.has(i));
+  const stuck=trapped(room,state.crates);
   const choices=selected==null ? [] : pushes(room,state).filter(p=>p.box===selected && (!hint || p.dest===hint.dest));
   $('count').textContent=state.pushes;
   $('bays').textContent=state.crates.filter(i=>room.bays.has(i)).length+'/'+room.bays.size;
@@ -242,7 +242,7 @@ $('rooms').onclick=()=>{
   draw();
   const records=record();
   $('routes').replaceChildren();
-  $('progress').textContent=Object.values(records).reduce((sum,r)=>sum+r.stars,0)+' / 60 stars';
+  $('progress').textContent=Object.values(records).reduce((sum,r)=>sum+r.stars,0)+' / '+rooms.length*3+' stars';
   rooms.forEach((r,i)=>{
     if (!(i%5)) {
       const h=document.createElement('h3');

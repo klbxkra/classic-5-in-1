@@ -3,7 +3,7 @@ import { storage } from '../../shared/storage.js';
 import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { showToast } from '../../shared/toast.js';
-import { nextStep, SudokuGame, gradePuzzle, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
+import { lessons, nextStep, SudokuGame, gradePuzzle, generatePuzzle, dailyDifficulty, DIFFICULTIES, rowOf, colOf, boxOf } from './engine.js';
 
 const GAME_ID = 'sudoku';
 
@@ -674,27 +674,63 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Options ----------
-const lessons = [
-  ['Hidden single', 'The final three cells in a row allow 23, 23 and 235. Which digit can go only in the last cell?', [2,3,5],5,'Only the last cell allows 5.'],
-  ['Locked candidates', 'In box 1, all possible 7s lie in row 2. Where outside this box can you cross off 7?', ['Row 2','Row 3'],'Row 2','Row 2 must use its 7 inside box 1.'],
-  ['Naked pair', 'Two cells in one column allow only 26. What remains in a third cell with 269?', [2,6,9],9,'The pair uses both 2 and 6.'],
-  ['Naked triple', 'A box contains 14, 48 and 18. What remains in a fourth cell with 1489?', [4,9,8],9,'The first three cells reserve 1, 4 and 8.'],
-];
 const practice = document.getElementById('sd-lessons');
 const picker = practice.querySelector('select');
-lessons.forEach(([name],i) => picker.add(new Option(name, i)));
+const lessonKey = 'sudoku:lessons';
+const solved = { ...storage.get(lessonKey, {}) };
+lessons.forEach((_,i) => picker.add(new Option('', i)));
+
+function lessonProgress() {
+  const count = lessons.filter((_,i) => solved[i]).length;
+  practice.querySelector('h3').textContent = 'Practice deductions · ' + count + '/' + lessons.length;
+  lessons.forEach(({name},i) => {
+    picker.options[i].textContent = name + ' ' + (i%6+1) + (solved[i] ? ' ✓' : '');
+  });
+}
+
 picker.onchange = () => {
-  const [,prompt,choices,answer,why] = lessons[picker.value];
+  const index = picker.selectedIndex;
+  const {prompt, cells, square, target, choices, answer, why} = lessons[index];
   practice.querySelector('#sd-question').textContent = prompt;
   const feedback = practice.querySelector('[role=status]');
   feedback.textContent = '';
+  const candidates = practice.querySelector('#sd-candidates');
+  candidates.classList.toggle('box', Boolean(square));
+  candidates.replaceChildren(...(cells || square).map((digits,i) => {
+    const cell = document.createElement('span');
+    cell.textContent = digits || '·';
+    if (square) {
+      cell.setAttribute('aria-label', 'Position ' + (Math.floor(i/3)+1) + ', ' + (i%3+1) + ', ' + (digits || 'empty'));
+    }
+    if (target === i) {
+      cell.className = 'target';
+      cell.setAttribute('aria-label', 'Target ' + digits.split('').join(' '));
+    }
+    return cell;
+  }));
   practice.querySelector('#sd-answers').replaceChildren(...choices.map(value => {
     const b = document.createElement('button');
     b.textContent = value;
-    b.onclick = () => { feedback.textContent = value === answer ? 'Correct! ' + why : 'Try again.'; };
+    b.onclick = () => {
+      if (answer !== value) {
+        feedback.textContent = 'Try again. Each digit must appear exactly once.';
+        return;
+      }
+      feedback.textContent = 'Correct! ' + why;
+      audio.play('uiClick');
+      solved[index] = true;
+      storage.set(lessonKey, solved);
+      lessonProgress();
+    };
     return b;
   }));
 };
+practice.querySelector('#sd-next-lesson').onclick = () => {
+  picker.selectedIndex = (picker.selectedIndex + 1) % lessons.length;
+  picker.onchange();
+};
+lessonProgress();
+picker.selectedIndex = Math.max(0, lessons.findIndex((_,i) => !solved[i]));
 picker.onchange();
 
 function renderOptions() {

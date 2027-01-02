@@ -66,6 +66,19 @@ export function pushes(room, state, paths=walks(room,state)) {
   return choices;
 }
 
+// A full 2×2 of walls and crates cannot be pushed in any direction. It is
+// harmless when every trapped crate is on a bay.
+export function trapped(room, crates) {
+  for (const i of crates) {
+    if (!room.safe.has(i)) return true;
+    if (room.bays.has(i)) continue;
+    for (const dx of [-1,1]) for (const dy of [-room.width,room.width]) {
+      if ([i+dx,i+dy,i+dx+dy].every(k=>!room.floor.has(k) || crates.includes(k))) return true;
+    }
+  }
+  return false;
+}
+
 // Breadth first by pushes. Positions in the same walkable area share a key.
 // null means proven impossible, undefined means the search budget ran out.
 export function solve(room, state=room.start, limit=25000) {
@@ -73,7 +86,7 @@ export function solve(room, state=room.start, limit=25000) {
   for (let head=0; head<queue.length; head++) {
     const {state:current,path}=queue[head];
     if (solved(room,current)) return path;
-    if (current.crates.some(i=>!room.safe.has(i))) continue;
+    if (trapped(room,current.crates)) continue;
     const paths=walks(room,current);
     const key=Math.min(...paths.keys())+':'+current.crates.slice().sort((a,b)=>a-b).join(',');
     if (seen.has(key)) continue;

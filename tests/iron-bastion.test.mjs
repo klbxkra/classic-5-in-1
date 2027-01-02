@@ -50,10 +50,15 @@ function stepSeconds(engine, seconds, input = {}, dt = 1 / 60) {
   return allEvents;
 }
 
-test('20 handcrafted sectors have valid 26x26 grids, 16 enemies, clear spawns, and Power Core fortress', () => {
-  assert.equal(STAGES.length, 20);
+test('30 handcrafted sectors have valid 26x26 grids, 16 enemies, clear spawns, and Power Core fortress', () => {
+  assert.equal(STAGES.length, 30);
+  assert.equal(new Set(STAGES.map(stage => stage.grid.join(''))).size, STAGES.length);
   for (let s = 1; s <= STAGES.length; s++) {
     const stage = STAGES[s - 1];
+    assert.equal(stage.id, s);
+    assert.equal(stage.grid.length, 13);
+    assert.ok(stage.grid.every(row => row.length === 13));
+    assert.ok(stage.wave.every(type => ENEMY_SPECS[type]));
     assert.equal(stage.wave.length, ENEMIES_PER_STAGE, `Stage ${s} should have ${ENEMIES_PER_STAGE} enemies`);
     const grid = buildStageGrid(s);
     assert.equal(grid.length, SUB_GRID_SIZE * SUB_GRID_SIZE);
@@ -482,6 +487,92 @@ test('the boss survives an EMP with heavy damage and is the last tank of sector 
   assert.equal(engine.enemies[0].type, 'titan');
   assert.equal(engine.enemies[0].hp, ENEMY_SPECS.titan.hp - BOSS_BLAST_DAMAGE);
   assert.ok(engine.getSnapshot().boss);
+});
+
+test('expired effects and shots leave live entries in the same order', () => {
+  const g = new BastionEngine({ rng:createDeterministicRng() });
+  g.startGame(21,{skipIntro:true});
+  g.explosions = [1,0,1,0].map((timer,id) => ({id,timer,duration:1}));
+  g.floatingScores = [0,1,0,1].map((timer,id) => ({id,timer,y:40}));
+  g.powerUps = [0,1,0,1].map((timer,id) => ({id,timer}));
+  g.bullets = [false,true,false,true].map((alive,id) => ({id,alive,owner:'player',dir:'right',speed:128,x:0,y:4}));
+  g.updateExplosions(1/120);
+  g.updateFloatingScores(1/120);
+  g.updatePowerUps(1/120);
+  g.updateBullets(1/120,[]);
+  for (const list of [g.explosions,g.floatingScores,g.powerUps,g.bullets]) {
+    assert.deepEqual(list.map(item => item.id),[1,3]);
+  }
+});
+
+test('the Frontier connects both pads to every enemy spawn without mines or blasting walls', () => {
+  const g = new BastionEngine({ rng: createDeterministicRng() });
+  g.startGame(20, { skipIntro: true, coop: true });
+  for (let stage = 21; stage <= 30; stage++) {
+    g.nextStage({ skipIntro: true });
+    assert.equal(g.stage, stage);
+    const queue = [[4,12]], reached = new Set();
+    for (const [x,y] of queue) {
+      if (x<0 || x>=13 || y<0 || y>=13 || reached.has(y*13+x)) continue;
+      if (g.tankOverlapsTerrain(x*TILE_SIZE, y*TILE_SIZE) || g.getSubTile(x*2,y*2) === TILE_MINE) continue;
+      reached.add(y*13+x);
+      queue.push([x+1,y], [x-1,y], [x,y+1], [x,y-1]);
+    }
+    for (const target of [0,6,12,12*13+8]) assert.ok(reached.has(target), 'Blocked path on sector '+stage);
+  }
+  g.nextStage();
+  assert.equal(g.stage, 1);
+});
+
+test('Frontier boss plates face the gun and tier four or flanking bypasses them', () => {
+  for (const [stage,type] of [[25,'sentinel'],[30,'tempest']]) {
+    const g = new BastionEngine({ rng:createDeterministicRng() });
+    g.startGame(stage,{skipIntro:true});
+    assert.equal(g.enemyQueue.at(-1), type);
+    g.enemyQueue = [];
+    g.spawnEffects = [{ type, x:0, y:0, timer:0 }];
+    g.updateEnemySpawning(0.01);
+    const boss = g.enemies[0];
+    function hit(dir,steelPiercing=false) {
+      g.bullets = [{ x:6, y:6, dir, steelPiercing, owner:'player', alive:true, speed:128 }];
+      g.updateBullets(1/120, []);
+      assert.equal(g.bullets.length,0);
+    }
+    hit('up');
+    assert.equal(g.getSnapshot().boss.plates,3);
+    assert.equal(boss.hp,boss.maxHp);
+    hit('left');
+    hit('up',true);
+    boss.dir = 'right';
+    hit('up');
+    assert.equal(boss.hp,boss.maxHp-3);
+    assert.equal(boss.plates,3);
+    for (let i=0;i<3;i++) hit('left');
+    assert.equal(boss.plates,0);
+    assert.equal(boss.hp,boss.maxHp-3);
+    for (let i=0;i<boss.maxHp-3;i++) hit('left');
+    assert.equal(g.getSnapshot().boss,null);
+    assert.equal(g.stageKills[type],1);
+    assert.equal(g.score,ENEMY_SPECS[type].points);
+    stepSeconds(g,3);
+    assert.equal(g.phase,'stage_clear');
+  }
+});
+
+test('Tempest switches from Core pressure to paired shots at half health', () => {
+  const g = new BastionEngine({ rng:createDeterministicRng() });
+  g.startGame(30,{skipIntro:true});
+  g.spawnEffects = [{ type:'tempest', x:0, y:0, timer:0 }];
+  g.updateEnemySpawning(0.01);
+  const boss = g.enemies[0];
+  boss.fireTimer = 0;
+  for (let i=0;i<26;i++) g.updateEnemies(1/120,[]);
+  assert.equal(g.bullets.length,1);
+  g.bullets = [];
+  boss.hp = boss.maxHp / 2;
+  boss.fireTimer = 0;
+  for (let i=0;i<26;i++) g.updateEnemies(1/120,[]);
+  assert.equal(g.bullets.length,2);
 });
 
 test('sector share codes round-trip and keep locked cells clear', () => {

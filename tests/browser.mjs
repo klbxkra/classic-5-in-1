@@ -86,7 +86,7 @@ await playtest(async ({page,visit,read,base,errors}) => {
   await draw(25);
   assert.equal(await page.textContent('#kl-count'), 'Limit');
   await page.click('#kl-challenges');
-  assert.equal(await page.locator('#kl-level-list .kl-level').count(),18);
+  assert.equal(await page.locator('#kl-level-list .kl-level').count(), 36);
   await page.click('[data-view=learn]');
   for (let i=0; i<3; i++) {
     await page.locator('#kl-lessons button').nth(i).click();
@@ -179,7 +179,7 @@ await playtest(async ({page,visit,read,base,errors}) => {
   await page.context().setOffline(true);
   await visit('klondike','?challenge=202');
   await page.click('#kl-challenges');
-  assert.equal(await page.locator('#kl-level-list .kl-level').count(), 18);
+  assert.equal(await page.locator('#kl-level-list .kl-level').count(), 36);
   await visit('iron-bastion');
   await page.click('#btn-coop');
   assert.equal(await page.getAttribute('#btn-coop', 'aria-pressed'), 'true');

@@ -581,6 +581,12 @@ html[data-colorblind] {
   flex-direction: column;
 }
 
+@media (max-width: 480px) {
+  .kl-result { flex-wrap: wrap; gap: .4rem; }
+  .kl-result-copy { flex-basis: 100%; }
+  .kl-result button { flex: 1; }
+}
+
 .kl-result-copy strong {
   font-family: var(--font-display);
   font-size: 1.05rem;

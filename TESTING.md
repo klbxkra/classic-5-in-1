@@ -19,6 +19,13 @@ Run `node tests/phase12.mjs` for Switchyard, settings, keyboard focus and offlin
 
 Run `node tests/phase13.mjs` to check Prism Break. The test measures one browser touch move through the first sampled paddle repaint. This excludes physical touchscreen and display latency. The browser resumes checkpoints created by the engine pilot to test scoring and end-of-run behavior. The engine suite also plays both campaigns from the start.
 
+The collection expansion uses four additional browser runs. Run each with the same setup as the other browser checks.
+
+- `node tests/card-tour.mjs` completes a one-cell deal, checks save isolation and advances to the next Klondike challenge.
+- `node tests/logic-play.mjs` checks Sudoku deductions, Minesweeper flag drills, Pixel Picnic coaching and later Switchyard rooms by touch.
+- `node tests/word-depth.mjs` covers the four new word modes, including reloads.
+- `node tests/frontier.mjs` checks previous Titan wins, Frontier bosses, plate counts and sector transitions.
+
 Run `node tests/collection-play.mjs` to render 16 effects with Web Audio, test sound controls and keyboard focus in all games, and play through the new word progression. Use `QA_MOTION=1` to exercise the full Five Guess reveal.
 
 ## Collection and word expansion

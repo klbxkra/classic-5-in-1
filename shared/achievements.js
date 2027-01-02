@@ -91,7 +91,7 @@ export const ACHIEVEMENTS = Object.freeze([
       test:c=>n(c.stats[game].gamesWon)>=[1,3,5,10][i],
     }));
     return [...awards, { game,id:prefix+'-goal',icon:'🏆',title:index?'Full basket':'Efficient',
-      desc:index?'Collect all 12 pictures.':'Clear a deal in 100 moves or fewer.',
+      desc:index?'Collect 12 pictures.':'Clear a deal in 100 moves or fewer.',
       test:c=>index ? c.stats[game].extra?.collected?.length>=12 : c.stats[game].extra?.fewest<=100 },
       {game,id:prefix+'-daily',icon:'📅',title:index?'Daily picnic':'Daily cells',desc:'Play the daily 3 days in a row.',test:dailyHabit(game)}];
   }),
@@ -100,7 +100,7 @@ export const ACHIEVEMENTS = Object.freeze([
     id:'sy-'+amount, game:'switchyard', icon:'🚂', title:['First freight','Yard hand','Dispatcher','Station master'][i],
     desc:'Clear '+amount+(i?' different rooms.':' room.'), test:c=>n(c.stats.switchyard.extra.cleared)>=amount,
   })),
-  { id:'sy-stars', game:'switchyard', icon:'⭐', title:'Full steam', desc:'Earn all 60 stars.', test:c=>n(c.stats.switchyard.extra.stars)>=60 },
+  { id:'sy-stars', game:'switchyard', icon:'⭐', title:'Full steam', desc:'Earn 60 stars.', test:c=>n(c.stats.switchyard.extra.stars)>=60 },
   { id:'sy-daily', game:'switchyard', icon:'📅', title:'On schedule', desc:'Play the daily 3 days in a row.', test:dailyHabit('switchyard') },
 
   { id:'pb-clear', game:'prism-break', icon:'💠', title:'First light', desc:'Clear a campaign arena.', test:c=>n(c.stats['prism-break'].extra.furthest)>=1 },
@@ -109,6 +109,12 @@ export const ACHIEVEMENTS = Object.freeze([
   { id:'pb-score', game:'prism-break', icon:'🚀', title:'Stratosphere', desc:'Score 25,000 campaign points.', test:c=>n(c.stats['prism-break'].highScore)>=25000 },
   { id:'pb-win', game:'prism-break', icon:'🌈', title:'Full spectrum', desc:'Clear all ten arenas in one run.', test:c=>n(c.stats['prism-break'].extra.furthest)===10 },
   { id:'pb-daily', game:'prism-break', icon:'📅', title:'Light cycle', desc:'Play the daily 3 days in a row.', test:dailyHabit('prism-break') },
+
+  { id:'sy-perfect', game:'switchyard', icon:'🏅', title:'Perfect dispatch', desc:'Earn all 120 stars.', test:c=>n(c.stats.switchyard.extra.stars)>=120 },
+  { id:'pp-gallery', game:'pixel-picnic', icon:'🖼️', title:'Full gallery', desc:'Collect all 30 pictures.', test:c=>c.stats['pixel-picnic'].extra.collected?.length>=30 },
+  { id:'fc-tour', game:'freecell', icon:'♣', title:'Last cell standing', desc:'Clear all 24 Cell tour deals.', test:c=>Object.keys(c.stats.freecell.extra.tour||{}).length>=24 },
+  { id:'pb-overdrive', game:'prism-break', icon:'💥', title:'Overdrive', desc:'Clear the Overdrive circuit.', test:c=>n(c.stats['prism-break'].extra.overdriveFurthest)>=10 },
+  { id:'ib-frontier', game:'iron-bastion', icon:'🌪️', title:'Storm chaser', desc:'Defeat Tempest in sector 30.', test:c=>n(c.stats['iron-bastion'].extra.frontierClears)>=1 },
 
   // Whole collection
   { id: 'all-explorer', game: 'collection', icon: '🧳', title: 'Explorer', desc: 'Play every game in the collection.', test: (c) => DAILY_GAME_IDS.every((id) => n(c.stats[id].gamesPlayed) >= 1 || c.daily[id].played >= 1) },

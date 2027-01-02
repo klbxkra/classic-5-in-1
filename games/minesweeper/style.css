@@ -725,6 +725,29 @@
   font-size: 1.05rem;
 }
 
+.ms-drills {
+  padding: 12px 0;
+  border-block: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+  font-size: .9rem;
+}
+.ms-drills select { padding: 5px; margin-inline: 4px; }
+.ms-drills p { margin: 9px 0; }
+#ms-strip { display: grid; gap: 2px; max-width: 360px; }
+#ms-strip > * {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  background: #152741;
+  color: #b5e2ff;
+  font: bold 1.1rem monospace;
+  border-radius: 5px;
+}
+#ms-strip button { border: 1px solid #83b2d7; background: #395577; padding: 0; }
+#ms-strip button[aria-pressed="true"] { background: #923747; color: white; }
+#ms-strip span[data-clue="2"] { color: #85edb2; }
+#ms-strip span[data-clue="-"] { color: #8492a9; }
+
 .ms-stats-table {
   width: 100%;
   border-collapse: collapse;
@@ -779,7 +802,10 @@
   /* Small phones on their side: shorter buttons so the side panel fits */
   .ms-app { row-gap: 0.3rem; }
   .ms-preset-btn { min-height: 30px; padding: 3px 6px; }
-  .ms-mode-btn, .ms-zoom-btn { min-height: 38px; }
+  .ms-controls { flex-direction: row; gap: 4px; }
+  .ms-mode-icon { display: none; }
+  .ms-mode-btn, .ms-zoom-btn { min-height: 38px; min-width: 36px; padding: 0 2px; font-size: min(.9rem,16px); }
+  .ms-mode-toggle { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
 /* Colour-blind setting: numbers in a palette that avoids red/green pairs */

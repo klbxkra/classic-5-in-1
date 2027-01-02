@@ -63,6 +63,8 @@ export const ENEMY_SPECS = {
   viper: { hp: 8, speed: 56, bulletSpeed: 185, points: 2200, fireMin: 1.1, fireMax: 1.5, maxBullets: 2, boss: true },
   // Sector 20 boss: slow, heavily armoured, two shells in flight, shrugs off EMP and mines
   titan: { hp: 16, speed: 28, bulletSpeed: 175, points: 3000, fireMin: 0.45, fireMax: 0.9, maxBullets: 2, boss: true },
+  sentinel: { hp: 12, plates: 4, speed: 32, bulletSpeed: 165, points: 3200, fireMin: 0.6, fireMax: 1, boss: true },
+  tempest: { hp: 14, plates: 4, speed: 40, bulletSpeed: 175, points: 4000, fireMin: 0.85, fireMax: 1.3, maxBullets: 2, boss: true },
 };
 
 /** Damage an EMP or a mine deals to a boss instead of destroying it outright. */
@@ -83,7 +85,7 @@ export const DIFFICULTY = {
 export const CONVEYOR_SPEED = 26;
 
 function emptyKills() {
-  return { scout: 0, raider: 0, gunner: 0, heavy: 0, siege: 0, viper: 0, titan: 0 };
+  return Object.fromEntries(Object.keys(ENEMY_SPECS).map(type => [type, 0]));
 }
 
 export const POWERUP_TYPES = ['upgrade', 'shield', 'fortify', 'freeze', 'emp', 'life'];
@@ -528,7 +530,8 @@ export class BastionEngine {
   }
 
   fireTankBullet(tank, owner, events) {
-    const activeByOwner = this.bullets.filter((b) => b.ownerId === tank.id).length;
+    let activeByOwner = 0;
+    for (const bullet of this.bullets) if (bullet.ownerId === tank.id) activeByOwner++;
     if (owner === 'player') {
       const spec = PLAYER_TIERS[tank.tier] || PLAYER_TIERS[1];
       if (activeByOwner >= spec.maxBullets || tank.fireCooldown > 0) return false;
@@ -659,25 +662,33 @@ export class BastionEngine {
   }
 
   updateExplosions(dt) {
+    // Compact transient effects in place so the 120 Hz step doesn't allocate
+    // replacement arrays while preserving draw and pickup order.
+    let live = 0;
     for (const exp of this.explosions) {
       exp.timer += dt;
+      if (exp.timer < exp.duration) this.explosions[live++] = exp;
     }
-    this.explosions = this.explosions.filter((e) => e.timer < e.duration);
+    this.explosions.length = live;
   }
 
   updateFloatingScores(dt) {
+    let live = 0;
     for (const fs of this.floatingScores) {
       fs.timer -= dt;
       fs.y -= 10 * dt;
+      if (fs.timer > 0) this.floatingScores[live++] = fs;
     }
-    this.floatingScores = this.floatingScores.filter((fs) => fs.timer > 0);
+    this.floatingScores.length = live;
   }
 
   updatePowerUps(dt) {
+    let live = 0;
     for (const p of this.powerUps) {
       p.timer -= dt;
+      if (p.timer > 0) this.powerUps[live++] = p;
     }
-    this.powerUps = this.powerUps.filter((p) => p.timer > 0);
+    this.powerUps.length = live;
   }
 
   resolveInputDir(input) {
@@ -866,7 +877,7 @@ export class BastionEngine {
         else sp.timer = 0.2;
       }
     }
-    this.spawnEffects = this.spawnEffects.filter((sp) => sp.timer > 0);
+    if (finished.length) this.spawnEffects = this.spawnEffects.filter((sp) => sp.timer > 0);
 
     for (const sp of finished) {
       const spec = ENEMY_SPECS[sp.type];
@@ -878,6 +889,7 @@ export class BastionEngine {
         dir: 'down',
         hp: spec.hp,
         maxHp: spec.hp,
+        plates: spec.plates || 0,
         isBonus: sp.isBonus,
         treadFrame: 0,
         aiTurnTimer: 1.0 + this.rng() * 1.8,
@@ -949,7 +961,8 @@ export class BastionEngine {
   }
 
   planAttack(enemy) {
-    const hunter = enemy.type === 'gunner' || enemy.type === 'viper';
+    const hunter = enemy.type === 'gunner' || enemy.type === 'viper' ||
+      (enemy.type === 'tempest' && enemy.hp <= enemy.maxHp / 2);
     const target = hunter && [this.player, this.player2].filter(p => p?.alive)
       .sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y))[0];
     const x = Math.round(enemy.x / TILE_SIZE), y = Math.round(enemy.y / TILE_SIZE);
@@ -1000,7 +1013,7 @@ export class BastionEngine {
         const enraged = enemy.type === 'titan' && enemy.hp <= spec.hp / 2;
         enemy.fireTimer = (spec.fireMin + this.rng() * (spec.fireMax - spec.fireMin))
           * this.difficultySpec.enemyFire * (enraged || breaching ? 0.7 : 1);
-        if (shot && enemy.type === 'viper') {
+        if (shot && (enemy.type === 'viper' || (enemy.type === 'tempest' && enemy.hp <= spec.hp / 2))) {
           enemy.burst = !enemy.burst;
           if (enemy.burst) enemy.fireTimer = 0.19;
         }
@@ -1174,7 +1187,14 @@ export class BastionEngine {
               enemy.isBonus = false;
               this.spawnPowerUp();
             }
-            enemy.hp -= 1;
+            // The plates face the gun. A flank or a tier-four shot bypasses them.
+            const front = DIR_VEC[enemy.dir];
+            const incoming = DIR_VEC[b.dir];
+            if (enemy.plates && !b.steelPiercing && front.x === -incoming.x && front.y === -incoming.y) {
+              enemy.plates--;
+            } else {
+              enemy.hp--;
+            }
             enemy.hitTimer = 0.12;
             if (enemy.hp <= 0) {
               const spec = ENEMY_SPECS[enemy.type];
@@ -1206,7 +1226,9 @@ export class BastionEngine {
       }
     }
 
-    this.bullets = this.bullets.filter((b) => b.alive);
+    let live = 0;
+    for (const b of this.bullets) if (b.alive) this.bullets[live++] = b;
+    this.bullets.length = live;
   }
 
   checkPowerUpPickup(events, p = this.player) {
@@ -1252,7 +1274,7 @@ export class BastionEngine {
       difficulty: this.difficulty,
       boss: (() => {
         const b = this.enemies.find((e) => ENEMY_SPECS[e.type].boss);
-        return b ? { type: b.type, hp: b.hp, maxHp: b.maxHp } : null;
+        return b ? { type: b.type, hp: b.hp, maxHp: b.maxHp, plates: b.plates || 0 } : null;
       })(),
       score: this.score,
       highScore: this.highScore,

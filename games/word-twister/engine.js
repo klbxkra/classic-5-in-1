@@ -1,5 +1,29 @@
 import { RACKS_6, RACKS_7, getValidSubwords, isBonusWord } from './dictionary.js';
 
+export const TRAIL = [
+  'ARCADE', 'BASKET', 'CASTLE', 'CARPET', 'FRIEND', 'DREAMS',
+  'DANGER', 'LISTEN', 'ANSWER', 'ISLAND', 'LADDER', 'GENIUS',
+  'AIRPORT', 'ALGEBRA', 'ARCHIVE', 'BLANKET', 'CARTOON', 'CHAMBER',
+  'BRIDGES', 'CLIMATE', 'CAPTURE', 'CHAPTER', 'CENTRAL', 'CONTEST',
+];
+
+export function startTrail(index) {
+  return {
+    ...createGame({mode: 'classic-untimed', fixedRack: TRAIL[index]}),
+    trail: true,
+    round: index + 1,
+  };
+}
+
+export function trailGoals(state) {
+  const n = (state.round - 1) % 12;
+  const quotas = [1 + Math.floor(n/3), 1 + Math.floor((n+1)/3), Math.floor(n/5), 1];
+  return [3, 4, 5, state.rackSize].map((length, i) => ({
+    length, target: quotas[i],
+    found: state.foundWords.filter(w => w.length === length).length,
+  })).filter(goal => goal.target);
+}
+
 export const MODES = {
   'classic-timed': {
     id: 'classic-timed',
@@ -447,6 +471,11 @@ export function submitGuess(state, { rng = Math.random, fixedNextRack = null } =
     };
   }
 
+  if (state.trail) {
+    nextState.qualified = trailGoals(nextState).every(g => g.found >= g.target);
+    if (nextState.qualified) nextState = endRound(nextState);
+  }
+
   // If all words cleared in non-lightning modes, finish round as qualified win!
   if (clearedAll) {
     const nextStreak = state.streak + 1;
@@ -594,7 +623,9 @@ export function useHint(state) {
   }
   const hints = state.hints || {};
   const found = new Set(state.foundWords);
-  const open = state.validWords.filter((w) => !found.has(w) && (hints[w] || 0) < w.length - 1);
+  const needed = state.trail && trailGoals(state).filter(g => g.found < g.target).map(g => g.length);
+  const open = state.validWords.filter((w) => !found.has(w) && (hints[w] || 0) < w.length - 1
+    && (!needed || needed.includes(w.length)));
   if (open.length === 0) {
     return { state, result: { ok: false, reason: 'no_hints_left' } };
   }

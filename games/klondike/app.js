@@ -4,7 +4,7 @@ import { initGameShell, isHelpOpen } from '../../shared/shell.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 import { blocks } from '../../shared/share.js';
 import { updateRecords, practice, settle, balance } from './club.js';
-import { CHALLENGES, CHAPTERS, chapterOf, challengeGame, goalLabel, goalMet, starsFor } from './challenges.js';
+import { CHALLENGES, CHAPTERS, chapterOf, route, firstHome, challengeGame, goalLabel, goalMet, starsFor } from './challenges.js';
 import { search } from './search.js';
 import {
   KlondikeGame,
@@ -32,7 +32,7 @@ const HELP_HTML = `
     <li><strong>Options:</strong> winnable deals (on by default: every deal has been checked and can be won), auto-move safe cards, Vegas scoring and the card back.</li>
     <li><strong>Scoring:</strong> +10 to a foundation, +5 from the deck to a column, +5 for turning a card, −15 for taking a card back off a foundation, −100 (Draw 1) or −20 (Draw 3) each time you go through the deck again, plus a time bonus when you win. <em>Vegas:</em> the deal costs 52, each card home earns 5, and the deck goes round once (Draw 1) or three times (Draw 3).</li>
     <li><strong>Daily:</strong> one shared Draw 1 deal a day that is always winnable. <em>New</em> during a daily gives it up.</li>
-    <li>Choose <strong>★ Challenges</strong> in free play for 18 deals, practice, records, numbered games and a Vegas series. Win, meet par and complete the listed goal for three stars. Every draw, recycle, undo, redo and automatic move counts. Restart a deal in Options.</li>
+    <li>Choose <strong>★ Challenges</strong> in free play for 36 deals, practice, records, numbered games and a Vegas series. Win, meet par and complete the listed goal for three stars. Every draw, recycle, undo, redo and automatic move counts. Restart a deal in Options.</li>
   </ul>
   <h3>Keyboard</h3>
   <ul>
@@ -159,7 +159,7 @@ function saveProgress(force = false) {
       storage.set(seriesKey, challenge.series);
     }
   } else if (challenge?.numbered) storage.set(numberKey, { seed: challenge.seed, game: data });
-  else if (challenge) storage.set(challengeKey(challenge), data);
+  else if (challenge) storage.set(challengeKey(challenge), { ...data, updated:now });
   else storage.set('klondike:current', { ...data, updated:Date.now() });
 }
 
@@ -406,6 +406,9 @@ function renderHud() {
   els.moves.textContent = challenge?.par ? `${game.moves}/${challenge.par}` : String(game.moves);
   els.home.textContent = `${game.foundationCount()}/52`;
   els.pass.textContent = game.scoring === 'vegas' ? `Pass ${game.passes + 1}/${game.maxPasses + 1}` : '';
+  if (challenge?.run) els.pass.textContent = `Run ${game.challengeStats.run}/${challenge.run}`;
+  if (challenge?.home) els.pass.textContent = `Home ${firstHome(game)}/${challenge.home}${game.passes ? ' 🔒' : ''}`;
+  if (challenge?.draws) els.pass.textContent = `Draws ${game.challengeStats.draws}/${challenge.draws}`;
   if (challenge?.flips) els.pass.textContent = `Flips ${game.firstFlips}/${challenge.flips}`;
   if (challenge?.passes) els.pass.textContent = `Pass ${game.passes + 1}/${challenge.passes}`;
   if (challenge?.series) els.pass.textContent = `Hand ${challenge.hand + 1}/5 · Total ${balance(challenge.series) + (game.status === 'playing' ? game.score : 0)}`;
@@ -437,6 +440,7 @@ function renderHud() {
       const goals = [game.moves <= challenge.par ? 'Par met' : 'Over par', (goalMet(game, challenge) ? '✓ ' : '✗ ') + goalLabel(challenge)];
       els.resultSub.textContent = `${game.moves} moves · ${goals.join(' · ')}`;
     }
+    byId('next').hidden = !challenge?.par || route.at(-1) === challenge;
     els.again.textContent = challenge?.series ? 'Scorecard' : challenge ? 'Challenges' : daily ? 'Free play' : 'Deal again';
   }
   shell.setStatusText(daily ? dailyLabel(daily) : challenge ? challenge.name : `Draw ${game.drawCount}${game.scoring === 'vegas' ? ' · Vegas' : ''}`);
@@ -1063,6 +1067,7 @@ function switchChallenge(level, restart = false) {
   saveProgress(true);
   clearHint();
   challenge = level;
+  if (level?.par) storage.set('klondike:lastStage',{number:route.indexOf(level)+1,seed:level.seed});
   const url = new URL(location.href);
   for (const k of ['challenge', 'deal', 'series']) url.searchParams.delete(k);
   if (level?.series) url.searchParams.set('series', '1');
@@ -1130,7 +1135,7 @@ function renderMap() {
       els.levelList.append(row);
     });
   });
-  byId('stars').textContent = total + ' / 54 stars';
+  byId('stars').textContent = total + ' / ' + CHALLENGES.length * 3 + ' stars';
 }
 
 function renderClub() {
@@ -1250,6 +1255,10 @@ els.newBtn.addEventListener('click', () => {
   audio.play('uiClick');
   if (!daily && game.status === 'playing' && game.moves > 0 && !window.confirm('Deal a new game? This one will count as a loss.')) return;
   deal({ confirmGiveUp: true });
+});
+byId('next').addEventListener('click', () => {
+  const next = route[route.indexOf(challenge) + 1];
+  if (challenge?.par && next && game.status === 'won') switchChallenge(next);
 });
 els.again.addEventListener('click', () => {
   audio.play('uiClick');

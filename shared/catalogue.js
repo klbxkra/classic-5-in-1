@@ -19,9 +19,25 @@ export function resumable(storage) {
   const result=[];
   for (const game of GAMES) {
     const data=storage.get(game.id+':current');
+    // Only look up the most recent card challenge, avoiding a scan of all deals.
+    if (game.id==='freecell' || game.id==='klondike') {
+      const last=storage.get(game.id+':lastStage');
+      if (Number.isInteger(last?.seed) && Number.isInteger(last.number)) {
+        const tour=game.id==='freecell';
+        const save=storage.get(game.id+(tour?':stage:':':challenge:')+last.seed);
+        const moves=tour ? save?.actions?.length : save?.moves;
+        const active=data && !data.won && data.status!=='won' && (data.moves || data.actions?.length);
+        if (moves && !save.won && save.status!=='won' && (!active || save.updated>=(data.updated||0))) {
+          const url=game.url+(tour?'?stage='+last.number:'?challenge='+last.seed);
+          const progress=(tour?'Stage ':'Challenge ')+last.number+' · '+moves+(moves===1?' move':' moves');
+          result.push({...game,url,progress,updated:save.updated});
+          continue;
+        }
+      }
+    }
     if (!data || data.done || data.won || data.status && !['playing','round_won'].includes(data.status)) continue;
     let progress;
-    if (game.id==='prism-break' && data.state?.ticks) progress='Arena '+(Number(data.state.stage)+1)+' · '+Number(data.state.score).toLocaleString()+' pts';
+    if (game.id==='prism-break' && data.state?.ticks) progress=(data.state.overdrive?'Overdrive ':'Arena ')+(Number(data.state.stage)+1)+' · '+Number(data.state.score).toLocaleString()+' pts';
     if (game.id==='switchyard' && data.moves) progress='Room '+(Number(data.index)+1);
     if (game.id==='freecell' && data.actions?.length) progress='Deal #'+Number(data.seed)+' · '+data.actions.length+' moves';
     if (game.id==='klondike' && data.moves && Array.isArray(data.foundations)) progress=data.foundations.flat().length+' home';

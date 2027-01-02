@@ -61,7 +61,7 @@ test('an empty destination does not double the available workspace',()=>{
 test('each original Pixel Picnic clue grid admits exactly one picture',()=>{
   assert.equal(clue('0000'),'0');
   assert.equal(clue('1101011'),'2 1 2');
-  assert.equal(gallery.length,12);
+  assert.equal(gallery.length,30);
   for (const p of gallery) {
     assert.equal(p.picture.length,p.size*p.size);
     assert.equal(countPictures(p),1,p.name);

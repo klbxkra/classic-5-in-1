@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, step, solved, walks, pushes, solve } from '../games/switchyard/engine.js';
+import { parse, step, solved, walks, pushes, solve, trapped } from '../games/switchyard/engine.js';
 import { rooms, dispatch } from '../games/switchyard/rooms.js';
 import { storage } from '../shared/storage.js';
 import { GAMES } from '../shared/catalogue.js';
@@ -21,8 +21,8 @@ function replay(room,path) {
   return state.pushes;
 }
 
-test('Switchyard has 20 distinct rooms with replayable minimum-push solutions',()=>{
-  assert.equal(new Set(rooms.map(r=>r.rows.join(''))).size,20);
+test('Switchyard has 40 distinct rooms with replayable minimum-push solutions',()=>{
+  assert.equal(new Set(rooms.map(r=>r.rows.join(''))).size,40);
   for (const {rows,solution,par,name} of rooms) {
     const room=parse(rows);
     assert.ok(rows.every(row=>row.length===room.width && /^#.*#$/.test(row)));
@@ -34,16 +34,29 @@ test('Switchyard has 20 distinct rooms with replayable minimum-push solutions',(
   }
 });
 
-test('all 80 daily dispatches retain the original par and legal routes',()=>{
-  for (let day=1;day<=80;day++) {
+test('immobile crate groups are only traps when a crate is off its bay',()=>{
+  for (const top of ['#-$$-#','#-**-#']) {
+    const room=parse(['######','#@---#',top,'#-**-#','#-..-#','######']);
+    assert.equal(trapped(room,room.start.crates),top.includes('$'));
+  }
+});
+
+test('original daily dispatches stay stable and the extended schedule visits all 40 rooms in four orientations',()=>{
+  const cycle=new Set();
+  for (let day=1;day<=200;day++) {
     const {index,rows}=dispatch(day);
-    assert.deepEqual(dispatch(day+80),{index,rows});
-    const lap=Math.floor((day-1)/20);
+    if (day<=40) assert.equal(index,((day-1)*7+4)%20);
+    else {
+      cycle.add(index);
+      assert.deepEqual(dispatch(day+160),{index,rows});
+    }
+    const lap=day<=40?Math.floor((day-1)/20):Math.floor((day-41)/40);
     let path=rooms[index].solution;
     if (lap&1) path=path.replace(/[udUD]/g,c=>({u:'d',d:'u',U:'D',D:'U'})[c]);
     if (lap&2) path=path.replace(/[lrLR]/g,c=>({l:'r',r:'l',L:'R',R:'L'})[c]);
     assert.equal(replay(parse(rows),path),rooms[index].par);
   }
+  assert.equal(cycle.size,40);
 });
 
 test('walking routes never move crates, double pushes and walls block, traps differ from search limits',()=>{

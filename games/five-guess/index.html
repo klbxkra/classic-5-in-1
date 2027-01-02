@@ -14,6 +14,11 @@
   <dialog id="fg-analysis"><form method="dialog"><button class="fg-chip">Close</button></form><h2>Guess review</h2>
     <p>✓ Exact · ● Elsewhere · × Absent or extra</p><p>Exact matches get first pick. Each remaining answer letter can earn only one dot.</p>
     <div></div>
+    <section id="fg-endgame-panel" aria-label="Endgames">
+      <strong>Endgames</strong>
+      Four marked guesses, two tries left. Only one answer fits. Your free-play game and streak stay safe.
+      <button class="fg-chip fg-chip-primary" id="fg-endgame"></button>
+    </section>
     <section aria-label="Word tour">
       <strong>Word tour</strong>
       <span id="fg-tour"></span>
@@ -27,7 +32,7 @@
       <div class="fg-options">
         <button type="button" class="fg-chip" id="fg-hard" aria-pressed="false" title="Hard mode: letters you've found must be used in every later guess">Hard</button>
         <button class="fg-chip" id="fg-strict" aria-pressed="false" title="Every guess must fit all earlier marks">Strict</button>
-        <button class="fg-chip" id="fg-review">Review</button>
+        <button class="fg-chip" id="fg-review" title="Review guesses and try endgames">Review</button>
         <button type="button" class="fg-chip fg-chip-primary" id="fg-new">New word</button>
       </div>
       <div class="fg-stats">

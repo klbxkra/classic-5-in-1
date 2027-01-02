@@ -5,6 +5,25 @@
 import { CATEGORY_LABELS, DIFFICULTIES, pickRandomWord } from './words.js';
 
 export const MAX_STRIKES = 6;
+export const RESCUE = [
+  ['Ski lodge', 'SLED', 'MITTENS', 'GOGGLES', 'AVALANCHE'],
+  ['Shipwreck', 'MAST', 'ANCHOR', 'DRIFTWOOD', 'LIGHTHOUSE'],
+  ['Rainforest', 'VINE', 'TOUCAN', 'CANOPY', 'CHAMELEON'],
+  ['Deep mine', 'COAL', 'LANTERN', 'PICKAXE', 'GEMSTONE'],
+  ['Desert camp', 'TENT', 'OASIS', 'COMPASS', 'SANDSTORM'],
+  ['Spacewalk', 'MOON', 'ROCKET', 'SATELLITE', 'ASTRONAUT'],
+  ['Reef dive', 'FIN', 'CORAL', 'SNORKEL', 'BARRACUDA'],
+  ['Mountain pass', 'PEAK', 'ROPE', 'GLACIER', 'HELICOPTER'],
+];
+export const RESCUE_COUNT = RESCUE.length * 4;
+
+export function rescueProgress(stage, strikes, status) {
+  if (status === 'lost') return {stage: stage - stage % 4, strikes: 0};
+  if (status === 'playing') return {stage, strikes};
+  const next = stage + 1;
+  return {stage: next, strikes: next % 4 ? Math.max(0, strikes - 1) : 0};
+}
+
 export const MAX_HINTS = 2;
 export const HINT_SCORE_PENALTY = 25;
 
@@ -154,6 +173,26 @@ export class HangmanEngine {
     };
   }
 
+  startRescue({stage, strikes, letters, bets}) {
+    const [categoryLabel, ...words] = RESCUE[Math.floor(stage / 4)];
+    this.startSoloRound({
+      category: 'rescue',
+      wordEntry: {word: words[stage % 4], categoryLabel},
+    });
+    this.strikes = strikes;
+    // Strikes already include misses and whole-word wagers on this word.
+    if (typeof letters === 'string' && /^[A-Z]{1,26}$/.test(letters)) {
+      this.guessedLetters = new Set(letters);
+      this.wrongLetters = [...this.guessedLetters].filter(c => !this.word.includes(c));
+      if (this.isWordSolved()) {
+        this.guessedLetters.clear();
+        this.wrongLetters = [];
+      }
+    }
+    if (Array.isArray(bets)) this.bets = new Set(bets.filter(w => typeof w === 'string'));
+    return this.getState();
+  }
+
   _resetRoundState() {
     this.bets = new Set();
     this.guessedLetters = new Set();
@@ -296,7 +335,7 @@ export class HangmanEngine {
       return { ok: false, reason: 'not-playing' };
     }
 
-    if (this.hintsUsed >= MAX_HINTS) {
+    if (this.category === 'rescue' || this.hintsUsed >= MAX_HINTS) {
       return { ok: false, reason: 'no-hints-left' };
     }
 
@@ -323,7 +362,7 @@ export class HangmanEngine {
       ok: true,
       letter,
       hintsUsed: this.hintsUsed,
-      hintsRemaining: MAX_HINTS - this.hintsUsed,
+      hintsRemaining: this.category === 'rescue' ? 0 : MAX_HINTS - this.hintsUsed,
       status: this.status,
       roundScore: this.roundScore,
       score: this.score,
@@ -405,7 +444,7 @@ export class HangmanEngine {
       remainingLives: MAX_STRIKES - this.strikes,
       activeParts: this.getActiveParts(),
       hintsUsed: this.hintsUsed,
-      hintsRemaining: MAX_HINTS - this.hintsUsed,
+      hintsRemaining: this.category === 'rescue' ? 0 : MAX_HINTS - this.hintsUsed,
       status: this.status,
       score: this.score,
       roundScore: this.roundScore,

@@ -1,3 +1,44 @@
+// Every strip has one solution using only its visible clues and mine total.
+// A dash is a missing clue. Only the covered row can hold mines.
+export const strips = [
+  [2, '01121'],
+  [2, '11211'],
+  [2, '12210'],
+  [3, '11122'],
+  [3, '12121'],
+  [3, '22111'],
+  [2, '0111-1'],
+  [2, '1111-1'],
+  [3, '1221-1'],
+  [2, '111-10'],
+  [4, '121-22'],
+  [4, '221-22'],
+  [2, '-11211-'],
+  [2, '1111-1-'],
+  [4, '112-2-1'],
+  [3, '1112-1-'],
+  [4, '1-2-211'],
+  [4, '-22111-'],
+  [3, '--1221-1'],
+  [4, '-1-2-121'],
+  [4, '1-2-212-'],
+  [3, '1-1-211-'],
+  [5, '122--1-2'],
+  [5, '-221-1-2'],
+].map(([mines, clues]) => ({ mines, clues }));
+
+export function checkStrip({ mines, clues }, flags) {
+  if (flags.size !== mines) return 'Mark exactly ' + mines + ' mines.';
+  for (let i = 0; i < clues.length; i++) {
+    if (clues[i] === '-') continue;
+    const count = [i-1, i, i+1].filter(index => flags.has(index)).length;
+    if (count !== Number(clues[i])) {
+      return 'Clue ' + (i+1) + ' needs ' + clues[i] + ' nearby. You marked ' + count + '.';
+    }
+  }
+  return '';
+}
+
 /**
  * Minesweeper logic solver, used to deal "no-guess" boards.
  *

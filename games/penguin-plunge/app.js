@@ -8,7 +8,7 @@ import {
   nextRound,
   getBoardWords,
   normalizeLetter,
-  solvePhrase, episodes, episodePhrase, finale,
+  solvePhrase, episodes, episodePhrase, finale, isMarket, vowelCost, VOWEL_COST,
   sanitizeCustomPhrase,
   sanitizeCustomClue,
   SOLVE_BONUS,
@@ -22,6 +22,7 @@ const HELP_HTML = `
     <li><strong>4-Miss Rule:</strong> Each wrong letter cracks the ice floe. On the 4th miss the ice breaks and the round ends.</li>
     <li><strong>Auto-Revealed Punctuation:</strong> Spaces, apostrophes, hyphens, and punctuation are shown automatically — only guess letters <strong>A–Z</strong>.</li>
     <li><strong>10-Round Arcade:</strong> Clear 10 progressively trickier rounds to win the <strong>Penguin Champion Trophy</strong> (+1,000 bonus).</li>
+    <li><strong>Market episodes:</strong> Earn points with consonants. Buy a vowel for ${VOWEL_COST} points, hit or miss. It reveals every copy but earns no letter points. Solve at any time. In the finale all three picks are free.</li>
     <li>Choose a five-stage episode in Categories. A check marks each finished story. After four phrases, pick up to three letters before solving the finale. Classic still has ten rounds. Change the category between rounds to choose the next stop. An incorrect solve costs one crack.</li>
     <li><strong>Endless Streak:</strong> Keep solving phrases as long as you can to push your high score and streak multiplier.</li>
     <li><strong>Solve it:</strong> Know the answer? Tap <strong>Solve it</strong> and type the whole phrase. Right = every hidden letter scores plus <strong>+${SOLVE_BONUS}</strong>; wrong = one miss.</li>
@@ -83,7 +84,7 @@ const stories = document.createElement('optgroup');
 function renderStories() {
   stories.label = `Episodes · ${cleared.size}/${Object.keys(episodes).length} complete`;
   stories.replaceChildren(...Object.keys(episodes).map(name =>
-    new Option((cleared.has(name) ? '✓ ' : '') + name, name)));
+    new Option((cleared.has(name) ? '✓ ' : '') + name + (isMarket(name) ? ' · Market' : ''), name)));
 }
 renderStories();
 const categories = document.createElement('optgroup');
@@ -336,7 +337,9 @@ function renderKeyboard() {
     const isMiss = wrongSet.has(letter);
     btn.classList.toggle('is-hit', isHit);
     btn.classList.toggle('is-miss', isMiss);
-    btn.disabled = !isPlaying || isHit || isMiss || (finale(state) && state.guessedLetters.length>=3);
+    const price = vowelCost(state, letter);
+    btn.title = price ? `Buy ${letter} for ${price} points` : '';
+    btn.disabled = price > state.score || !isPlaying || isHit || isMiss || (finale(state) && state.guessedLetters.length>=3);
   }
 }
 
@@ -396,6 +399,7 @@ function renderSolve() {
     const preview=solvePhrase(state,state.currentPhrase.phrase).result;
     solveBtn.textContent='Solve +'+(preview.pointsEarned+preview.bonusEarned);
     solveBtn.title='Wrong solve costs one crack';
+    if (isMarket(state.episode) && !finale(state)) setSpeech(`Vowels cost ${VOWEL_COST}. Earn with consonants!`);
     if (finale(state)) setSpeech('Finale! '+(3-state.guessedLetters.length)+' letter picks left. Then solve the phrase.');
   }
   if (!isPlaying) closeSolveForm();
@@ -486,6 +490,7 @@ function handleGuess(rawLetter) {
   if (!normalized) return;
 
   const { state: nextState, result } = guessLetter(state, normalized);
+  if (result.reason === 'funds') setSpeech(`Need ${VOWEL_COST - state.score} more points for a vowel.`);
   if (!result.valid) return;
 
   state = nextState;

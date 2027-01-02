@@ -18,13 +18,14 @@ import {
   getWordColumns,
   useHint,
   HINT_COST,
-  pickRack,
+  pickRack, TRAIL, startTrail, trailGoals,
 } from './engine.js';
 import { createDailySession, finishDaily, showDailyDialog, dailyLabel, leaveDailyUrl } from '../../shared/daily-ui.js';
 
 const HELP_HTML = `
   <p>Unscramble the letter rack to discover as many <strong>3- to 7-letter words</strong> as you can!</p>
   <ul>
+    <li><strong>Word trail:</strong> Fill the quota for every word length shown. 3L means three letters. Only board words count. Stages 13–24 use seven tiles. Progress saves after each rack.</li>
     <li><strong>Classic (Timed &amp; Untimed):</strong> 6-letter racks. Find at least one 6-letter <strong>pangram</strong> to qualify for the next round.</li>
     <li><strong>Five racks</strong> gives you two minutes per rack. Qualify to bank your bonus or risk it on the next rack. A miss forfeits the unbanked bonus. Practice missed words from the mode screen.</li>
     <li><strong>Rush Mode:</strong> 3:00 continuous clock — every pangram awards <strong>+30s</strong> and immediately jumps to the next rack!</li>
@@ -87,6 +88,18 @@ let savedStats = storage.getGameStats('word-twister') || {
 
 let state = null;
 let run=false;
+const trailKey = 'word-twister:trail';
+const trailBtn = document.getElementById('wt-trail');
+const trailProgress = () => Math.min(TRAIL.length, Math.max(0, storage.get(trailKey, 0) | 0));
+trailBtn.onclick = () => launchTrail(trailProgress() % TRAIL.length);
+function launchTrail(index) {
+  audio.play('uiClick');
+  run = false;
+  state = startTrail(index);
+  launcherView.classList.add('is-hidden');
+  gameView.classList.remove('is-hidden');
+  renderGame();
+}
 const bank=document.getElementById('wt-bank');
 const missedKey='word-twister:missed';
 const recordsKey='word-twister:records';
@@ -152,13 +165,14 @@ function formatClock(sec) {
 }
 
 function renderLauncherStats() {
+  trailBtn.textContent = `Word trail · ${trailProgress()}/${TRAIL.length}`;
   const hs = (savedStats.highScore || 0).toLocaleString();
   const bs = savedStats.bestStreak || 0;
   launcherStatsEl.textContent = `Best Score: ${hs} • Best Streak: ${bs}`;
 }
 
 function persistStats({ finishedRun = false, wonRound = false } = {}) {
-  if (!state) return;
+  if (!state || state.trail) return;
   if (state.status==='round_over' || state.status==='game_over') storeMissed(state);
   if (!run || finishedRun) saveBest();
   const highScore = Math.max(savedStats.highScore || 0, state.score);
@@ -185,6 +199,7 @@ function persistStats({ finishedRun = false, wonRound = false } = {}) {
 
 /** Lifetime counters for achievements (perfect racks, bonus words). */
 function bumpExtra(field) {
+  if (state.trail) return;
   const extra = storage.getGameStats('word-twister').extra || {};
   storage.updateGameStats('word-twister', { extra: { [field]: (extra[field] || 0) + 1 } });
 }
@@ -285,7 +300,7 @@ function startDaily() {
 
 function renderHud() {
   const cfg = getModeConfig(state.mode);
-  modePillEl.textContent = run ? 'Five · '+state.round+'/5' : daily ? `Daily #${daily.number}` : cfg.name;
+  modePillEl.textContent = state.trail ? `Trail ${state.round}/${TRAIL.length}` : run ? 'Five · '+state.round+'/5' : daily ? `Daily #${daily.number}` : cfg.name;
   qualPillEl.classList.toggle('is-hidden', !state.qualified);
   roundValEl.textContent = String(state.round);
   scoreValEl.textContent = state.score.toLocaleString();
@@ -298,8 +313,10 @@ function renderHud() {
 
 function renderWordBoard() {
   const bonusCount = (state.bonusFound || []).length;
-  foundCounterEl.textContent =
-    `${state.foundWords.length} / ${state.validWords.length} words` +
+  foundCounterEl.classList.toggle('is-trail', !!state.trail);
+  foundCounterEl.textContent = state.trail
+    ? trailGoals(state).map(g => `${g.length}L ${g.found >= g.target ? '✓' : g.found+'/'+g.target}`).join(' · ')
+    : `${state.foundWords.length} / ${state.validWords.length} words` +
     (bonusCount ? ` · +${bonusCount} bonus` : '');
 
   feedbackLineEl.className = 'feedback-line';
@@ -316,7 +333,7 @@ function renderWordBoard() {
     }
   } else {
     feedbackLineEl.textContent =
-      state.mode === 'lightning'
+      state.trail ? 'Fill each length · board words only' : state.mode === 'lightning'
         ? 'Find the 6-letter pangram for +30s!'
         : `Find a ${state.rackSize}-letter word to qualify`;
   }
@@ -413,6 +430,10 @@ function renderBanner() {
     roundBannerTitleEl.textContent = `Game Over — Score: ${state.score.toLocaleString()}`;
     roundBannerSubEl.textContent = `Found ${state.foundWords.length}/${state.validWords.length} words • Missed words revealed in red.`;
     bannerPrimaryBtn.textContent = 'Play Again';
+  }
+  if (state.trail) {
+    roundBannerTitleEl.textContent = state.qualified ? 'Trail stage clear!' : 'Stage unfinished';
+    bannerPrimaryBtn.textContent = !state.qualified ? 'Retry' : state.round === TRAIL.length ? 'Finish trail' : 'Next stage →';
   }
   if (run && state.status==='round_over') {
     roundBannerTitleEl.textContent='Rack '+state.round+' cleared';
@@ -533,6 +554,7 @@ function handleSubmit() {
   state = nextState;
 
   if (result.accepted) {
+    if (state.trail && state.qualified) storage.set(trailKey, Math.max(state.round, trailProgress()));
     if (result.bonus) bumpExtra('bonusWords');
     if (result.clearedAll) bumpExtra('perfectRacks');
     if (result.isPangram || result.autoAdvanced) {
@@ -575,6 +597,10 @@ function handleRoundEndBtn() {
 
 function handleBannerPrimary() {
   if (!state || state.status==='playing') return;
+  if (state.trail) {
+    const next = state.qualified ? state.round : state.round - 1;
+    return next === TRAIL.length ? showLauncher() : launchTrail(next);
+  }
   if (run && state.round===5 && state.status==='round_over') return cashOut();
   audio.play('uiClick');
   if (daily) {

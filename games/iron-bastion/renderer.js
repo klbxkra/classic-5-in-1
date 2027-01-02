@@ -15,6 +15,8 @@ import {
   WORLD_SIZE,
   TANK_SIZE,
   BULLET_SIZE,
+  ENEMY_SPECS,
+  DIR_VEC,
 } from './engine.js';
 import {
   getStageMeta,
@@ -433,11 +435,17 @@ export class BastionRenderer {
 
   drawEnemyTank(ctx, enemy, time, isFrozen) {
     let palette;
-    const boss = ['siege', 'viper', 'titan'].includes(enemy.type);
+    const boss = ENEMY_SPECS[enemy.type].boss;
     if (enemy.type === 'siege') {
       palette = { light: '#fed7aa', mid: '#78350f', dark: '#431407', tread: '#fdba74', accent: '#fb923c' };
     } else if (enemy.type === 'viper') {
       palette = { light: '#d9f99d', mid: '#365314', dark: '#142407', tread: '#bef264', accent: '#84cc16' };
+    } else if (enemy.type === 'sentinel') {
+      palette = { light: '#ccfbf1', mid: '#036979', dark: '#082f49', tread: '#67e8f9', accent: '#22d3ee' };
+    } else if (enemy.type === 'tempest') {
+      const hunting = enemy.hp <= enemy.maxHp / 2;
+      palette = { light: '#fae8ff', mid: hunting ? '#be123c' : '#86198f', dark: '#310635',
+        tread: '#f9a8d4', accent: hunting ? '#ffab45' : '#e879f9' };
     } else if (enemy.type === 'titan') {
       // Boss: black armour with gold trim, pulsing when hurt
       const hurt = enemy.hp <= enemy.maxHp / 3 && Math.floor(time * 6) % 2 === 0;
@@ -467,6 +475,16 @@ export class BastionRenderer {
 
     if (enemy.hitTimer > 0) palette = { ...palette, mid: '#fff7ed', light: '#fff', tread: '#fda4af' };
     this.drawTankSprite(ctx, enemy.x, enemy.y, enemy.dir, palette, enemy.treadFrame, boss ? 'heavy' : enemy.type);
+
+    if (enemy.plates) {
+      const { x, y } = DIR_VEC[enemy.dir];
+      const left = Math.round(enemy.x) + (x > 0 ? TANK_SIZE - 2 : 0);
+      const top = Math.round(enemy.y) + (y > 0 ? TANK_SIZE - 2 : 0);
+      ctx.fillStyle = '#67ffff';
+      for (let i = 0; i < enemy.plates; i++) {
+        ctx.fillRect(left + (y ? i * 4 : 0), top + (x ? i * 4 : 0), x ? 2 : 3, y ? 2 : 3);
+      }
+    }
 
     // Boss health bar above the tank
     if (boss) {

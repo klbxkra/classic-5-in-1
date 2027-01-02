@@ -59,8 +59,8 @@ test('player-view hints ignore hidden tableau cards and stock order', () => {
 
 const card = (rank, suit) => suit * 13 + rank - 1; // suit 0 ♠, 1 ♥, 2 ♦, 3 ♣
 
-test('all 18 challenges have distinct, replayable three-star solutions', () => {
-  assert.equal(new Set(CHALLENGES.map((c) => c.seed)).size, 18);
+test('all 36 challenges have distinct, replayable three-star solutions', () => {
+  assert.equal(new Set(CHALLENGES.map((c) => c.seed)).size, 36);
   for (const level of CHALLENGES) {
     const game = challengeGame(level);
     const result = solvePosition(game);
@@ -69,6 +69,9 @@ test('all 18 challenges have distinct, replayable three-star solutions', () => {
     assert.ok(replayPath(game, result.path));
     assert.equal(starsFor(game, level), 3, level.name);
     game.hints++;
+    if (level.run) game.challengeStats.run = level.run - 1;
+    if (level.draws) game.challengeStats.draws = level.draws + 1;
+    if (level.home) game.challengeStats.home = level.home - 1;
     if (level.flips) game.firstFlips = level.flips - 1;
     if (level.passes) game.passes = level.passes;
     assert.equal(starsFor(game, level), 2);

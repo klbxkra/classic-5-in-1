@@ -28,6 +28,15 @@ button:disabled { opacity:.52; }
 button:focus-visible { outline:3px solid #fbbf24; z-index:2; }
 dialog { max-width:min(94vw,440px); border:1px solid #5eead4; border-radius:18px; background:#0b2535; color:#ddfaf6; padding:20px; }
 dialog::backdrop { background:#020617b3; }
+.locked { display:grid; place-items:center; color:#92b5c4; font:600 calc(var(--w)*.32) system-ui; border-radius:calc(var(--w)*.1); background:repeating-linear-gradient(135deg,#061d2f77 0 5px,#10374577 5px 10px); }
+#menu { max-height:92dvh; overflow:auto }
+#menu h3 { margin:16px 0 0; color:#99f6e4 }
+#total { float:right; color:#fde68a }
+#tour { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin-bottom:14px }
+#tour strong { grid-column:1/-1; font:600 13px system-ui; margin-top:4px }
+#tour button { padding:5px 0; min-height:42px; }
+#tour small { display:block; color:#fde68a; font-size:10px }
+#tour [aria-current], #tour button:hover { background:#105967; border-color:#99f6e4 }
 dialog p { margin:12px 0; }
 input { width:7em; font-size:16px; }
 @media(max-height:500px) {main {padding:3px; gap:3px} nav button {padding-block:4px} #status {min-height:1.5em} }
