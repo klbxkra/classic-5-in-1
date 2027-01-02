@@ -89,6 +89,7 @@ function formatTime(seconds) {
 }
 
 function formatStatBadge(id, stats) {
+  if (id === 'emberwild' && stats.extra?.discovered) return {text:'Guide · '+stats.extra.discovered+'/18',hasRecord:true};
   if (id === 'switchyard' && stats.extra?.cleared) {
     return {text:stats.extra.cleared+'/40 rooms · '+stats.extra.stars+'/120 ★',hasRecord:true};
   }

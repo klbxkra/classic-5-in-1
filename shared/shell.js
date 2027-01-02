@@ -42,6 +42,7 @@ const tips = {
   freecell: 'Keep a cell free for long moves. An empty column doubles your carrying capacity unless it is the destination.',
   'pixel-picnic': 'In a line of five, a run of three always covers the middle square. Cross off gaps to narrow the possibilities.',
   switchyard: 'Check where the driver will stand for the next push. A crate in a corner needs Undo unless it belongs there.',
+  emberwild: 'Your second move leaves wild creatures with at least 1 HP. Weaken one, then use a lantern to invite it along.',
   'prism-break': 'Aim with the edges of the paddle. With three bricks left, a centre hit targets the nearest one.',
 };
 

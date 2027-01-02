@@ -116,6 +116,13 @@ export const ACHIEVEMENTS = Object.freeze([
   { id:'pb-overdrive', game:'prism-break', icon:'💥', title:'Overdrive', desc:'Clear the Overdrive circuit.', test:c=>n(c.stats['prism-break'].extra.overdriveFurthest)>=10 },
   { id:'ib-frontier', game:'iron-bastion', icon:'🌪️', title:'Storm chaser', desc:'Defeat Tempest in sector 30.', test:c=>n(c.stats['iron-bastion'].extra.frontierClears)>=1 },
 
+  { id:'ew-catch', game:'emberwild', icon:'🏮', title:'Lantern light', desc:'Catch a wild creature.', test:c=>n(c.stats.emberwild.extra.catches)>0 },
+  { id:'ew-evolve', game:'emberwild', icon:'🌱', title:'Growing up', desc:'Evolve a companion.', test:c=>n(c.stats.emberwild.extra.evolutions)>0 },
+  { id:'ew-lens', game:'emberwild', icon:'🔭', title:'In focus', desc:'Collect all three lenses.', test:c=>n(c.stats.emberwild.extra.lenses)>=3 },
+  { id:'ew-crown', game:'emberwild', icon:'👑', title:'Island legend', desc:'Defeat the champion.', test:c=>c.stats.emberwild.extra.champion===true },
+  { id:'ew-guide', game:'emberwild', icon:'📖', title:'Naturalist', desc:'Collect all 18 forms.', test:c=>n(c.stats.emberwild.extra.discovered)>=18 },
+  { id:'ew-daily', game:'emberwild', icon:'🌅', title:'Dawn patrol', desc:'Play the daily 3 days in a row.', test:dailyHabit('emberwild') },
+
   // Whole collection
   { id: 'all-explorer', game: 'collection', icon: '🧳', title: 'Explorer', desc: 'Play every game in the collection.', test: (c) => DAILY_GAME_IDS.every((id) => n(c.stats[id].gamesPlayed) >= 1 || c.daily[id].played >= 1) },
   { id: 'all-full', game: 'collection', icon: '🗓️', title: 'Full House', desc: 'Finish every daily in one day.', test: (c) => c.today.done >= DAILY_GAME_IDS.length },

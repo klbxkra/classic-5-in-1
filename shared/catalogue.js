@@ -11,6 +11,7 @@ export const GAMES = Object.freeze([
   { id: 'pixel-picnic', icon: '🍓', accent: '#fbbf24', name: 'Pixel Picnic', key: '0' },
   { id: 'switchyard', icon: '🚂', accent: '#ffc566', name: 'Switchyard', key: 's' },
   { id: 'prism-break', icon: '💠', accent: '#6ef9ff', name: 'Prism Break', key: 'p' },
+  { id: 'emberwild', icon: '🦊', accent: '#ffbb64', name: 'Emberwild', key: 'e' },
 ].map(g=>({...g, url:'./games/'+g.id+'/index.html'})));
 export const GAME_META = Object.fromEntries(GAMES.map(g=>[g.id,g]));
 export const GAME_IDS = Object.freeze(GAMES.map(g=>g.id));
@@ -37,6 +38,7 @@ export function resumable(storage) {
     }
     if (!data || data.done || data.won || data.status && !['playing','round_won'].includes(data.status)) continue;
     let progress;
+    if (game.id==='emberwild' && data.party?.length) progress=data.battle?'Battle in progress':Number(data.badges||0)+'/3 lenses · '+data.party.length+' allies';
     if (game.id==='prism-break' && data.state?.ticks) progress=(data.state.overdrive?'Overdrive ':'Arena ')+(Number(data.state.stage)+1)+' · '+Number(data.state.score).toLocaleString()+' pts';
     if (game.id==='switchyard' && data.moves) progress='Room '+(Number(data.index)+1);
     if (game.id==='freecell' && data.actions?.length) progress='Deal #'+Number(data.seed)+' · '+data.actions.length+' moves';

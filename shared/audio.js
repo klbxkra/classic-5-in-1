@@ -185,6 +185,21 @@ const SOUNDS = {
     playTone(ac, { start: .07, freq: 195, endFreq: 85, duration: .13, gain: .16 });
     if (docked) playTone(ac, { start: .09, freq: 1040, duration: .23, gain: .105 });
   },
+  wildCry(ac, { id=0 }) {
+    const base=320+id%6*61;
+    playTone(ac,{type:'triangle',freq:base,endFreq:base*2.4,duration:.13,gain:.085});
+    playTone(ac,{type:'square',freq:base*1.8,endFreq:base*.74,start:.085,duration:.18,gain:.042,filterFreq:1600});
+  },
+  wildStrike(ac, { strong=false }) {
+    playNoise(ac,{freq:3400,endFreq:350,duration:.19,gain:.18});
+    playTone(ac,{type:'triangle',freq:strong?400:245,endFreq:45,start:.055,duration:.21,gain:.18});
+    if (strong) playNoise(ac,{freq:1000,endFreq:120,start:.11,duration:.18,gain:.2});
+  },
+  wildLight(ac) {
+    playNoise(ac,{freq:480,endFreq:3200,duration:.32,gain:.08});
+    for (const [i,freq] of [690,1110,1795].entries())
+      playTone(ac,{freq,endFreq:freq*1.06,start:i*.055,duration:.38,gain:.06});
+  },
   prism(ac, { armored, burst, combo = 0 }) {
     const freq = armored ? 395 : 795 + Math.min(combo, 12) * 36;
     playTone(ac, { freq, duration: .145, gain: .104 });

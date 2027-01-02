@@ -26,7 +26,15 @@ The collection expansion uses four additional browser runs. Run each with the sa
 - `node tests/word-depth.mjs` covers the four new word modes, including reloads.
 - `node tests/frontier.mjs` checks previous Titan wins, Frontier bosses, plate counts and sector transitions.
 
-Run `node tests/collection-play.mjs` to render 16 effects with Web Audio, test sound controls and keyboard focus in all games, and play through the new word progression. Use `QA_MOTION=1` to exercise the full Five Guess reveal.
+Run `node tests/collection-play.mjs` to render 19 effects with Web Audio, test sound controls and keyboard focus in all games, and play through the new word progression. Use `QA_MOTION=1` to exercise the full Five Guess reveal.
+
+## Emberwild
+
+Run `node tests/phase15.mjs` for touch and keyboard play, six viewport sizes, the first duel, a wild capture, a daily battle and offline resume. The engine tests play each starter through the championship and Moonwell, restoring a save after every combat turn.
+
+- On a phone, hold each direction and release it. Check that walking stops on release or at a landmark. Tap a path, open Journal, and try a longer route from the map.
+- Check the battle forecast and use the second move against a wild creature. Spend a lantern and reload to verify the result persists. Fill four slots and trade in a reserve companion.
+- Try a daily duel during a campaign. Return to the adventure offline and verify that the party, supplies and current objective are unchanged.
 
 ## Collection and word expansion
 

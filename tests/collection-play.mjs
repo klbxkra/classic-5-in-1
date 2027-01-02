@@ -14,7 +14,7 @@ await playtest(async ({ page, visit, read, errors }) => {
         constructor() { super(1, 22050, 44100); }
       };
       for (const name of ['ink','cross','erase','line','step','crate','undo','redo','unflag',
-        'prism','paddle','guard','phraseMiss','cardPick','tankShoot','brickHit']) {
+        'wildCry','wildStrike','wildLight','prism','paddle','guard','phraseMiss','cardPick','tankShoot','brickHit']) {
         const { audio, getAudioGraph } = await import('../../shared/audio.js?render=' + name);
         const { ctx } = getAudioGraph();
         audio.play(name, { burst:true, docked:true, strikes:3 });
@@ -45,10 +45,12 @@ await playtest(async ({ page, visit, read, errors }) => {
   }
   const prefs = await read('settings');
   assert.equal(prefs.volume, .8);
-  assert.equal(prefs.sfxVolume, .4);
+  // Each game above moved the shared effects slider down one 5% step.
+  const percent=Math.max(0,100-GAMES.length*5);
+  assert.equal(prefs.sfxVolume, percent/100);
   await visit('switchyard');
   await page.click('.shell-header [aria-label="Settings"]');
-  assert.equal(await page.inputValue('[data-set="sfxVolume"]'), '40');
+  assert.equal(await page.inputValue('[data-set="sfxVolume"]'), String(percent));
   await page.keyboard.press('Escape');
   await page.click('.shell-header [aria-label="Sound settings"]');
   await page.click('.sound-pop-mute');

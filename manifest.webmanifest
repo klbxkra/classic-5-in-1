@@ -171,6 +171,11 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Emberwild",
+      "url": "./games/emberwild/index.html",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

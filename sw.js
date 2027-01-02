@@ -14,7 +14,7 @@
  * fully closed instead, the new version simply takes over on the next launch.
  */
 
-const CACHE_NAME = 'classic-arcade-v20';
+const CACHE_NAME = 'classic-arcade-v21';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const CORE_ASSETS = [
@@ -43,6 +43,7 @@ const CORE_ASSETS = [
   './icons/arcade/pixel-picnic.png',
   './icons/arcade/switchyard.png',
   './icons/arcade/prism-break.png',
+  './icons/arcade/emberwild.png',
   './shared/catalogue.js',
   './shared/storage.js',
   './shared/audio.js',
@@ -139,6 +140,14 @@ const GAME_ASSETS = [
   './games/prism-break/render.js',
   './games/prism-break/index.html',
   './games/prism-break/style.css',
+  './games/emberwild/index.html',
+  './games/emberwild/app.js',
+  './games/emberwild/style.css',
+  './games/emberwild/battle.js',
+  './games/emberwild/world.js',
+  './games/emberwild/art.js',
+  './games/emberwild/sprites.js',
+  './games/emberwild/engine.js',
 ];
 
 function isCacheable(response) {

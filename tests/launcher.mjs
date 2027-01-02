@@ -14,7 +14,7 @@ await playtest(async ({ page, base, read, errors }) => {
   const favorite = name => page.locator('article:has([data-game-id="' + name + '"]) .favorite');
   const visible = page.locator('article:visible');
   await home();
-  for (const [group, count] of [['Arcade',2],['Logic',4],['Cards',2],['Word',4],['All',12]]) {
+  for (const [group, count] of [['Arcade',3],['Logic',4],['Cards',2],['Word',4],['All',13]]) {
     await filter(group).tap();
     assert.equal(await visible.count(),count);
   }

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Emberwild — Classic Arcade</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <section id="intro" class="frame" hidden>
+    <div id="vista">
+      <canvas id="sky" width="272" height="128"></canvas>
+      <h1><canvas width="114" height="21" aria-label="Emberwild" id="logo"></canvas></h1>
+      <div id="starters"></div>
+    </div>
+    <div class="introText">
+      <small>✦ &nbsp; Wickhaven &nbsp; ✦</small>
+      <h2>Choose a companion</h2>
+      <p id="bio" aria-live="polite"></p>
+      <button class="gold" id="begin"></button>
+    </div>
+  </section>
+  <section id="field" class="play frame" hidden>
+    <div class="window">
+      <div class="bar"><strong id="place"></strong><span id="lenses"></span></div>
+      <canvas id="world" width="272" height="176" aria-label="Tap a path to walk. Tap a nearby character to talk."></canvas>
+      <div id="quest"><small>Objective</small> <span id="goal"></span></div>
+    </div>
+    <div class="deck">
+      <div id="dialogue" role="status"></div>
+      <div class="controls">
+        <div id="pad">
+          <button data-dir="up" aria-label="Move up">▲</button>
+          <button data-dir="left" aria-label="Move left">◀</button>
+          <button data-dir="right" aria-label="Move right">▶</button>
+          <button data-dir="down" aria-label="Move down">▼</button>
+        </div>
+        <div class="side">
+          <button class="gold" id="use">Interact</button>
+          <div id="bag"></div>
+        </div>
+      </div>
+      <nav><button id="party">Party</button><button id="guide">Guide</button><button id="journal">Journal</button></nav>
+    </div>
+  </section>
+  <section id="fight" class="play frame" hidden>
+    <div class="window">
+      <div class="bar"><strong id="enemy"></strong><span id="round"></span></div>
+      <div id="arena">
+        <canvas id="scene" width="272" height="128"></canvas>
+        <div id="them" class="plate"></div>
+        <div id="us" class="plate"></div>
+      </div>
+      <button id="intent" aria-label="Battle forecast and move details"></button>
+    </div>
+    <div class="deck">
+      <div id="log" role="status"></div>
+      <div id="moves"></div>
+      <nav id="actions">
+        <button id="swap">Switch</button><button id="heal"></button>
+        <button id="catch"></button><button id="flee">Flee</button>
+      </nav>
+    </div>
+  </section>
+  <section id="result" class="frame" hidden>
+    <div id="prize"></div>
+    <small id="foeName"></small>
+    <h2 id="outcome"></h2>
+    <p id="details"></p>
+    <p id="reward"></p>
+    <button class="gold" id="continue">Continue ▶</button>
+  </section>
+</main>
+<dialog id="menu" aria-labelledby="title">
+  <header><h2 id="title"></h2><button id="close" aria-label="Close">✕</button></header>
+  <div id="content"></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

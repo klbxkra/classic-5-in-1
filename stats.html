@@ -386,6 +386,9 @@
         return [...base, ['Won', num(s.gamesWon)], ['Win rate', rate], ['Fastest win', fmtTime(s.bestTime)], ['Best score', num(s.highScore)], ['Fewest moves', s.extra.fewestMoves == null ? '—' : num(s.extra.fewestMoves)], ['Draw 3 wins', num(s.extra.draw3Wins)]];
       }
       if (id === 'freecell') return [['Deals cleared',num(s.gamesWon)],['Best numbered deal',s.extra?.fewest || '—'],['Cell tour',Object.keys(s.extra.tour||{}).length+'/24'],['Tour stars',Object.values(s.extra.tour||{}).reduce((a,b)=>a+(Number(b)||0),0)+'/72']];
+      if (id === 'emberwild') return [['Battles', num(s.gamesPlayed)], ['Victories', num(s.gamesWon)],
+        ['Captures',num(s.extra.catches)], ['Evolutions',num(s.extra.evolutions)], ['Field guide',num(s.extra.discovered)+'/18'],
+        ['Lenses',num(s.extra.lenses)+'/3'], ['Champion',s.extra.champion?'Yes':'No']];
       if (id === 'prism-break') return [...base, ['Runs won',num(s.gamesWon)],['Campaign best',num(s.highScore)],
         ['Single ball',num(s.extra.soloBest)],['Multiball',num(s.extra.multiBest)],['Best daily',num(s.extra.dailyBest)],
         ['Campaign progress',num(s.extra.furthest)+'/10'],['Overdrive',num(s.extra.overdriveFurthest)+'/10'],['Overdrive solo',num(s.extra.overdriveSoloBest)],['Overdrive multiball',num(s.extra.overdriveMultiBest)],['Longest chain',num(s.extra.peak)]];
